@@ -1967,7 +1967,7 @@ class AiToolsService
             'diagnostico' => $diagnostico,
         ]));
 
-        $downloadUrl = url("/ai/export/excel?{$queryParams}");
+        $downloadUrl = "/ai/export/excel?{$queryParams}";
 
         $tipoNombre = ($tipo === 'diagnosticos') ? 'Informes AT-1 (Diagnósticos)' : (($tipo === 'morbilidad') ? 'Reporte de Morbilidad' : 'Atenciones AT-1');
         
