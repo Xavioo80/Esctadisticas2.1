@@ -580,11 +580,54 @@
     });
   };
 
-  // ── Parsers Utilitarios (Markdown completo & Tablas HTML) ──
+  // ── Parsers Utilitarios (Markdown completo, Enlaces Interactivos & Tablas HTML) ──
   function escapeHtml(text) {
     if (!text) return '';
     const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
     return text.replace(/[&<>"']/g, m => map[m]);
+  }
+
+  function buildExcelCardHtml(url, filename, title) {
+    let cleanUrl = (url || '').trim();
+    if (cleanUrl.includes('/ai/export/excel')) {
+      cleanUrl = cleanUrl.substring(cleanUrl.indexOf('/ai/export/excel'));
+    }
+    cleanUrl = cleanUrl.replace(/&amp;/g, '&');
+
+    let cleanFilename = (filename || '').trim();
+    if (!cleanFilename || cleanFilename.includes('/') || cleanFilename.includes('\\')) {
+      cleanFilename = 'reporte_estadistico.xlsx';
+    }
+    if (!cleanFilename.endsWith('.xlsx') && !cleanFilename.endsWith('.xls')) {
+      cleanFilename += '.xlsx';
+    }
+
+    let cleanTitle = (title || '').trim();
+    if (!cleanTitle || cleanTitle === cleanFilename) {
+      cleanTitle = 'Reporte de Datos Oficial';
+    }
+    cleanTitle = cleanTitle.replace(/^Descargar\s+/i, '').replace(/\s*\(Excel\)$/i, '');
+
+    return `
+      <div class="ai-download-card my-3 shadow-sm">
+        <div class="ai-download-icon">
+          <i class="bi bi-file-earmark-excel-fill"></i>
+        </div>
+        <div class="ai-download-info" style="flex:1; min-width:0;">
+          <div class="ai-download-filename text-truncate" title="${escapeHtml(cleanTitle)}">
+            ${escapeHtml(cleanTitle)}
+          </div>
+          <div class="ai-download-desc">
+            <span class="badge bg-success-subtle text-success me-1" style="font-size:0.72rem; font-weight:600; padding: 2px 6px;">.XLSX</span>
+            <span>${escapeHtml(cleanFilename)}</span> • Listo para descargar
+          </div>
+        </div>
+        <a href="${escapeHtml(cleanUrl)}" class="btn-ai-download-action flex-shrink-0" target="_blank" download="${escapeHtml(cleanFilename)}">
+          <i class="bi bi-cloud-arrow-down-fill"></i>
+          <span>Descargar Excel</span>
+        </a>
+      </div>
+    `;
   }
 
   function parseMarkdown(md) {
@@ -601,6 +644,38 @@
       return id;
     });
 
+    // Deshacer saltos de línea accidentales dentro de enlaces Markdown: [texto](url)
+    raw = raw.replace(/\[([\s\S]*?)\]\s*\(\s*([\s\S]*?)\s*\)/g, function(match, text, url) {
+      const cleanText = text.replace(/\n+/g, ' ').trim();
+      const cleanUrl = url.replace(/\s+/g, '').trim();
+      return `[${cleanText}](${cleanUrl})`;
+    });
+
+    // Extraer tarjetas de descarga Excel previas al procesamiento de líneas
+    const excelCards = [];
+
+    // 1. Extraer tags explícitos [EXCEL_DOWNLOAD|url|filename]
+    raw = raw.replace(/\[EXCEL_DOWNLOAD[|:]([\s\S]*?)[|:]([^|\]]+\.xlsx?)\]/gi, function(match, url, filename) {
+      const id = '___EXCEL_CARD_' + excelCards.length + '___';
+      excelCards.push(buildExcelCardHtml(url, filename, filename));
+      return '\n\n' + id + '\n\n';
+    });
+
+    // 2. Extraer enlaces Markdown a Excel: **[Texto]**(url) o [Texto](url) donde url contenga /ai/export/excel
+    raw = raw.replace(/(?:\*\*|__)?\[(?:\*\*|__)?([\s\S]*?)(?:\*\*|__)?\](?:\*\*|__)?\s*\(\s*(https?:\/\/[^\s\)]*\/ai\/export\/excel[^\s\)]*|\/ai\/export\/excel[^\s\)]*)\s*\)(?:\*\*|__)?/gi, function(match, text, url) {
+      const id = '___EXCEL_CARD_' + excelCards.length + '___';
+      const cleanText = text.replace(/[*_#`]/g, '').trim();
+      excelCards.push(buildExcelCardHtml(url, cleanText + '.xlsx', cleanText));
+      return '\n\n' + id + '\n\n';
+    });
+
+    // 3. Extraer URLs sueltas http.../ai/export/excel?... en sus propias líneas
+    raw = raw.replace(/(?:^|\n)\s*(https?:\/\/[^\s<]*\/ai\/export\/excel[^\s<]*|\/ai\/export\/excel\?[^\s<]+)\s*(?:$|\n)/gi, function(match, url) {
+      const id = '___EXCEL_CARD_' + excelCards.length + '___';
+      excelCards.push(buildExcelCardHtml(url, 'reporte_atenciones.xlsx', 'Descargar Reporte Excel'));
+      return '\n\n' + id + '\n\n';
+    });
+
     const lines = raw.split('\n');
     const processed = [];
     let inTable = false;
@@ -610,10 +685,8 @@
       if (tableRows.length === 0) return;
       let tblHtml = '<div class="ai-table-wrapper"><table class="ai-markdown-table">';
       
-      // Primera fila como cabecera (si hay más de 1 fila)
       let headerProcessed = false;
-      tableRows.forEach((row, idx) => {
-        // Ignorar fila divisoria |---|---|
+      tableRows.forEach((row) => {
         if (row.every(cell => /^[\s\-:|]+$/.test(cell))) {
           return;
         }
@@ -648,10 +721,16 @@
       let line = rawLine.trim();
       const isIndented = /^\s{2,}/.test(rawLine);
 
+      // Si es un placeholder de tarjeta de descarga Excel
+      if (/^___EXCEL_CARD_\d+___$/.test(line)) {
+        if (inTable) flushTable();
+        processed.push(line);
+        continue;
+      }
+
       // Detección de fila de tabla Markdown
       if (line.startsWith('|') && line.endsWith('|') && line.length > 2) {
         inTable = true;
-        // Extraer celdas
         const cells = line.slice(1, -1).split('|').map(c => c.trim());
         tableRows.push(cells);
         continue;
@@ -700,56 +779,6 @@
         continue;
       }
 
-      // Detección de enlaces Markdown directos a Excel o tarjeta EXCEL_DOWNLOAD
-      if (/^\[EXCEL_DOWNLOAD[|:]([\s\S]*?)[|:]([^|\]]+\.xlsx?)\]$/i.test(line)) {
-        const parts = line.match(/^\[EXCEL_DOWNLOAD[|:]([\s\S]*?)[|:]([^|\]]+\.xlsx?)\]$/i);
-        let url = parts[1].trim();
-        const filename = parts[2].trim();
-        // Normalizar URL a la ruta local si contiene /ai/export/excel
-        if (url.includes('/ai/export/excel')) {
-          const query = url.substring(url.indexOf('/ai/export/excel'));
-          url = query;
-        }
-        processed.push(`
-          <div class="ai-download-card">
-            <div class="ai-download-icon"><i class="bi bi-file-earmark-excel-fill"></i></div>
-            <div class="ai-download-info">
-              <div class="ai-download-filename">${escapeHtml(filename)}</div>
-              <div class="ai-download-desc">Hoja de cálculo Microsoft Excel (.xlsx) lista para descargar</div>
-            </div>
-            <a href="${escapeHtml(url)}" class="btn-ai-download-action" target="_blank" download="${escapeHtml(filename)}">
-              <i class="bi bi-cloud-arrow-down-fill"></i>
-              <span>Descargar .XLSX</span>
-            </a>
-          </div>
-        `);
-        continue;
-      }
-
-      // Si la línea completa es un enlace Markdown de Excel: [Texto](url)
-      if (/^\[([^\]]+)\]\((https?:\/\/[^\s\)]*\/ai\/export\/excel[^\s\)]*|\/ai\/export\/excel[^\s\)]*)\)$/i.test(line)) {
-        const parts = line.match(/^\[([^\]]+)\]\((https?:\/\/[^\s\)]*\/ai\/export\/excel[^\s\)]*|\/ai\/export\/excel[^\s\)]*)\)$/i);
-        const text = parts[1].trim();
-        let url = parts[2].trim();
-        if (url.includes('/ai/export/excel')) {
-          url = url.substring(url.indexOf('/ai/export/excel'));
-        }
-        processed.push(`
-          <div class="ai-download-card my-2">
-            <div class="ai-download-icon"><i class="bi bi-file-earmark-excel-fill"></i></div>
-            <div class="ai-download-info">
-              <div class="ai-download-filename">${escapeHtml(text)}</div>
-              <div class="ai-download-desc">Vaciado estructurado de datos en Microsoft Excel</div>
-            </div>
-            <a href="${escapeHtml(url)}" class="btn-ai-download-action" target="_blank" download>
-              <i class="bi bi-cloud-arrow-down-fill"></i>
-              <span>Descargar Excel</span>
-            </a>
-          </div>
-        `);
-        continue;
-      }
-
       // Línea de texto estándar
       processed.push('<p class="ai-msg-p" style="margin-bottom:6px;">' + parseInline(line) + '</p>');
     }
@@ -760,9 +789,14 @@
 
     let finalHtml = processed.join('\n');
 
+    // Restaurar tarjetas de Excel
+    excelCards.forEach((cardHtml, idx) => {
+      finalHtml = finalHtml.replace(new RegExp('___EXCEL_CARD_' + idx + '___', 'g'), cardHtml);
+    });
+
     // Restaurar bloques de código
     codeBlocks.forEach((codeHtml, idx) => {
-      finalHtml = finalHtml.replace('___CODE_BLOCK_' + idx + '___', codeHtml);
+      finalHtml = finalHtml.replace(new RegExp('___CODE_BLOCK_' + idx + '___', 'g'), codeHtml);
     });
 
     return finalHtml;
@@ -771,10 +805,29 @@
   // Parsear formato en línea (enlaces, negrita, cursiva, código, escape)
   function parseInline(str) {
     if (!str) return '';
-    let s = escapeHtml(str);
+    let s = str;
 
-    // Código en línea: `código`
-    s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+    // Proteger códigos en línea `código`
+    const inlineCodes = [];
+    s = s.replace(/`([^`]+)`/g, function(match, code) {
+      const id = '___INLINE_CODE_' + inlineCodes.length + '___';
+      inlineCodes.push('<code>' + escapeHtml(code) + '</code>');
+      return id;
+    });
+
+    // Transformar enlaces Markdown: [texto](url), **[texto]**(url), [**texto**](url), **[texto](url)**
+    s = s.replace(/(?:\*\*|__)?\[(?:\*\*|__)?([^\]]+?)(?:\*\*|__)?\](?:\*\*|__)?\s*\(\s*([^)\s]+)\s*\)(?:\*\*|__)?/g, function(match, text, url) {
+      let targetUrl = url.trim();
+      let cleanText = text.replace(/[*_`]/g, '').trim();
+      if (targetUrl.includes('/ai/export/excel')) {
+        targetUrl = targetUrl.substring(targetUrl.indexOf('/ai/export/excel'));
+        return `<a href="${escapeHtml(targetUrl)}" class="btn btn-sm btn-success d-inline-flex align-items-center gap-2 my-1 px-3 py-1 shadow-sm text-white text-decoration-none" target="_blank" download style="border-radius:6px; font-weight:600;"><i class="bi bi-file-earmark-excel-fill"></i> <span>${escapeHtml(cleanText)}</span> <i class="bi bi-download ms-1"></i></a>`;
+      }
+      return `<a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="text-primary text-decoration-underline fw-bold" style="word-break:break-all;"><i class="bi bi-box-arrow-up-right me-1"></i>${escapeHtml(cleanText)}</a>`;
+    });
+
+    // Escapar texto restante
+    s = escapeHtml(s);
 
     // Negritas: **texto**
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
@@ -783,25 +836,19 @@
     s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
     s = s.replace(/_([^_]+)_/g, '<em>$1</em>');
 
-    // Enlaces Markdown: [texto](url)
-    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s\)]+|\/[^\s\)]+)\)/g, function(match, text, url) {
-      // Normalizar enlaces de Excel a la ruta relativa del sistema
-      let targetUrl = url;
+    // URLs automáticas sueltas http://... o https://... (que no estén dentro de atributos HTML)
+    s = s.replace(/(?<!href=")(?<!src=")(https?:\/\/[^\s<"]+)/g, function(match, url) {
+      let targetUrl = url.replace(/&amp;/g, '&');
       if (targetUrl.includes('/ai/export/excel')) {
         targetUrl = targetUrl.substring(targetUrl.indexOf('/ai/export/excel'));
-        return `<a href="${targetUrl}" class="btn btn-sm btn-success d-inline-flex align-items-center gap-2 my-1 px-3 py-1 shadow-sm text-white text-decoration-none" target="_blank" download style="border-radius:6px; font-weight:600;"><i class="bi bi-file-earmark-excel-fill"></i> <span>${text}</span> <i class="bi bi-download ms-1"></i></a>`;
+        return `<a href="${escapeHtml(targetUrl)}" class="btn btn-sm btn-success d-inline-flex align-items-center gap-1 my-1 px-2 py-1 shadow-sm text-white text-decoration-none" target="_blank" download><i class="bi bi-file-earmark-excel-fill"></i> Descargar Reporte Excel</a>`;
       }
-      return `<a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="text-primary text-decoration-underline fw-bold" style="word-break:break-all;"><i class="bi bi-box-arrow-up-right me-1"></i>${text}</a>`;
+      return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-primary text-decoration-underline" style="word-break:break-all;">${escapeHtml(url)}</a>`;
     });
 
-    // URLs automáticas sueltas http://... o https://... (que no estén ya dentro de href="")
-    s = s.replace(/(?<!href=")(https?:\/\/[^\s<]+)/g, function(match, url) {
-      let targetUrl = url;
-      if (targetUrl.includes('/ai/export/excel')) {
-        targetUrl = targetUrl.substring(targetUrl.indexOf('/ai/export/excel'));
-        return `<a href="${targetUrl}" class="btn btn-sm btn-success d-inline-flex align-items-center gap-1 my-1 px-2 py-1 shadow-sm text-white text-decoration-none" target="_blank" download><i class="bi bi-file-earmark-excel-fill"></i> Descargar Reporte Excel</a>`;
-      }
-      return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-primary text-decoration-underline" style="word-break:break-all;">${url}</a>`;
+    // Restaurar códigos en línea
+    inlineCodes.forEach((codeHtml, idx) => {
+      s = s.replace(new RegExp('___INLINE_CODE_' + idx + '___', 'g'), codeHtml);
     });
 
     return s;
