@@ -4,31 +4,51 @@
 
 @push('styles')
 <style>
-    :root {
-        --trans2-border-internal: #cbd5e1;
-        --trans2-semana-border: #2563eb; /* Azul rey de alto contraste en Modo Claro */
-        --trans2-semana-hdr-bg: rgba(37, 99, 235, 0.12);
-        --trans2-semana-odd-bg: #ffffff;
-        --trans2-semana-odd-hover: rgba(0, 0, 0, 0.02);
-        --trans2-semana-even-bg: #f0f7ff;
-        --trans2-semana-even-hover: #e0effe;
+    .app-footer {
+        display: none !important;
     }
-    
-    [data-theme="dark"] {
-        --trans2-border-internal: rgba(255, 255, 255, 0.12);
-        --trans2-semana-border: #38bdf8; /* Cyan luminoso de alto contraste en Modo Oscuro */
-        --trans2-semana-hdr-bg: rgba(56, 189, 248, 0.18);
-        --trans2-semana-odd-bg: transparent;
-        --trans2-semana-odd-hover: rgba(255, 255, 255, 0.03);
-        --trans2-semana-even-bg: rgba(56, 189, 248, 0.06);
-        --trans2-semana-even-hover: rgba(56, 189, 248, 0.11);
+    .app-content {
+        padding: 0.6rem 0.85rem !important;
+        height: calc(100vh - var(--navbar-height, 56px)) !important;
+        max-height: calc(100vh - var(--navbar-height, 56px)) !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+    }
+    .informe-page-wrapper {
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+        width: 100% !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
     }
 
     .cell-clickable:hover {
         background-color: var(--color-primary-light) !important;
     }
     
-    /* Encabezados y columnas fijas (Sticky) para TRANS-2 */
+    /* Encabezados y columnas fijas (Sticky) para TRANS-2 con tipografía 13px */
+    table.table-trans2,
+    table.table-trans2 th,
+    table.table-trans2 td,
+    table.table-trans2 thead th,
+    table.table-trans2 tbody td,
+    .table-trans2 tbody td:not(.sticky-col-first),
+    :is(.informe-page-wrapper, .informe-container-centered) table.table-trans2 tbody td,
+    :is(.informe-page-wrapper, .informe-container-centered) table.table-trans2 th {
+        font-size: 13px !important;
+        line-height: 1.25 !important;
+        padding: 3px 4px !important;
+        box-sizing: border-box !important;
+    }
+
     .table-trans2 {
         border-collapse: separate !important;
         border-spacing: 0 !important;
@@ -46,11 +66,13 @@
         position: sticky;
         top: 0;
         z-index: 60;
-        height: 36px;
-        min-height: 36px;
+        height: 32px;
+        min-height: 32px;
         background: var(--bg-subtle);
         border-bottom: 2px solid var(--trans2-semana-border);
         box-sizing: border-box;
+        padding: 4px 12px !important;
+        font-size: 13px !important;
     }
     
     .table-trans2 thead {
@@ -60,112 +82,102 @@
     /* Fila 1: Semanas y Títulos de columna */
     .table-trans2 thead tr.tr-semanas th {
         position: sticky;
-        top: 36px;
+        top: 32px;
         z-index: 50;
-        height: 38px;
+        height: 30px;
         line-height: 1.2;
-        padding: 5px 4px !important;
+        padding: 3px 4px !important;
         background: var(--bg-subtle);
         box-sizing: border-box;
+        font-size: 13px !important;
     }
     
-    /* Marco perimetral superior del conjunto de semana (1.5px) */
-    .table-trans2 thead tr.tr-semanas th.th-semana {
-        border: 1.5px solid var(--trans2-semana-border) !important;
-        box-shadow: inset 0 0 0 0.5px var(--trans2-semana-border) !important;
-        background: var(--trans2-semana-hdr-bg) !important;
+    /* Marco perimetral superior del conjunto de semana (IGUAL A ITS - 1PX) */
+    table.table-trans2 thead tr.tr-semanas th.th-semana {
+        border-top: 1px solid var(--trans2-semana-border) !important;
+        border-right: 1px solid var(--trans2-semana-border) !important;
+        border-bottom: 1px solid var(--trans2-semana-border) !important;
+        border-left: none !important;
+        box-shadow: none !important;
+        background-color: var(--trans2-semana-hdr-bg) !important;
         color: var(--trans2-semana-border) !important;
         font-weight: 800 !important;
-        font-size: 0.82rem !important;
-        letter-spacing: 0.5px;
+        font-size: 13px !important;
+        letter-spacing: 0.3px;
     }
 
     .semana-pill {
         display: inline-block;
         padding: 2px 10px;
         border-radius: 20px;
-        font-size: 0.76rem;
+        font-size: 12px;
         font-weight: 800;
-        letter-spacing: 0.5px;
+        letter-spacing: 0.3px;
         background: var(--trans2-semana-hdr-bg);
         color: var(--trans2-semana-border);
-        border: 1.5px solid var(--trans2-semana-border);
-        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        border: 1px solid var(--trans2-semana-border);
+        box-shadow: 0 1px 2px rgba(0,0,0,0.08);
     }
     
-    .table-trans2 thead tr.tr-semanas th.th-sticky-codigo {
+    table.table-trans2 thead tr.tr-semanas th.th-sticky-codigo {
         position: sticky;
-        top: 36px;
+        top: 32px;
         left: 0;
         z-index: 55;
-        height: 68px;
+        height: 56px;
+        width: 78px;
+        min-width: 78px;
+        max-width: 78px;
         background: var(--bg-subtle);
         box-shadow: 2px 0 4px rgba(0,0,0,0.06);
+        font-size: 12.5px !important;
+        padding: 4px 4px !important;
+        text-align: center !important;
     }
     
-    .table-trans2 thead tr.tr-semanas th.th-sticky-enfermedad {
+    table.table-trans2 thead tr.tr-semanas th.th-sticky-enfermedad {
         position: sticky;
-        top: 36px;
-        left: 85px;
+        top: 32px;
+        left: 78px;
         z-index: 55;
-        height: 68px;
+        height: 56px;
+        width: 250px;
+        min-width: 250px;
+        max-width: 250px;
         background: var(--bg-subtle);
-        border-right: 1.5px solid var(--trans2-semana-border) !important;
-        box-shadow: inset -1.5px 0 0 var(--trans2-semana-border), 2px 0 4px rgba(0,0,0,0.08) !important;
+        border-right: 1px solid var(--trans2-semana-border) !important;
+        font-size: 13px !important;
+        padding: 4px 8px !important;
+        text-align: left !important;
     }
     
     /* Fila 2: Rangos de Edad (<1, 1-4, 5-14, 15+) */
-    .table-trans2 thead tr.tr-rangos th {
+    table.table-trans2 thead tr.tr-rangos th {
         position: sticky;
-        top: 74px;
+        top: 62px;
         z-index: 49;
-        height: 30px;
+        height: 26px;
         line-height: 1.2;
-        padding: 5px 2px !important;
+        padding: 3px 2px !important;
         background: var(--bg-surface);
-        border-bottom: 1.5px solid var(--trans2-semana-border) !important;
-        box-shadow: inset 0 -1.5px 0 var(--trans2-semana-border) !important;
+        border-top: none !important;
+        border-bottom: 1px solid var(--trans2-semana-border) !important;
+        box-shadow: none !important;
         box-sizing: border-box;
+        font-size: 12px !important;
+        width: 35px !important;
+        min-width: 35px !important;
+        white-space: nowrap !important;
     }
 
-    /* Borde izquierdo del conjunto de semana (columna <1) */
-    .table-trans2 thead tr.tr-rangos th.th-semana-start,
-    .table-trans2 tbody td.td-semana-start {
-        border-left: 1.5px solid var(--trans2-semana-border) !important;
-        box-shadow: inset 1.5px 0 0 var(--trans2-semana-border) !important;
+    table.table-trans2 thead tr.tr-rangos th.th-semana-start,
+    table.table-trans2 tbody tr td.td-semana-start {
+        border-left: none !important;
     }
 
-    /* Borde derecho del conjunto de semana (columna 15+) */
-    .table-trans2 thead tr.tr-rangos th.th-semana-end,
-    .table-trans2 tbody td.td-semana-end {
-        border-right: 1.5px solid var(--trans2-semana-border) !important;
-        box-shadow: inset -1.5px 0 0 var(--trans2-semana-border) !important;
-    }
-
-    /* Borde superior del bloque de datos */
-    .table-trans2 tbody tr.row-semana-top td.td-semana-cell {
-        border-top: 1.5px solid var(--trans2-semana-border) !important;
-        box-shadow: inset 0 1.5px 0 var(--trans2-semana-border) !important;
-    }
-
-    /* Borde inferior del bloque de datos */
-    .table-trans2 tbody tr.row-semana-bottom td.td-semana-cell {
-        border-bottom: 1.5px solid var(--trans2-semana-border) !important;
-        box-shadow: inset 0 -1.5px 0 var(--trans2-semana-border) !important;
-    }
-
-    /* Esquinas compuestas */
-    .table-trans2 tbody tr.row-semana-top td.td-semana-start {
-        box-shadow: inset 1.5px 1.5px 0 var(--trans2-semana-border) !important;
-    }
-    .table-trans2 tbody tr.row-semana-top td.td-semana-end {
-        box-shadow: inset -1.5px 1.5px 0 var(--trans2-semana-border) !important;
-    }
-    .table-trans2 tbody tr.row-semana-bottom td.td-semana-start {
-        box-shadow: inset 1.5px -1.5px 0 var(--trans2-semana-border) !important;
-    }
-    .table-trans2 tbody tr.row-semana-bottom td.td-semana-end {
-        box-shadow: inset -1.5px -1.5px 0 var(--trans2-semana-border) !important;
+    table.table-trans2 thead tr.tr-rangos th.th-semana-end,
+    table.table-trans2 tbody tr td.td-semana-end {
+        border-right: 1px solid var(--trans2-semana-border) !important;
     }
 
     /* Coloreado de Recuadros de Semana (Impar vs Par) */
@@ -189,18 +201,55 @@
     .table-trans2 tbody td.td-sticky-codigo {
         position: sticky;
         left: 0;
+        width: 78px !important;
+        min-width: 78px !important;
+        max-width: 78px !important;
         z-index: 30;
         background: var(--bg-surface);
         box-shadow: 2px 0 4px rgba(0,0,0,0.06);
+        font-size: 12.5px !important;
+        padding: 3px 4px !important;
+        text-align: center !important;
     }
     
     .table-trans2 tbody td.td-sticky-enfermedad {
         position: sticky;
-        left: 85px;
+        left: 78px;
+        width: 250px !important;
+        min-width: 250px !important;
+        max-width: 250px !important;
         z-index: 30;
         background: var(--bg-surface);
         border-right: 3.5px solid var(--trans2-semana-border) !important;
         box-shadow: 3px 0 6px rgba(0,0,0,0.15);
+        font-size: 13px !important;
+        padding: 3px 8px !important;
+        text-align: left !important;
+        white-space: normal !important;
+        line-height: 1.2 !important;
+    }
+    
+    .table-trans2 tbody td.td-semana-cell {
+        font-size: 13px !important;
+        font-weight: 600 !important;
+        width: 35px !important;
+        min-width: 35px !important;
+        padding: 2px 1px !important;
+        height: 24px !important;
+        line-height: 22px !important;
+        text-align: center !important;
+    }
+    
+    .table-trans2 tbody tr.tr-section-header td {
+        font-size: 12.5px !important;
+        font-weight: 800 !important;
+        padding: 4px 10px !important;
+        letter-spacing: 0.5px !important;
+    }
+    
+    .table-trans2 tbody tr:hover td.td-sticky-codigo,
+    .table-trans2 tbody tr:hover td.td-sticky-enfermedad {
+        background-color: var(--bg-surface-hover, rgba(255,255,255,0.04)) !important;
     }
     
     .table-trans2 tbody tr:hover td.td-sticky-codigo,
@@ -221,22 +270,6 @@
 
 @section('content')
 <div class="informe-page-wrapper">
-    <!-- Header -->
-    <div class="informe-header">
-        <div>
-            <h2><i class="bi bi-activity text-primary mr-1"></i> Informe TRANS-2</h2>
-            <p>Formulario de Notificación Semanal de Alerta (Consolidado Mensual)</p>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-            <button type="button" class="btn btn-subtle-primary btn-sm" onclick="abrirModalComparacion()" style="font-weight: 600;">
-                <i class="bi bi-diagram-3-fill mr-1"></i> Comparar con otros informes
-            </button>
-            <button type="button" id="btn-refresh-report" class="btn btn-subtle btn-sm" style="font-weight: 600;">
-                <i class="bi bi-arrow-clockwise mr-1"></i> Actualizar
-            </button>
-        </div>
-    </div>
-
     <!-- Dynamic Content Area -->
     <div id="dynamic-content" style="flex: 1 1 0%; display: flex; flex-direction: column; overflow: hidden; position: relative;">
         <!-- Loading Overlay -->
@@ -261,37 +294,57 @@
 
         $('#modalTrans2Title').text('Cargando detalles...');
         $('#modalTrans2SemanaBadge').text(`Semana ${se}`);
-        $('#modalTrans2TableBody').html('<tr><td colspan="6" class="text-center py-4 text-muted font-weight-bold"><div class="spinner-border spinner-border-sm text-primary mr-1"></div> Cargando registros de pacientes...</td></tr>');
+        $('#modalTrans2CountBadge').text('Cargando...');
+        $('#modalTrans2TableBody').html('<tr><td colspan="7" class="text-center py-3 text-muted font-weight-bold"><div class="spinner-border spinner-border-sm text-primary mr-1"></div> Cargando registros de pacientes...</td></tr>');
         $('#modalTrans2Detalles').modal('show');
 
         const url = `{{ route('informes.trans2.details') }}?ano=${ano}&mes=${mes}&se=${se}&row_id=${rowId}&range=${range}&_t=${new Date().getTime()}`;
 
         $.getJSON(url, function(data) {
             $('#modalTrans2Title').text(data.label || 'Detalles');
-            
-            let rowsHtml = '';
-            if (data.details && data.details.length > 0) {
-                $.each(data.details, function(i, item) {
-                    rowsHtml += `
-                        <tr style="border-bottom: 1px solid var(--border-color);">
-                            <td class="font-weight-600" style="color: var(--text-primary); font-size: 0.8rem;">${item.fecha}</td>
-                            <td style="font-family: monospace; font-size: 0.8rem; color: var(--color-primary); font-weight: 700;">${item.exp || '-'}</td>
-                            <td class="text-center" style="font-size: 0.8rem;">${item.sexo || '-'}</td>
-                            <td style="font-size: 0.8rem;"><span class="badge badge-subtle-secondary">${item.edad || '-'}</span></td>
-                            <td class="font-weight-bold" style="color: var(--text-primary); font-size: 0.82rem;">${item.diagnostico || '-'}</td>
-                            <td class="small" style="color: var(--text-secondary); font-size: 0.78rem;">${item.medico || '-'}</td>
-                        </tr>
-                    `;
-                });
-            } else {
-                rowsHtml = '<tr><td colspan="6" class="text-center py-4 text-muted font-weight-bold">No se encontraron pacientes para este criterio en la Semana ' + se + '.</td></tr>';
-            }
-            $('#modalTrans2TableBody').html(rowsHtml);
+            window.trans2DetailsList = data.details || [];
+            $('#modalTrans2CountBadge').text(`${window.trans2DetailsList.length} Pacientes`);
+            $('#modalTrans2Search').val('');
+            renderTrans2Rows(window.trans2DetailsList);
         }).fail(function(xhr) {
             console.error('Error fetching TRANS-2 details:', xhr);
-            $('#modalTrans2TableBody').html('<tr><td colspan="6" class="text-center text-danger py-4 font-weight-bold"><i class="bi bi-exclamation-octagon-fill mr-1"></i> Error al cargar los datos. Intente de nuevo.</td></tr>');
+            $('#modalTrans2TableBody').html('<tr><td colspan="7" class="text-center text-danger py-3 font-weight-bold"><i class="bi bi-exclamation-octagon-fill mr-1"></i> Error al cargar los datos. Intente de nuevo.</td></tr>');
         });
     }
+
+    function renderTrans2Rows(list) {
+        let rowsHtml = '';
+        if (list && list.length > 0) {
+            list.forEach(function(item, i) {
+                rowsHtml += `
+                    <tr>
+                        <td class="text-center text-muted">${i + 1}</td>
+                        <td class="text-center text-nowrap">${item.fecha || '-'}</td>
+                        <td class="text-center font-bold" style="font-family: monospace; color: var(--color-primary);">${item.exp || '-'}</td>
+                        <td class="text-center">${item.sexo || '-'}</td>
+                        <td class="text-center">${item.edad || '-'}</td>
+                        <td class="text-left font-weight-bold" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px;" title="${item.diagnostico || ''}">${item.diagnostico || '-'}</td>
+                        <td class="text-left" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px;" title="${item.medico || ''}">${item.medico || '-'}</td>
+                    </tr>
+                `;
+            });
+        } else {
+            rowsHtml = '<tr><td colspan="7" class="text-center py-3 text-muted">No se encontraron pacientes para este criterio.</td></tr>';
+        }
+        $('#modalTrans2TableBody').html(rowsHtml);
+    }
+
+    $(document).on('input', '#modalTrans2Search', function() {
+        const q = $(this).val().toLowerCase().trim();
+        if (!window.trans2DetailsList) return;
+        const filtered = window.trans2DetailsList.filter(item =>
+            (item.diagnostico && item.diagnostico.toLowerCase().includes(q)) ||
+            (item.medico && item.medico.toLowerCase().includes(q)) ||
+            (item.exp && String(item.exp).toLowerCase().includes(q)) ||
+            (item.fecha && item.fecha.includes(q))
+        );
+        renderTrans2Rows(filtered);
+    });
 
     function copyToExcel() {
         const activeContainer = $('.trans2-side-container:not(.d-none)');

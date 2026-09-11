@@ -5,6 +5,16 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @property int $id
+ * @property \Carbon\Carbon|null $fecha_atencion
+ * @property \Carbon\Carbon|null $fecha_nacimiento
+ * @property array|null $diagnosticos_json
+ * @property array|null $datos_originales_json
+ * @property array|null $datos_normalizados_json
+ * @method bool save(array $options = [])
+ * @method bool update(array $attributes = [], array $options = [])
+ */
 class ImportacionRegistro extends Model
 {
     use HasFactory;

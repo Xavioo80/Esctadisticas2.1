@@ -250,18 +250,18 @@ class NotificacionSvsController extends Controller
             ? RegistroGlobal::whereIn('id', $registroIds)->get()->keyBy('id')
             : collect();
 
-        // Extraer todos los DNI y Expedientes para buscar en la tabla `pacientes`
+        // Extraer todos los DNI y Expedientes para buscar en todas las fuentes de datos
         $dnisSaved = $savedSVS->pluck('no_documento')->filter()->values()->all();
         $expsInformes = $informes->pluck('exp')->filter()->values()->all();
         $dnisInformes = $informes->pluck('identidad')->filter()->values()->all();
         $dnisRegGlobal = $registrosGlobalesMap->pluck('identidad')->filter()->values()->all();
         $expsRegGlobal = $registrosGlobalesMap->pluck('exp')->filter()->values()->all();
 
-        $todosLosExps = array_unique(array_filter(array_merge($expsInformes, $expsRegGlobal)));
-        $todosLosDocs = array_merge($dnisSaved, $dnisInformes, $dnisRegGlobal);
-        $dnisLimpios = array_unique(array_filter(array_map(function($d) { return preg_replace('/\D/', '', $d); }, $todosLosDocs)));
+        $todosLosExps = array_values(array_unique(array_filter(array_merge($expsInformes, $expsRegGlobal))));
+        $todosLosDocs = array_values(array_unique(array_filter(array_merge($dnisSaved, $dnisInformes, $dnisRegGlobal))));
+        $dnisLimpios = array_values(array_unique(array_filter(array_map(function($d) { return preg_replace('/\D/', '', $d); }, $todosLosDocs))));
 
-        // Pre-cargar mapa de pacientes de la tabla local `pacientes` por DNI o DNI limpio
+        // 1. Mapa de pacientes de la tabla local `pacientes` por DNI o DNI limpio
         $pacientesPorDniMap = !empty($dnisLimpios) ? Paciente::where(function($q) use ($dnisLimpios, $todosLosDocs) {
             $q->whereIn('dni_limpio', $dnisLimpios)
               ->orWhereIn('dni', $todosLosDocs);
@@ -269,11 +269,47 @@ class NotificacionSvsController extends Controller
             return $p->dni_limpio ?: preg_replace('/\D/', '', $p->dni);
         }) : collect();
 
-        // Pre-cargar mapa de pacientes por Expediente / Historia Clínica
+        // 2. Mapa de pacientes por Expediente / Historia Clínica
         $pacientesPorExpMap = !empty($todosLosExps) ? Paciente::whereIn('expediente', $todosLosExps)->get()->keyBy('expediente') : collect();
 
-        // Pre-cargar mapa de importacion_registros por Expediente
+        // 3. Mapa de importacion_registros por Expediente
         $importacionesPorExpMap = !empty($todosLosExps) ? \App\Models\ImportacionRegistro::whereIn('expediente', $todosLosExps)->get()->keyBy('expediente') : collect();
+
+        // 4. Mapa de adolescentes por Expediente
+        $adolescentesPorExpMap = !empty($todosLosExps) ? \App\Models\Adolescente::whereIn('no_expediente', $todosLosExps)->get()->keyBy('no_expediente') : collect();
+
+        // 5. Mapa de datos_adulto_mayor por Expediente
+        $adultosPorExpMap = !empty($todosLosExps) ? \App\Models\DatoAdultoMayor::whereIn('expediente', $todosLosExps)->get()->keyBy('expediente') : collect();
+
+        // 6. Mapa de otros informes con datos completos por Expediente
+        $otrosInformesMap = !empty($todosLosExps) ? Informe::whereIn('exp', $todosLosExps)
+            ->where(function($q) {
+                $q->where(function($q2) {
+                    $q2->whereNotNull('nombre_paciente')
+                       ->where('nombre_paciente', '!=', '')
+                       ->where('nombre_paciente', 'NOT LIKE', 'PACIENTE%');
+                })
+                ->orWhereNotNull('identidad')
+                ->orWhereNotNull('fecha_nacimiento');
+            })
+            ->orderBy('id', 'desc')
+            ->get()
+            ->keyBy('exp') : collect();
+
+        // 7. Mapa de otros registros globales con datos completos por Expediente
+        $otrosRegGlobalMap = !empty($todosLosExps) ? RegistroGlobal::whereIn('exp', $todosLosExps)
+            ->where(function($q) {
+                $q->where(function($q2) {
+                    $q2->whereNotNull('nombre_paciente')
+                       ->where('nombre_paciente', '!=', '')
+                       ->where('nombre_paciente', 'NOT LIKE', 'PACIENTE%');
+                })
+                ->orWhereNotNull('identidad')
+                ->orWhereNotNull('fecha_nacimiento');
+            })
+            ->orderBy('id', 'desc')
+            ->get()
+            ->keyBy('exp') : collect();
 
         $rows = [];
         foreach ($informes as $inf) {
@@ -291,7 +327,7 @@ class NotificacionSvsController extends Controller
                 }
             }
 
-            // Buscar en mapa de pacientes local
+            // Buscar en mapa de pacientes local por DNI
             $candidatosDocs = array_filter([
                 $saved ? $saved->no_documento : null,
                 $inf->identidad ?? null,
@@ -307,11 +343,12 @@ class NotificacionSvsController extends Controller
                 }
             }
 
-            if (!$pacienteLocal) {
-                $expCandidate = trim((string)($inf->exp ?: ($regGlobal ? $regGlobal->exp : '')));
-                if (!empty($expCandidate) && $pacientesPorExpMap->has($expCandidate)) {
+            $expCandidate = trim((string)($inf->exp ?: ($regGlobal ? $regGlobal->exp : '')));
+
+            if (!$pacienteLocal && !empty($expCandidate)) {
+                if ($pacientesPorExpMap->has($expCandidate)) {
                     $pacienteLocal = $pacientesPorExpMap->get($expCandidate);
-                } elseif (!empty($expCandidate) && $importacionesPorExpMap->has($expCandidate)) {
+                } elseif ($importacionesPorExpMap->has($expCandidate)) {
                     $ir = $importacionesPorExpMap->get($expCandidate);
                     $pacienteLocal = (object)[
                         'nombre_completo' => $ir->nombre_paciente,
@@ -323,6 +360,58 @@ class NotificacionSvsController extends Controller
                         'colonia' => $ir->colonia_normalizada ?: $ir->colonia,
                         'departamento' => $ir->departamento ?: 'FRANCISCO MORAZAN',
                         'municipio' => $ir->municipio ?: 'DISTRITO CENTRAL',
+                    ];
+                } elseif ($adolescentesPorExpMap->has($expCandidate)) {
+                    $ad = $adolescentesPorExpMap->get($expCandidate);
+                    $pacienteLocal = (object)[
+                        'nombre_completo' => $ad->nombre_completo,
+                        'dni' => $ad->numero_identidad,
+                        'fecha_nacimiento' => $ad->fecha_nacimiento ? (is_object($ad->fecha_nacimiento) ? $ad->fecha_nacimiento->format('Y-m-d') : $ad->fecha_nacimiento) : null,
+                        'edad' => $ad->edad,
+                        'sexo' => $ad->sexo,
+                        'telefono' => $ad->numero_telefono,
+                        'colonia' => $ad->colonia ?: $ad->direccion_completa,
+                        'departamento' => 'FRANCISCO MORAZAN',
+                        'municipio' => 'DISTRITO CENTRAL',
+                    ];
+                } elseif ($adultosPorExpMap->has($expCandidate)) {
+                    $am = $adultosPorExpMap->get($expCandidate);
+                    $pacienteLocal = (object)[
+                        'nombre_completo' => $am->nombre_completo,
+                        'dni' => $am->dni,
+                        'fecha_nacimiento' => null,
+                        'edad' => $am->edad,
+                        'sexo' => null,
+                        'telefono' => $am->telefono,
+                        'colonia' => $am->direccion,
+                        'departamento' => 'FRANCISCO MORAZAN',
+                        'municipio' => 'DISTRITO CENTRAL',
+                    ];
+                } elseif ($otrosInformesMap->has($expCandidate)) {
+                    $infO = $otrosInformesMap->get($expCandidate);
+                    $pacienteLocal = (object)[
+                        'nombre_completo' => $infO->nombre_paciente,
+                        'dni' => $infO->identidad,
+                        'fecha_nacimiento' => $infO->fecha_nacimiento ? (is_object($infO->fecha_nacimiento) ? $infO->fecha_nacimiento->format('Y-m-d') : $infO->fecha_nacimiento) : null,
+                        'edad' => $infO->edad,
+                        'sexo' => $infO->sexo,
+                        'telefono' => $infO->telefono,
+                        'colonia' => $infO->colonia,
+                        'departamento' => 'FRANCISCO MORAZAN',
+                        'municipio' => 'DISTRITO CENTRAL',
+                    ];
+                } elseif ($otrosRegGlobalMap->has($expCandidate)) {
+                    $rgO = $otrosRegGlobalMap->get($expCandidate);
+                    $pacienteLocal = (object)[
+                        'nombre_completo' => $rgO->nombre_paciente,
+                        'dni' => $rgO->identidad,
+                        'fecha_nacimiento' => $rgO->fecha_nacimiento ? (is_object($rgO->fecha_nacimiento) ? $rgO->fecha_nacimiento->format('Y-m-d') : $rgO->fecha_nacimiento) : null,
+                        'edad' => $rgO->edad,
+                        'sexo' => $rgO->sexo,
+                        'telefono' => $rgO->telefono,
+                        'colonia' => $rgO->colonia,
+                        'departamento' => 'FRANCISCO MORAZAN',
+                        'municipio' => 'DISTRITO CENTRAL',
                     ];
                 }
             }
@@ -381,6 +470,13 @@ class NotificacionSvsController extends Controller
                 $fechaNacimiento = is_object($pacienteLocal->fecha_nacimiento) ? $pacienteLocal->fecha_nacimiento->format('Y-m-d') : $pacienteLocal->fecha_nacimiento;
             }
 
+            // Normalizar formato de fecha nacimiento (Y-m-d)
+            if (!empty($fechaNacimiento)) {
+                try {
+                    $fechaNacimiento = \Carbon\Carbon::parse($fechaNacimiento)->format('Y-m-d');
+                } catch (\Throwable $e) {}
+            }
+
             // 5. Dirección / Colonia
             $direccion = '-';
             if ($saved && !empty($saved->direccion) && $saved->direccion !== '-') {
@@ -393,9 +489,16 @@ class NotificacionSvsController extends Controller
                 $direccion = $pacienteLocal->colonia;
             }
 
-            $depto = $saved && !empty($saved->departamento) ? $saved->departamento : ($pacienteLocal ? $pacienteLocal->departamento : 'METROPOLITANA DEL DISTRITO');
-            $muni = $saved && !empty($saved->municipio) ? $saved->municipio : ($pacienteLocal ? $pacienteLocal->municipio : 'DISTRITO CENTRAL');
+            $depto = $saved && !empty($saved->departamento) ? $saved->departamento : ($pacienteLocal && !empty($pacienteLocal->departamento) ? $pacienteLocal->departamento : 'METROPOLITANA DEL DISTRITO');
+            $muni = $saved && !empty($saved->municipio) ? $saved->municipio : ($pacienteLocal && !empty($pacienteLocal->municipio) ? $pacienteLocal->municipio : 'DISTRITO CENTRAL');
             $tipoDoc = $saved && !empty($saved->tipo_documento) ? $saved->tipo_documento : (!empty($noDocumento) ? 'DNI' : 'EXPEDIENTE');
+
+            // Sexo
+            $sexoVal = ($saved && !empty($saved->sexo)) ? $saved->sexo : ($inf->sexo ?: ($pacienteLocal && !empty($pacienteLocal->sexo) ? $pacienteLocal->sexo : '-'));
+            if ($sexoVal === 'F') $sexoVal = 'M'; // F = Mujer (M) en sistema
+            if ($sexoVal === 'M' && ($inf->sexo === 'H' || ($pacienteLocal && $pacienteLocal->sexo === 'M' && $inf->sexo !== 'M'))) {
+                // respetar sexo si ya venia
+            }
 
             $rows[] = (object) [
                 'informe_id'            => $inf->id,
@@ -585,7 +688,67 @@ class NotificacionSvsController extends Controller
                     }
                 } catch (\Throwable $ex) {}
 
-                // D. Buscar en `dato_adulto_mayores`
+                // D. Buscar en `importacion_registros`
+                try {
+                    $ir = \App\Models\ImportacionRegistro::where('numero_identidad', $identidadRaw)
+                        ->orWhere('numero_identidad', $cleanDni)
+                        ->orWhere('numero_identidad', $formattedDni)
+                        ->orWhere('expediente', $identidadRaw)
+                        ->first();
+
+                    if ($ir && !empty($ir->nombre_paciente) && !str_starts_with($ir->nombre_paciente, 'PACIENTE DE')) {
+                        $dirFinal = $coloniaRg ?: ($ir->colonia_normalizada ?: $ir->colonia);
+                        $fnacStr = $ir->fecha_nacimiento ? $ir->fecha_nacimiento->format('Y-m-d') : '';
+                        return [
+                            'no_documento' => $ir->numero_identidad ?: $formattedDni,
+                            'expediente' => $ir->expediente ?: $identidadRaw,
+                            'nombre_completo' => $ir->nombre_paciente,
+                            'nombres' => $ir->nombre_paciente,
+                            'apellidos' => '',
+                            'fecha_nacimiento' => $fnacStr,
+                            'edad' => $ir->edad ?: $edadRg,
+                            'sexo' => $ir->sexo ?: ($sexoRg ?: '-'),
+                            'telefono' => '-',
+                            'colonia' => $dirFinal ?: '-',
+                            'direccion' => $dirFinal ?: '-',
+                            'departamento' => $ir->departamento ?: 'FRANCISCO MORAZAN',
+                            'municipio' => $ir->municipio ?: 'DISTRITO CENTRAL',
+                            'origen' => 'importacion_registros',
+                        ];
+                    }
+                } catch (\Throwable $ex) {}
+
+                // E. Buscar en `adolescentes`
+                try {
+                    $ad = \App\Models\Adolescente::where('numero_identidad', $identidadRaw)
+                        ->orWhere('numero_identidad', $cleanDni)
+                        ->orWhere('numero_identidad', $formattedDni)
+                        ->orWhere('no_expediente', $identidadRaw)
+                        ->first();
+
+                    if ($ad && !empty($ad->nombre_completo) && !str_starts_with($ad->nombre_completo, 'PACIENTE DE')) {
+                        $dirFinal = $coloniaRg ?: ($ad->colonia ?: $ad->direccion_completa);
+                        $fnacStr = $ad->fecha_nacimiento ? (is_object($ad->fecha_nacimiento) ? $ad->fecha_nacimiento->format('Y-m-d') : $ad->fecha_nacimiento) : '';
+                        return [
+                            'no_documento' => $ad->numero_identidad ?: $formattedDni,
+                            'expediente' => $ad->no_expediente ?: $identidadRaw,
+                            'nombre_completo' => $ad->nombre_completo,
+                            'nombres' => $ad->nombre_completo,
+                            'apellidos' => '',
+                            'fecha_nacimiento' => $fnacStr,
+                            'edad' => $ad->edad ?: $edadRg,
+                            'sexo' => $ad->sexo ?: ($sexoRg ?: '-'),
+                            'telefono' => $ad->numero_telefono ?: '-',
+                            'colonia' => $dirFinal ?: '-',
+                            'direccion' => $dirFinal ?: '-',
+                            'departamento' => 'FRANCISCO MORAZAN',
+                            'municipio' => 'DISTRITO CENTRAL',
+                            'origen' => 'adolescentes',
+                        ];
+                    }
+                } catch (\Throwable $ex) {}
+
+                // F. Buscar en `dato_adulto_mayores`
                 try {
                     $adulto = \App\Models\DatoAdultoMayor::where('dni', $identidadRaw)
                         ->orWhere('dni', $cleanDni)
@@ -605,6 +768,7 @@ class NotificacionSvsController extends Controller
                             'nombre_completo' => $adulto->nombre_completo,
                             'nombres' => $nombres,
                             'apellidos' => $apellidos,
+                            'fecha_nacimiento' => '',
                             'edad' => $adulto->edad ?: $edadRg,
                             'sexo' => $sexoRg ?: '-',
                             'telefono' => $adulto->telefono ?: '-',
@@ -615,7 +779,7 @@ class NotificacionSvsController extends Controller
                     }
                 } catch (\Throwable $ex) {}
 
-                // E. Consulta Asíncrona a la API/Servicio SNVS/SESAL
+                // G. Consulta Asíncrona a la API/Servicio SNVS/SESAL
                 try {
                     $requestSesal = new Request(['identidad' => $cleanDni ?: $identidadRaw]);
                     $pruebaCtrl = app(PruebaConsultaController::class);

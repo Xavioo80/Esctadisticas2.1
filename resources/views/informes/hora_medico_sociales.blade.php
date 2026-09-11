@@ -393,99 +393,102 @@
     </style>
 
     <div class="informe-page-wrapper" id="report-wrapper">
-        <!-- Header -->
-        <div class="informe-header no-print">
-            <div class="flex items-center gap-3 shrink-0">
-                <h2
-                    style="margin: 0; font-size: 1rem; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--text-primary);">
-                    <i class="bi bi-mortarboard text-primary"></i> Hora Médico - Servicio Social
-                </h2>
+        <!-- Barra Unificada de Título, Pestañas, Filtros y Acciones en Una Sola Fila Horizontal -->
+        <div class="filter-container no-print mb-2"
+            style="background: var(--bg-surface) !important; border: 1px solid var(--border-color) !important; border-radius: var(--radius-md, 10px) !important; padding: 0.45rem 0.85rem !important; display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important; flex-wrap: nowrap !important; gap: 8px !important; box-shadow: var(--shadow-sm) !important; width: 100% !important; overflow-x: auto !important;">
+            
+            <!-- Título e Ícono (Sin subtítulo) + Pestañas de navegación -->
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                <div class="d-flex align-items-center gap-2 mr-1" style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary); white-space: nowrap;">
+                    <i class="bi bi-mortarboard text-primary" style="font-size: 1.15rem;"></i>
+                    <span>Hora Médico</span>
+                </div>
+
                 {{-- Navigation Tabs --}}
                 <div class="nav-tab-group">
                     <a href="{{ route('informes.hora-medico', ['ano' => $ano, 'mes' => $mesNombre]) }}"
-                        class="nav-tab-btn {{ !request()->routeIs('informes.hora-medico.servicio-social') ? 'active' : '' }}">
-                        <i class="bi bi-people-fill"></i> Generales y Especialistas
+                        class="nav-tab-btn {{ !request()->routeIs('informes.hora-medico.servicio-social') ? 'active' : '' }}"
+                        style="padding: 4px 10px !important; font-size: 0.73rem !important;">
+                        <i class="bi bi-people-fill"></i> Especialistas
                     </a>
                     <a href="{{ route('informes.hora-medico.servicio-social', ['ano' => $ano, 'mes' => $mesNombre]) }}"
-                        class="nav-tab-btn {{ request()->routeIs('informes.hora-medico.servicio-social') ? 'active' : '' }}">
+                        class="nav-tab-btn {{ request()->routeIs('informes.hora-medico.servicio-social') ? 'active' : '' }}"
+                        style="padding: 4px 10px !important; font-size: 0.73rem !important;">
                         <i class="bi bi-mortarboard-fill"></i> Servicio Social
                     </a>
                 </div>
             </div>
 
-            <div class="header-actions-row">
+            <!-- Filtros en la Misma Fila -->
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                <!-- Jornada -->
+                <div style="width: 175px;">
+                    <select name="jornada" class="filter-select w-full" onchange="updateFilters()" style="height: 32px; font-size: 0.78rem; font-weight: 600;">
+                        <option value="TOTAL JORNADAS" {{ ($jornada == 'TOTAL JORNADAS' || $jornada == 'TODAS LAS JORNADAS' || $jornada == 'SERVICIO SOCIAL') ? 'selected' : '' }}>TOTAL JORNADAS</option>
+                        <option value="CONGLOMERADO SOCIALES" {{ $jornada == 'CONGLOMERADO SOCIALES' ? 'selected' : '' }}>CONGLOMERADO SOCIALES</option>
+                        <option value="MATUTINA" {{ $jornada == 'MATUTINA' ? 'selected' : '' }}>MATUTINA</option>
+                        <option value="VESPERTINA" {{ $jornada == 'VESPERTINA' ? 'selected' : '' }}>VESPERTINA</option>
+                        <option value="FIN DE SEMANA" {{ $jornada == 'FIN DE SEMANA' ? 'selected' : '' }}>FIN DE SEMANA</option>
+                        <option value="TOTAL MD Y SS" {{ $jornada == 'TOTAL MD Y SS' ? 'selected' : '' }}>TOTAL MD Y SS</option>
+                    </select>
+                </div>
+
+                <!-- Mes -->
+                <div style="width: 110px;">
+                    <select name="mes" class="filter-select w-full" onchange="updateFilters()" style="height: 32px; font-size: 0.78rem; font-weight: 600;">
+                        @foreach($meses as $m)
+                            <option value="{{ $m }}" {{ $mesNombre == $m ? 'selected' : '' }}>{{ $m }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <!-- Año -->
+                <div style="width: 82px;">
+                    <select name="ano" class="filter-select w-full" onchange="updateFilters()" style="height: 32px; font-size: 0.78rem; font-weight: 600;">
+                        @foreach($anos as $a)
+                            <option value="{{ $a }}" {{ $ano == $a ? 'selected' : '' }}>{{ $a }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+
+            <!-- Botones de Acción a la Derecha -->
+            <div class="header-actions-row flex-shrink-0" style="margin-left: auto;">
                 <!-- Botón Observaciones -->
                 <button type="button" onclick="abrirObservacionesSociales()"
-                    class="btn-header-purple" title="Ver Informe Oficial de Observaciones (Servicio Social)">
+                    class="btn-header-purple" title="Ver Informe Oficial de Observaciones" style="height: 32px; padding: 0 9px; font-size: 0.75rem;">
                     <i class="bi bi-journal-text"></i> Observaciones
                 </button>
 
                 <!-- Botón Incluir Médico Social -->
                 <button type="button" class="btn btn-primary btn-sm flex items-center gap-1 shadow-sm"
-                    style="white-space: nowrap;" data-toggle="modal" data-target="#addMedicoModal"
+                    style="height: 32px; padding: 0 9px; font-size: 0.75rem; white-space: nowrap;" data-toggle="modal" data-target="#addMedicoModal"
                     title="Incluir Médico Social">
-                    <i class="bi bi-person-plus text-xs"></i> Incluir Médico
+                    <i class="bi bi-person-plus text-xs"></i> Médico
                 </button>
 
                 <!-- Botón Exportar Excel -->
                 <button type="button" class="btn btn-success btn-sm flex items-center gap-1 shadow-sm"
-                    style="white-space: nowrap;" data-toggle="modal" data-target="#exportExcelModal"
+                    style="height: 32px; padding: 0 9px; font-size: 0.75rem; white-space: nowrap;" data-toggle="modal" data-target="#exportExcelModal"
                     title="Exportar a Excel">
                     <i class="bi bi-file-earmark-excel"></i> Excel
                 </button>
 
+                <!-- Botón Actualizar Sólo Icono -->
+                <button type="button" id="btn-refresh-report" class="btn-action-fullscreen"
+                    onclick="updateFilters()" title="Actualizar datos">
+                    <i class="bi bi-arrow-clockwise"></i>
+                </button>
+
+                <!-- Botón Imprimir -->
                 <button type="button" onclick="imprimirReporte()" class="btn-action-print" title="Imprimir Reporte">
                     <i class="bi bi-printer"></i>
                 </button>
 
+                <!-- Botón Pantalla Completa -->
                 <button type="button" onclick="toggleFullScreen()" class="btn-action-fullscreen" title="Pantalla Completa">
                     <i class="bi bi-arrows-fullscreen" id="fullScreenIcon"></i>
                 </button>
-
-                <button type="button" id="btn-refresh-report" class="btn btn-subtle btn-sm font-semibold"
-                    onclick="updateFilters()">
-                    <i class="bi bi-arrow-clockwise mr-1"></i> Actualizar
-                </button>
-            </div>
-        </div>
-
-        <!-- Barra de Filtros -->
-        <div class="filter-container no-print">
-            <div class="flex flex-1 items-center gap-2 mb-0 flex-wrap">
-                <div class="flex items-center gap-1.5">
-                    <span class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Jornada:</span>
-                    <div style="width: 190px;">
-                        <select name="jornada" class="filter-select w-full" onchange="updateFilters()">
-                            <option value="TOTAL JORNADAS" {{ ($jornada == 'TOTAL JORNADAS' || $jornada == 'TODAS LAS JORNADAS' || $jornada == 'SERVICIO SOCIAL') ? 'selected' : '' }}>TOTAL JORNADAS</option>
-                            <option value="CONGLOMERADO SOCIALES" {{ $jornada == 'CONGLOMERADO SOCIALES' ? 'selected' : '' }}>CONGLOMERADO SOCIALES</option>
-                            <option value="MATUTINA" {{ $jornada == 'MATUTINA' ? 'selected' : '' }}>MATUTINA</option>
-                            <option value="VESPERTINA" {{ $jornada == 'VESPERTINA' ? 'selected' : '' }}>VESPERTINA</option>
-                            <option value="FIN DE SEMANA" {{ $jornada == 'FIN DE SEMANA' ? 'selected' : '' }}>FIN DE SEMANA</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-1.5">
-                    <span class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Mes:</span>
-                    <div style="width: 125px;">
-                        <select name="mes" class="filter-select w-full" onchange="updateFilters()">
-                            @foreach($meses as $m)
-                                <option value="{{ $m }}" {{ $mesNombre == $m ? 'selected' : '' }}>{{ $m }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-1.5">
-                    <span class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Año:</span>
-                    <div style="width: 88px;">
-                        <select name="ano" class="filter-select w-full" onchange="updateFilters()">
-                            @foreach($anos as $a)
-                                <option value="{{ $a }}" {{ $ano == $a ? 'selected' : '' }}>{{ $a }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
             </div>
         </div>
 

@@ -44,10 +44,146 @@
     color: var(--text-muted, #94a3b8) !important;
     border: 1px solid var(--border-color, #334155) !important;
 }
+
+/* Jerarquía estricta e inmutable de apilamiento de modales (Stacking Order) */
+.swal2-container {
+    z-index: 99999 !important;
+}
+#modalImportarExcel {
+    z-index: 2050 !important;
+}
+#modalCorregirFila {
+    z-index: 2300 !important;
+}
+#modalBuscadorDiagnosticos,
+#modalBuscadorMedicos,
+#modalBuscadorColonias {
+    z-index: 2600 !important;
+}
+
+/* Cuadrícula Nítida de la Tabla de Previsualización */
+#detailedPreviewTable {
+    border: 1px solid #cbd5e1 !important;
+    border-collapse: collapse !important;
+    width: 100%;
+}
+#detailedPreviewTable thead th {
+    border: 1px solid #cbd5e1 !important;
+    background: var(--bg-subtle, #f1f5f9) !important;
+    color: var(--text-primary, #0f172a) !important;
+    font-weight: 700;
+}
+#detailedPreviewTable tbody td {
+    border: 1px solid #cbd5e1 !important;
+    vertical-align: middle !important;
+}
+
+/* Modo Oscuro para Cuadrícula */
+[data-theme="dark"] #detailedPreviewTable,
+[data-theme="dark"] #detailedPreviewTable thead th,
+[data-theme="dark"] #detailedPreviewTable tbody td {
+    border-color: #334155 !important;
+}
+
+/* Resaltador de Filas con Preservación de la Cuadrícula */
+.preview-table-row {
+    transition: background-color 0.15s ease;
+    cursor: pointer;
+}
+
+/* Fila Normal Hover */
+.preview-table-row:hover > td {
+    background-color: rgba(59, 130, 246, 0.08) !important;
+    border-color: #93c5fd !important;
+}
+[data-theme="dark"] .preview-table-row:hover > td {
+    background-color: rgba(59, 130, 246, 0.18) !important;
+    border-color: #3b82f6 !important;
+}
+
+/* Fila Seleccionada con Clic */
+.preview-table-row.row-selected > td {
+    background-color: rgba(59, 130, 246, 0.14) !important;
+    border-color: #60a5fa !important;
+    border-top: 1px solid #2563eb !important;
+    border-bottom: 1px solid #2563eb !important;
+}
+[data-theme="dark"] .preview-table-row.row-selected > td {
+    background-color: rgba(59, 130, 246, 0.25) !important;
+    border-color: #3b82f6 !important;
+}
+
+/* Fila Pendiente (como la fila 144) con cuadrícula ámbar visible */
+.preview-table-row.row-pending > td {
+    background-color: #fffbeb !important;
+    border-color: #fcd34d !important;
+}
+.preview-table-row.row-pending:hover > td {
+    background-color: #fef3c7 !important;
+    border-color: #f59e0b !important;
+}
+
+/* Fila Pendiente en Modo Oscuro */
+[data-theme="dark"] .preview-table-row.row-pending > td {
+    background-color: rgba(245, 158, 11, 0.12) !important;
+    border-color: #78350f !important;
+}
+[data-theme="dark"] .preview-table-row.row-pending:hover > td {
+    background-color: rgba(245, 158, 11, 0.22) !important;
+    border-color: #d97706 !important;
+}
+
+/* Fila Nueva Lista */
+.preview-table-row.row-nuevo > td {
+    background-color: #f0fdf4 !important;
+    border-color: #bbf7d0 !important;
+}
+.preview-table-row.row-nuevo:hover > td {
+    background-color: #dcfce7 !important;
+    border-color: #86efac !important;
+}
+[data-theme="dark"] .preview-table-row.row-nuevo > td {
+    background-color: rgba(16, 185, 129, 0.08) !important;
+    border-color: #064e3b !important;
+}
+[data-theme="dark"] .preview-table-row.row-nuevo:hover > td {
+    background-color: rgba(16, 185, 129, 0.18) !important;
+    border-color: #10b981 !important;
+}
+
+/* Pills de selección de diagnósticos en modal de corrección */
+.dx-pill-btn {
+    border: 1px solid var(--border-color, #cbd5e1);
+    background: var(--bg-surface, #ffffff);
+    color: var(--text-primary, #1e293b);
+    padding: 5px 12px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.dx-pill-btn:hover {
+    border-color: #3b82f6;
+    background: rgba(59, 130, 246, 0.08);
+}
+.dx-pill-btn.active {
+    background: #2563eb !important;
+    color: #ffffff !important;
+    border-color: #1d4ed8 !important;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+}
+.dx-pill-btn.active .badge {
+    background: #ffffff !important;
+    color: #1e293b !important;
+}
 </style>
 
 <!-- Modal Importación Profesional de Excel e Histórico Clínico -->
-<div class="modal fade" id="modalImportarExcel" tabindex="-1" role="dialog" aria-hidden="true" data-backdrop="static" style="z-index: 2200;">
+<div class="modal fade" id="modalImportarExcel" tabindex="-1" role="dialog" aria-modal="true" data-backdrop="static">
     <div class="modal-dialog modal-xl modal-dialog-centered" role="document" style="max-width: 95%;">
         <div class="modal-content shadow-2xl rounded-xl border-0 overflow-hidden" style="background-color: var(--bg-surface, #ffffff); color: var(--text-primary, #1e293b);">
             
@@ -273,7 +409,7 @@
 
                         <!-- Tabla Detallada de Previsualización -->
                         <div class="table-responsive rounded-lg border" style="border-color: var(--border-color, #e2e8f0); max-height: 38vh;">
-                            <table class="table table-sm table-hover mb-0" style="font-size: 0.78rem; background: var(--bg-surface);">
+                            <table class="table table-sm table-bordered mb-0" id="detailedPreviewTable" style="font-size: 0.78rem; background: var(--bg-surface);">
                                 <thead>
                                     <tr style="background: var(--bg-subtle); color: var(--text-primary); border-bottom: 2px solid var(--border-color);">
                                         <th style="width: 40px;" class="text-center">#</th>
@@ -318,8 +454,8 @@
                         </div>
                         <h4 class="font-weight-bold text-success">¡Importación Completada con Éxito!</h4>
                         <p class="text-muted mx-auto mb-4" id="importSuccessMessage" style="max-width: 600px; font-size: 0.95rem;">-</p>
-                        <button type="button" class="btn btn-success px-4 py-2 font-weight-bold" data-dismiss="modal" onclick="window.location.reload();">
-                            <i class="fas fa-sync-alt mr-2"></i> Finalizar y Refrescar
+                        <button type="button" class="btn btn-success px-4 py-2 font-weight-bold" data-dismiss="modal" onclick="finalizarImportacionYVer();">
+                            <i class="fas fa-check-circle mr-2"></i> Finalizar y Ver
                         </button>
                     </div>
 
@@ -342,14 +478,8 @@
                     <button type="button" class="btn btn-sm btn-success px-4 font-weight-bold" id="btnWizardNext" onclick="avanzarPasoWizard()" disabled>
                         Siguiente <i class="fas fa-arrow-right ml-1"></i>
                     </button>
-                    <button type="button" class="btn btn-sm btn-primary px-3 font-weight-bold d-none" id="btnCargarTabla" onclick="ejecutarConfirmacionImportacion('cargar_tabla', false)" title="Cargar todas las filas a la tabla en pantalla para revisarlas y editarlas">
+                    <button type="button" class="btn btn-sm btn-primary px-4 font-weight-bold d-none" id="btnCargarTabla" onclick="this.blur(); ejecutarConfirmacionImportacion('cargar_tabla', false)" title="Cargar todas las filas a la tabla en pantalla para revisarlas y editarlas">
                         <i class="fas fa-table mr-1"></i> Cargar a Tabla AT-1
-                    </button>
-                    <button type="button" class="btn btn-sm btn-warning text-dark px-3 font-weight-bold d-none" id="btnSobreescribir" onclick="ejecutarConfirmacionImportacion('sobreescribir', false)" title="Reemplazar y sobreescribir las atenciones existentes de esa fecha y médico">
-                        <i class="fas fa-sync-alt mr-1"></i> Sobreescribir Día en BD
-                    </button>
-                    <button type="button" class="btn btn-sm btn-success px-3 font-weight-bold d-none" id="btnConfirmImport" onclick="ejecutarConfirmacionImportacion('anexar', true)" title="Sumar registros nuevos sin borrar los existentes">
-                        <i class="fas fa-plus-circle mr-1"></i> Anexar a BD
                     </button>
                 </div>
             </div>
@@ -359,7 +489,7 @@
 </div>
 
 <!-- Modal Profesional de Edición / Reasignación de Registro -->
-<div class="modal fade" id="modalCorregirFila" tabindex="-1" role="dialog" aria-hidden="true" style="z-index: 2300;">
+<div class="modal fade" id="modalCorregirFila" tabindex="-1" role="dialog" aria-modal="true">
     <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
         <div class="modal-content border-0 shadow-2xl rounded-xl overflow-hidden" style="background: var(--bg-surface, #ffffff); color: var(--text-primary, #1e293b);">
             
@@ -403,13 +533,26 @@
                 <div class="card mb-3 border-0 shadow-sm" style="background: var(--bg-subtle, #f8f9fa); border: 1px solid var(--border-color, #e2e8f0) !important;">
                     <div class="card-header py-2 px-3 border-0 font-weight-bold text-xs uppercase d-flex justify-content-between align-items-center"
                          style="background: transparent; color: var(--text-primary);">
-                        <span><i class="fas fa-stethoscope text-primary mr-2"></i>1. Diagnóstico Clínico (CIE-10)</span>
+                        <span><i class="fas fa-stethoscope text-primary mr-2"></i>1. Diagnósticos Clínicos (CIE-10)</span>
                         <span class="badge badge-info text-xs" id="dxMatchingStatusBadge">Verificando</span>
                     </div>
                     <div class="card-body p-3">
+                        <!-- Selector de Diagnósticos (Pills para Dx 1, Dx 2, etc.) -->
+                        <div class="mb-3 p-2 rounded border" style="background: var(--bg-surface); border-color: var(--border-color) !important;">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <small class="text-muted font-weight-bold uppercase" style="font-size: 0.72rem;">
+                                    <i class="fas fa-layer-group text-info mr-1"></i>Seleccione el Diagnóstico a Corregir / Asignar:
+                                </small>
+                                <span class="badge badge-light border text-muted" id="ctxDxCounterBadge" style="font-size: 0.70rem;">Total: 1</span>
+                            </div>
+                            <div class="d-flex flex-wrap" id="dxPillsContainer" style="gap: 6px;">
+                                <!-- Pills dinámicas -->
+                            </div>
+                        </div>
+
                         <!-- Diagnóstico Original en Excel -->
                         <div class="mb-3 p-2 rounded border" style="background: var(--bg-surface); border-color: var(--border-color) !important;">
-                            <small class="text-muted font-weight-bold d-block mb-1"><i class="fas fa-file-excel text-success mr-1"></i>Texto que viene en el Excel:</small>
+                            <small class="text-muted font-weight-bold d-block mb-1"><i class="fas fa-file-excel text-success mr-1"></i>Texto original de este diagnóstico en Excel:</small>
                             <span class="font-weight-bold text-warning" id="ctxDiagnosticoOriginal" style="font-size: 0.85rem;">-</span>
                         </div>
 
@@ -492,6 +635,28 @@
                             <select id="corregirColoniaSelect" class="form-control form-control-sm text-uppercase font-weight-bold" style="background: var(--bg-surface); color: var(--text-primary); border-color: var(--border-color);" onchange="onColoniaSelectChange()">
                                 <option value="">-- Seleccionar Colonia Oficial --</option>
                             </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECCIÓN 3: REMISIONES (REFERENCIAS ENVIADAS Y RECIBIDAS) -->
+                <div class="card mb-3 border-0 shadow-sm" style="background: var(--bg-subtle, #f8f9fa); border: 1px solid var(--border-color, #e2e8f0) !important;">
+                    <div class="card-header py-2 px-3 border-0 font-weight-bold text-xs uppercase d-flex justify-content-between align-items-center"
+                         style="background: transparent; color: var(--text-primary);">
+                        <span><i class="fas fa-exchange-alt text-info mr-2"></i>3. Remisiones Clínicas (Referencias)</span>
+                    </div>
+                    <div class="card-body p-3">
+                        <div class="row">
+                            <div class="col-md-6 form-group mb-2">
+                                <label class="font-weight-bold text-xs mb-1" style="color: var(--text-primary);">Referido A (Remisión Enviada A):</label>
+                                <input type="text" id="corregirReferidoAInput" class="form-control form-control-sm text-uppercase font-weight-bold"
+                                       placeholder="Ej: CIRUGÍA VASCULAR, PSICOLOGÍA..." style="background: var(--bg-surface); color: var(--text-primary); border-color: var(--border-color);">
+                            </div>
+                            <div class="col-md-6 form-group mb-2">
+                                <label class="font-weight-bold text-xs mb-1" style="color: var(--text-primary);">Referido De (Remisión Recibida De):</label>
+                                <input type="text" id="corregirReferidoDeInput" class="form-control form-control-sm text-uppercase font-weight-bold"
+                                       placeholder="Ej: TRIAJE, EMERGENCIA..." style="background: var(--bg-surface); color: var(--text-primary); border-color: var(--border-color);">
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -796,34 +961,24 @@
 
         var btnPrev = document.getElementById('btnWizardPrev');
         var btnNext = document.getElementById('btnWizardNext');
-        var btnConfirm = document.getElementById('btnConfirmImport');
-        var btnSobreescribir = document.getElementById('btnSobreescribir');
         var btnCargarTabla = document.getElementById('btnCargarTabla');
 
         if (paso === 1) {
             btnPrev.style.display = 'none';
             btnNext.classList.remove('d-none');
-            btnConfirm.classList.add('d-none');
-            if (btnSobreescribir) btnSobreescribir.classList.add('d-none');
             if (btnCargarTabla) btnCargarTabla.classList.add('d-none');
         } else if (paso >= 2 && paso <= 3) {
             btnPrev.style.display = 'inline-block';
             btnNext.classList.remove('d-none');
-            btnConfirm.classList.add('d-none');
-            if (btnSobreescribir) btnSobreescribir.classList.add('d-none');
             if (btnCargarTabla) btnCargarTabla.classList.add('d-none');
             actualizarEstadoBotonSiguiente();
         } else if (paso === 4) {
             btnPrev.style.display = 'inline-block';
             btnNext.classList.add('d-none');
-            btnConfirm.classList.remove('d-none');
-            if (btnSobreescribir) btnSobreescribir.classList.remove('d-none');
             if (btnCargarTabla) btnCargarTabla.classList.remove('d-none');
         } else if (paso === 5) {
             btnPrev.style.display = 'none';
             btnNext.classList.add('d-none');
-            btnConfirm.classList.add('d-none');
-            if (btnSobreescribir) btnSobreescribir.classList.add('d-none');
             if (btnCargarTabla) btnCargarTabla.classList.add('d-none');
         }
     }
@@ -870,7 +1025,8 @@
 
         document.getElementById('filterAnalyzingSpinner').classList.remove('d-none');
         document.getElementById('previewResultsContainer').classList.add('d-none');
-        document.getElementById('btnConfirmImport').disabled = true;
+        var btnCargar = document.getElementById('btnCargarTabla');
+        if (btnCargar) btnCargar.disabled = true;
 
         $.ajax({
             url: '{{ route("ingresos.importar.filtrar") }}',
@@ -917,29 +1073,6 @@
         });
     }
 
-    function actualizarBotonesAccion(stats) {
-        if (!stats) return;
-        var btnConfirm = document.getElementById('btnConfirmImport');
-        var btnSobreescribir = document.getElementById('btnSobreescribir');
-        var btnCargarTabla = document.getElementById('btnCargarTabla');
-
-        var nuevos = stats.nuevos || 0;
-        var totalValidos = (stats.total_seleccionados || 0) - (stats.errores || 0);
-
-        if (btnConfirm) {
-            btnConfirm.disabled = (nuevos === 0);
-            btnConfirm.innerHTML = `<i class="fas fa-plus-circle mr-1"></i> Anexar Nuevos (${nuevos})`;
-        }
-        if (btnSobreescribir) {
-            btnSobreescribir.disabled = (totalValidos === 0);
-            btnSobreescribir.innerHTML = `<i class="fas fa-sync-alt mr-1"></i> Sobreescribir Día (${totalValidos})`;
-        }
-        if (btnCargarTabla) {
-            btnCargarTabla.disabled = (totalValidos === 0);
-            btnCargarTabla.innerHTML = `<i class="fas fa-table mr-1"></i> Cargar a Tabla AT-1 (${totalValidos})`;
-        }
-    }
-
     function renderizarTablaResumen(resumenList) {
         var tbody = document.getElementById('summaryTableBody');
         tbody.innerHTML = '';
@@ -976,6 +1109,28 @@
             `;
             tbody.appendChild(tr);
         });
+    }
+
+    var currentUltimaAccion = 'anexar';
+
+    function actualizarBotonesAccion(stats) {
+        stats = stats || currentImportData.stats || {};
+        var btnCargarTabla = document.getElementById('btnCargarTabla');
+        var countTotal = (stats.total_seleccionados || 0) - (stats.errores || 0);
+
+        if (btnCargarTabla) {
+            btnCargarTabla.disabled = (countTotal === 0);
+            btnCargarTabla.innerHTML = `<i class="fas fa-table mr-1"></i> Cargar a Tabla AT-1 (${countTotal})`;
+        }
+    }
+
+    function finalizarImportacionYVer() {
+        $('#modalImportarExcel').modal('hide');
+        if (currentUltimaAccion === 'cargar_tabla') {
+            // Se inyectó a la tabla de AngularJS en pantalla, no recargar para preservar edición activa
+            return;
+        }
+        window.location.reload();
     }
 
     var catalogoDiagnosticos = [];
@@ -1105,6 +1260,14 @@
                     statusBadge.className = 'badge badge-success text-xs font-weight-bold';
                     statusBadge.innerText = 'Asignado: [' + exactCodeMatch.codigo + ']';
                 }
+
+                if (typeof currentCorregirDxList !== 'undefined' && currentCorregirDxList[currentActiveDxIndex]) {
+                    currentCorregirDxList[currentActiveDxIndex].codigo = exactCodeMatch.codigo;
+                    currentCorregirDxList[currentActiveDxIndex].diagnostico = exactCodeMatch.patologia;
+                    currentCorregirDxList[currentActiveDxIndex].diagnostico_id = exactCodeMatch.id || null;
+                    currentCorregirDxList[currentActiveDxIndex].coincidencia_exacta = true;
+                    if (typeof renderDxPills === 'function') renderDxPills();
+                }
             }
         }
 
@@ -1173,6 +1336,14 @@
             statusBadge.innerText = 'Asignado: [' + codigo + ']';
         }
 
+        if (typeof currentCorregirDxList !== 'undefined' && currentCorregirDxList[currentActiveDxIndex]) {
+            currentCorregirDxList[currentActiveDxIndex].codigo = codigo;
+            currentCorregirDxList[currentActiveDxIndex].diagnostico = patologia;
+            currentCorregirDxList[currentActiveDxIndex].diagnostico_id = id || null;
+            currentCorregirDxList[currentActiveDxIndex].coincidencia_exacta = true;
+            if (typeof renderDxPills === 'function') renderDxPills();
+        }
+
         // Actualizar visualización en lista inline
         var container = document.getElementById('diagnosticosDropdownList');
         if (container) {
@@ -1220,6 +1391,30 @@
                 res.data.forEach(function(row) {
                     cachedRows[row.id] = row;
                     var tr = document.createElement('tr');
+                    tr.className = 'preview-table-row';
+
+                    var dxList = Array.isArray(row.diagnosticos_json) ? row.diagnosticos_json : [];
+                    var tienePendienteDx = dxList.some(function(d) {
+                        return d.original && (!d.codigo || !d.diagnostico);
+                    });
+                    var tieneColoniaPendiente = !row.colonia_normalizada || row.colonia_normalizada === 'NO ESPECIFICADA' || row.colonia_normalizada === 'SIN ASIGNAR';
+
+                    // Resaltadores por estado y pendientes
+                    if (row.estado === 'PENDIENTE_REVISION' || row.requiere_revision || tienePendienteDx || tieneColoniaPendiente) {
+                        tr.classList.add('row-pending');
+                    } else if (row.estado === 'NUEVO') {
+                        tr.classList.add('row-nuevo');
+                    }
+
+                    // Click para seleccionar y resaltar fila
+                    tr.onclick = function(ev) {
+                        if (!ev.target.closest('button')) {
+                            document.querySelectorAll('#detailedPreviewTableBody .preview-table-row').forEach(function(r) {
+                                r.classList.remove('row-selected');
+                            });
+                            tr.classList.add('row-selected');
+                        }
+                    };
 
                     var badgeColor = 'badge-secondary';
                     if (row.estado === 'NUEVO') badgeColor = 'badge-success';
@@ -1228,35 +1423,41 @@
                     else if (row.estado === 'PENDIENTE_REVISION') badgeColor = 'badge-warning text-dark';
                     else if (row.estado === 'ERROR') badgeColor = 'badge-danger';
 
-                    var dxList = Array.isArray(row.diagnosticos_json) ? row.diagnosticos_json : [];
-                    var dx1 = dxList[0] || {};
-
-                    // Diagnóstico Original del Excel
-                    var dxExcelText = dx1.original || 'Sin datos';
-                    
-                    // Diagnóstico Normalizado / Asignado al Catálogo
-                    var dxSistemaHtml = '';
-                    if (dx1.codigo && dx1.diagnostico) {
-                        dxSistemaHtml = `<span class="badge badge-light border font-weight-bold text-dark mr-1" style="font-size: 0.72rem;">${dx1.codigo}</span> <span class="font-weight-bold text-success text-truncate">${dx1.diagnostico}</span>`;
+                    var dxCombinedHtml = '';
+                    if (dxList.length === 0) {
+                        dxCombinedHtml = '<span class="text-muted font-italic" style="font-size: 0.75rem;">Sin datos de diagnóstico</span>';
                     } else {
-                        dxSistemaHtml = `<span class="text-warning font-weight-bold"><i class="fas fa-exclamation-triangle mr-1"></i>Pendiente de Asignar</span>`;
+                        dxCombinedHtml = '<div style="font-size: 0.78rem; line-height: 1.25;">';
+                        dxList.forEach(function(dxItem, idx) {
+                            var numDx = idx + 1;
+                            var dxOrigText = dxItem.original || 'Sin datos';
+                            var dxSysHtml = '';
+                            if (dxItem.codigo && dxItem.diagnostico) {
+                                dxSysHtml = `<span class="badge badge-light border font-weight-bold text-dark mr-1" style="font-size: 0.70rem;">${dxItem.codigo}</span> <span class="font-weight-bold text-success text-truncate">${escapeHtml(dxItem.diagnostico)}</span>`;
+                            } else {
+                                dxSysHtml = `<span class="text-warning font-weight-bold"><i class="fas fa-exclamation-triangle mr-1"></i>Pendiente de Asignar</span>`;
+                            }
+                            var condBadge = dxItem.condicion === 'S' ? '<span class="badge badge-info py-0 px-1 ml-1" style="font-size: 0.60rem;">Sub</span>' : '';
+
+                            dxCombinedHtml += `
+                                <div class="${idx > 0 ? 'mt-1 pt-1 border-top' : ''}">
+                                    <div class="text-muted d-flex align-items-center mb-0.5 text-truncate" title="Original en Excel: ${escapeHtml(dxOrigText)}">
+                                        <span class="badge badge-secondary py-0 px-1 mr-1" style="font-size: 0.60rem;">${dxList.length > 1 ? '#' + numDx + ' ' : ''}EXCEL</span>
+                                        <span class="text-truncate">${escapeHtml(dxOrigText)}</span>
+                                    </div>
+                                    <div class="d-flex align-items-center text-truncate" title="Asignado a Base de Datos: [${dxItem.codigo || '?'}] ${dxItem.diagnostico || 'Pendiente'}">
+                                        <span class="badge ${dxItem.codigo ? 'badge-success' : 'badge-warning text-dark'} py-0 px-1 mr-1" style="font-size: 0.60rem;">SISTEMA</span>
+                                        ${dxSysHtml}
+                                        ${condBadge}
+                                    </div>
+                                </div>
+                            `;
+                        });
+                        dxCombinedHtml += '</div>';
                     }
 
-                    var dxCombinedHtml = `
-                        <div style="font-size: 0.78rem; line-height: 1.25;">
-                            <div class="text-muted d-flex align-items-center mb-1 text-truncate" title="Original en Excel: ${escapeHtml(dxExcelText)}">
-                                <span class="badge badge-secondary py-0 px-1 mr-1" style="font-size: 0.62rem;">EXCEL</span>
-                                <span class="text-truncate">${escapeHtml(dxExcelText)}</span>
-                            </div>
-                            <div class="d-flex align-items-center text-truncate" title="Asignado a Base de Datos: [${dx1.codigo || '?'}] ${dx1.diagnostico || 'Pendiente'}">
-                                <span class="badge ${dx1.codigo ? 'badge-success' : 'badge-warning text-dark'} py-0 px-1 mr-1" style="font-size: 0.62rem;">SISTEMA</span>
-                                ${dxSistemaHtml}
-                            </div>
-                        </div>
-                    `;
-
                     // Botón de Edición para todas las filas
-                    var editBtnClass = row.estado === 'PENDIENTE_REVISION' ? 'btn-warning text-dark font-weight-bold' : 'btn-outline-primary';
+                    var editBtnClass = (row.estado === 'PENDIENTE_REVISION' || tienePendienteDx) ? 'btn-warning text-dark font-weight-bold shadow-sm' : 'btn-outline-primary';
                     var actionBtn = `<button class="btn btn-xs ${editBtnClass} py-1 px-2 rounded" onclick="abrirModalCorregir(${row.id})" title="Editar / Asignar Diagnóstico y Colonia"><i class="fas fa-edit"></i></button>`;
 
                     tr.innerHTML = `
@@ -1290,30 +1491,59 @@
         cargarPaginaPrevisualizacion(1);
     }
 
-    // Modal de Edición y Asignación de Registro
-    function abrirModalCorregir(id) {
-        var row = cachedRows[id];
-        if (!row) return;
+    var currentCorregirRow = null;
+    var currentCorregirDxList = [];
+    var currentActiveDxIndex = 0;
 
-        cargarCatalogosParaModal();
+    function renderDxPills() {
+        var container = document.getElementById('dxPillsContainer');
+        if (!container) return;
+        container.innerHTML = '';
 
-        document.getElementById('corregirRegistroId').value = row.id;
-        document.getElementById('corregirModalTitle').innerText = `Editar / Reasignar Registro (Fila #${row.fila_excel})`;
-        
-        // Contexto del paciente
-        document.getElementById('ctxPacienteNombre').innerText = row.nombre_paciente || '-';
-        document.getElementById('ctxPacienteDni').innerText = row.numero_identidad || '-';
-        document.getElementById('ctxAtencionFecha').innerText = formatearFechaVisual(row.fecha_atencion);
-        document.getElementById('ctxAtencionMedico').innerText = row.medico || '-';
+        var total = currentCorregirDxList.length;
+        document.getElementById('ctxDxCounterBadge').innerText = `Total: ${total}`;
 
-        // Diagnóstico Contexto
-        var dxList = Array.isArray(row.diagnosticos_json) ? row.diagnosticos_json : [];
-        var dx1 = dxList[0] || {};
-        document.getElementById('ctxDiagnosticoOriginal').innerText = dx1.original || 'Sin datos en Excel';
+        currentCorregirDxList.forEach(function(dxItem, idx) {
+            var num = idx + 1;
+            var isAct = (idx === currentActiveDxIndex);
+            var isAsignado = !!(dxItem.codigo && dxItem.diagnostico);
 
-        var cie10 = dx1.codigo || '';
-        var dxPatologia = dx1.diagnostico || '';
-        var dxId = dx1.diagnostico_id || '';
+            var pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = `dx-pill-btn ${isAct ? 'active' : ''}`;
+            
+            var badgeHtml = isAsignado
+                ? `<span class="badge badge-success px-2 py-0.5" style="font-size: 0.70rem;"><i class="fas fa-check mr-1"></i>[${dxItem.codigo}]</span>`
+                : `<span class="badge badge-warning text-dark px-2 py-0.5" style="font-size: 0.70rem;"><i class="fas fa-exclamation-triangle mr-1"></i>Pendiente</span>`;
+
+            var labelText = dxItem.diagnostico 
+                ? (dxItem.diagnostico.length > 22 ? dxItem.diagnostico.substring(0, 20) + '...' : dxItem.diagnostico) 
+                : (dxItem.original ? (dxItem.original.length > 22 ? dxItem.original.substring(0, 20) + '...' : dxItem.original) : `Dx #${num}`);
+
+            pill.innerHTML = `
+                <span><strong>#${num}</strong> ${escapeHtml(labelText)}</span>
+                ${badgeHtml}
+            `;
+
+            pill.onclick = function() {
+                seleccionarDxParaCorregir(idx);
+            };
+
+            container.appendChild(pill);
+        });
+    }
+
+    function seleccionarDxParaCorregir(idx) {
+        if (idx < 0 || idx >= currentCorregirDxList.length) return;
+        currentActiveDxIndex = idx;
+        renderDxPills();
+
+        var dx = currentCorregirDxList[idx] || {};
+        document.getElementById('ctxDiagnosticoOriginal').innerText = dx.original || 'Sin especificar en Excel';
+
+        var cie10 = dx.codigo || '';
+        var dxPatologia = dx.diagnostico || '';
+        var dxId = dx.diagnostico_id || '';
 
         document.getElementById('corregirCie10Input').value = cie10;
         document.getElementById('corregirDiagnosticoInput').value = dxPatologia;
@@ -1325,14 +1555,57 @@
 
         var statusBadge = document.getElementById('dxMatchingStatusBadge');
         if (statusBadge) {
-            if (cie10 && dxPatologia && dx1.coincidencia_exacta) {
-                statusBadge.className = 'badge badge-success text-xs';
-                statusBadge.innerText = 'Asignado';
+            if (cie10 && dxPatologia && dx.coincidencia_exacta) {
+                statusBadge.className = 'badge badge-success text-xs font-weight-bold';
+                statusBadge.innerText = `Dx #${idx + 1} Asignado: [${cie10}]`;
             } else {
-                statusBadge.className = 'badge badge-warning text-dark text-xs';
-                statusBadge.innerText = 'Requiere Asignación';
+                statusBadge.className = 'badge badge-warning text-dark text-xs font-weight-bold';
+                statusBadge.innerText = `Dx #${idx + 1} Requiere Asignación`;
             }
         }
+
+        filtrarDiagnosticosCatalogo(cie10 || dxPatologia || '');
+    }
+
+    // Modal de Edición y Asignación de Registro
+    function abrirModalCorregir(id) {
+        var row = cachedRows[id];
+        if (!row) return;
+
+        currentCorregirRow = row;
+        cargarCatalogosParaModal();
+
+        document.getElementById('corregirRegistroId').value = row.id;
+        document.getElementById('corregirModalTitle').innerText = `Editar / Reasignar Registro (Fila #${row.fila_excel})`;
+        
+        // Contexto del paciente
+        document.getElementById('ctxPacienteNombre').innerText = row.nombre_paciente || '-';
+        document.getElementById('ctxPacienteDni').innerText = row.numero_identidad || '-';
+        document.getElementById('ctxAtencionFecha').innerText = formatearFechaVisual(row.fecha_atencion);
+        document.getElementById('ctxAtencionMedico').innerText = row.medico || '-';
+
+        // Diagnósticos Contexto (Mapeo interactivo de diagnósticos 1, 2, 3...)
+        var dxList = Array.isArray(row.diagnosticos_json) ? row.diagnosticos_json : [];
+        currentCorregirDxList = JSON.parse(JSON.stringify(dxList));
+        if (currentCorregirDxList.length === 0) {
+            currentCorregirDxList.push({
+                posicion: 1,
+                original: '',
+                diagnostico: '',
+                codigo: '',
+                diagnostico_id: null,
+                condicion: 'N',
+                coincidencia_exacta: false
+            });
+        }
+
+        // Si hay diagnósticos pendientes (por ejemplo Dx #2 sin asignar), priorizar seleccionarlo directamente
+        var primerPendienteIdx = currentCorregirDxList.findIndex(function(d) {
+            return d.original && (!d.codigo || !d.diagnostico);
+        });
+        currentActiveDxIndex = primerPendienteIdx !== -1 ? primerPendienteIdx : 0;
+
+        seleccionarDxParaCorregir(currentActiveDxIndex);
 
         // Colonia Contexto
         document.getElementById('ctxDireccionOriginal').innerText = row.direccion_original || 'No especificada en Excel';
@@ -1340,13 +1613,13 @@
         if (colSel) {
             colSel.value = row.colonia_normalizada || '';
         }
-        var busqColInput = document.getElementById('busquedaColoniaInput');
-        if (busqColInput) {
-            var selectedOpt = colSel && colSel.selectedOptions[0];
-            busqColInput.value = selectedOpt && selectedOpt.dataset.codCol ? selectedOpt.dataset.codCol : (row.cod_col || '');
-        }
+        // Remisiones Contexto
+        var normData = row.datos_normalizados_json || {};
+        var refAInput = document.getElementById('corregirReferidoAInput');
+        var refDeInput = document.getElementById('corregirReferidoDeInput');
+        if (refAInput) refAInput.value = normData.referido_a || row.referido_a || '';
+        if (refDeInput) refDeInput.value = normData.referido_de || row.referido_de || '';
 
-        filtrarDiagnosticosCatalogo(cie10 || '');
         $('#modalCorregirFila').modal('show');
     }
 
@@ -1366,23 +1639,36 @@
             }
         }
 
+        // Sincronizar diagnóstico actualmente activo en el formulario
         var cie10 = document.getElementById('corregirCie10Input').value.trim();
         var dx = document.getElementById('corregirDiagnosticoInput').value.trim();
         var dxId = document.getElementById('corregirDiagnosticoIdInput').value.trim();
 
-        if ((!cie10 || !dx) && typeof catalogoDiagnosticos !== 'undefined') {
-            var dxFound = catalogoDiagnosticos.find(function(d) { return String(d.codigo).trim() === cie10 || d.patologia === dx; });
-            if (dxFound) {
-                cie10 = dxFound.codigo;
-                dx = dxFound.patologia;
-                dxId = dxFound.id;
-            }
+        if (cie10 && dx && currentCorregirDxList[currentActiveDxIndex]) {
+            currentCorregirDxList[currentActiveDxIndex].codigo = cie10;
+            currentCorregirDxList[currentActiveDxIndex].diagnostico = dx;
+            currentCorregirDxList[currentActiveDxIndex].diagnostico_id = dxId || null;
+            currentCorregirDxList[currentActiveDxIndex].coincidencia_exacta = true;
         }
 
-        if (!dx || !cie10) {
-            Swal.fire({ icon: 'warning', title: 'Diagnóstico Requerido', text: 'Por favor, busque y seleccione un diagnóstico del catálogo oficial antes de guardar.' });
+        // Validar si algún diagnóstico original sigue pendiente de asignación
+        var pendienteSinAsignar = currentCorregirDxList.find(function(d) {
+            return d.original && (!d.codigo || !d.diagnostico);
+        });
+
+        if (pendienteSinAsignar) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Diagnóstico Pendiente',
+                text: `El diagnóstico #${pendienteSinAsignar.posicion || 1} ("${pendienteSinAsignar.original}") aún no tiene un código oficial asignado. Por favor selecciónelo y asígnelo antes de guardar.`
+            });
+            var pIdx = currentCorregirDxList.indexOf(pendienteSinAsignar);
+            if (pIdx !== -1) seleccionarDxParaCorregir(pIdx);
             return;
         }
+
+        var refA = document.getElementById('corregirReferidoAInput') ? document.getElementById('corregirReferidoAInput').value.trim() : '';
+        var refDe = document.getElementById('corregirReferidoDeInput') ? document.getElementById('corregirReferidoDeInput').value.trim() : '';
 
         $.ajax({
             url: '{{ route("ingresos.importar.corregir") }}',
@@ -1393,9 +1679,9 @@
                 colonia_normalizada: colNormalizada,
                 cod_col: codCol,
                 colonia_id: colId,
-                codigo: cie10,
-                diagnostico: dx,
-                diagnostico_id: dxId
+                diagnosticos_json: currentCorregirDxList,
+                referido_a: refA,
+                referido_de: refDe
             },
             success: function(res) {
                 $('#modalCorregirFila').modal('hide');
@@ -1413,7 +1699,7 @@
                     actualizarBotonesAccion(res.stats);
                 }
 
-                cargarPaginaPrevisualizacion(currentImportData.paginaPreview);
+                cargarPaginaPrevisualizacion(currentImportData.paginaPreview || 1);
             },
             error: function(xhr) {
                 var msg = xhr.responseJSON ? xhr.responseJSON.message : 'Error al guardar cambios.';
@@ -1422,45 +1708,30 @@
         });
     }
 
-    // Paso 5: Confirmar e Importar Transaccionalmente (accion: 'anexar' | 'sobreescribir' | 'cargar_tabla')
-    function ejecutarConfirmacionImportacion(accion = 'anexar', soloNuevos = true) {
+    // Paso 5: Cargar a la tabla AT-1 para edición previa sin alterar aún la BD
+    function ejecutarConfirmacionImportacion(accion = 'cargar_tabla', soloNuevos = false) {
+        if (document.activeElement) document.activeElement.blur();
+        if (document.body && typeof document.body.focus === 'function') document.body.focus();
+
+        currentUltimaAccion = 'cargar_tabla';
         var stats = currentImportData.stats || {};
-        var countNuevos = stats.nuevos || 0;
         var countTodos = (stats.total_seleccionados || 0) - (stats.errores || 0);
 
-        var titulo = '';
-        var texto = '';
-        var btnColor = '#10b981';
-        var btnText = 'Sí, continuar';
-
-        if (accion === 'sobreescribir') {
-            titulo = `¿Sobreescribir Día del Médico con ${countTodos} atenciones?`;
-            texto = '¡Atención! Se eliminarán las atenciones previas en BD para esta fecha y médico, reemplazándolas con los registros de este archivo Excel.';
-            btnColor = '#f59e0b';
-            btnText = '<i class="fas fa-sync-alt mr-1"></i> Sí, sobreescribir día';
-        } else if (accion === 'cargar_tabla') {
-            titulo = `¿Cargar ${countTodos} registros a la tabla AT-1?`;
-            texto = 'Se trasladarán todas las atenciones a la cuadrícula de Ingresos AT-1 en pantalla para revisarlas y editarlas antes de guardar.';
-            btnColor = '#3b82f6';
-            btnText = '<i class="fas fa-table mr-1"></i> Sí, cargar a tabla';
-        } else {
-            titulo = `¿Anexar ${countNuevos} registros nuevos?`;
-            texto = 'Se sumarán los registros nuevos al histórico clínico sin alterar los registros existentes.';
-            btnColor = '#10b981';
-            btnText = '<i class="fas fa-plus-circle mr-1"></i> Sí, anexar nuevos';
-        }
+        var titulo = `¿Cargar ${countTodos} registros a la tabla AT-1?`;
+        var texto = 'Se trasladarán las atenciones a la cuadrícula interactiva AT-1 en pantalla. Podrá revisarlas y editarlas. Ningún dato se guardará en la base de datos hasta que pulse Guardar en la tabla.';
 
         Swal.fire({
             title: titulo,
             text: texto,
-            icon: (accion === 'sobreescribir' ? 'warning' : 'question'),
+            icon: 'question',
             showCancelButton: true,
-            confirmButtonColor: btnColor,
+            confirmButtonColor: '#3b82f6',
             cancelButtonColor: '#64748b',
-            confirmButtonText: btnText,
+            confirmButtonText: '<i class="fas fa-table mr-1"></i> Sí, cargar a tabla',
             cancelButtonText: 'Cancelar'
         }).then((result) => {
             if (result.isConfirmed) {
+                if (document.activeElement) document.activeElement.blur();
                 irAPasoWizard(5);
                 document.getElementById('importProgressContainer').classList.remove('d-none');
                 document.getElementById('importSuccessContainer').classList.add('d-none');
@@ -1471,40 +1742,38 @@
                     data: {
                         _token: '{{ csrf_token() }}',
                         importacion_id: currentImportData.importacion_id,
-                        solo_nuevos: soloNuevos ? 1 : 0,
-                        modo: accion
+                        solo_nuevos: 0,
+                        modo: 'cargar_tabla'
                     },
                     success: function(res) {
                         document.getElementById('importProgressContainer').classList.add('d-none');
                         document.getElementById('importSuccessContainer').classList.remove('d-none');
-                        document.getElementById('importSuccessMessage').innerText = res.message || 'Operación completada exitosamente.';
+                        document.getElementById('importSuccessMessage').innerText = res.message || 'Registros transferidos a la tabla.';
 
-                        // Inyectar registros en la tabla de edición
+                        // Inyectar registros en la tabla de edición de AngularJS
                         if (res.filas_tabla && res.filas_tabla.length > 0) {
                             if (typeof window.cargarRegistrosImportadosATabla === 'function') {
-                                window.cargarRegistrosImportadosATabla(res.filas_tabla, accion !== 'cargar_tabla');
+                                window.cargarRegistrosImportadosATabla(res.filas_tabla, false, res.importacion_id || currentImportData.importacion_id);
                             }
                         }
 
                         setTimeout(function() {
+                            if (document.activeElement) document.activeElement.blur();
+                            if (document.body && typeof document.body.focus === 'function') document.body.focus();
                             $('#modalImportarExcel').modal('hide');
-                            var tituloModal = '¡Registros Cargados a Tabla!';
-                            if (accion === 'sobreescribir') tituloModal = '¡Día Sobreescrito en BD!';
-                            else if (accion === 'anexar') tituloModal = '¡Registros Anexados a BD!';
-
                             Swal.fire({
                                 icon: 'success',
-                                title: tituloModal,
-                                text: res.message || `Se han procesado ${res.total_importados} atenciones.`,
+                                title: '¡Registros Cargados a Tabla!',
+                                text: `Se cargaron ${res.total_importados || res.filas_tabla.length} atenciones a la tabla. Puede revisarlas o modificarlas antes de guardar.`,
                                 confirmButtonColor: '#10b981',
-                                confirmButtonText: 'Ver en Tabla'
+                                confirmButtonText: 'Ver y Editar en Tabla'
                             });
-                        }, 1000);
+                        }, 500);
                     },
                     error: function(xhr) {
                         document.getElementById('importProgressContainer').classList.add('d-none');
-                        var msg = xhr.responseJSON ? xhr.responseJSON.message : 'Ocurrió un error en la importación.';
-                        Swal.fire({ icon: 'error', title: 'Error en la importación', text: msg });
+                        var msg = xhr.responseJSON ? xhr.responseJSON.message : 'Ocurrió un error al cargar a la tabla.';
+                        Swal.fire({ icon: 'error', title: 'Error al transferir', text: msg });
                         irAPasoWizard(4);
                     }
                 });
@@ -1516,4 +1785,77 @@
         if (!text) return '';
         return String(text).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
+
+    $(document).ready(function() {
+        // Mover modales principales de importación al body si es necesario
+        if ($('#modalImportarExcel').length && !$('#modalImportarExcel').parent().is('body')) {
+            $('#modalImportarExcel').appendTo('body');
+        }
+        if ($('#modalCorregirFila').length && !$('#modalCorregirFila').parent().is('body')) {
+            $('#modalCorregirFila').appendTo('body');
+        }
+
+        // Nivel 1: Modal Principal de Importación (Z: 2050, Backdrop: 2040)
+        $('#modalImportarExcel').on('show.bs.modal', function () {
+            $(this).css('z-index', 2050);
+            $(this).removeAttr('aria-hidden').attr('aria-modal', 'true');
+            $('.app-wrapper').removeAttr('aria-hidden');
+            setTimeout(function() {
+                $('.modal-backdrop').not('.backdrop-level-2, .backdrop-level-3').addClass('backdrop-level-1').css('z-index', 2040);
+            }, 10);
+        });
+
+        // Nivel 2: Modal de Edición / Corrección de Fila (Z: 2300, Backdrop: 2290)
+        $('#modalCorregirFila').on('show.bs.modal', function () {
+            $(this).css('z-index', 2300);
+            $(this).removeAttr('aria-hidden').attr('aria-modal', 'true');
+            $('.app-wrapper').removeAttr('aria-hidden');
+            setTimeout(function() {
+                $('.modal-backdrop').not('.backdrop-level-1, .backdrop-level-3').last().addClass('backdrop-level-2').css('z-index', 2290);
+            }, 10);
+        });
+
+        // Nivel 3: Buscadores de Catálogos (Z: 2600, Backdrop: 2590)
+        $('#modalBuscadorDiagnosticos, #modalBuscadorMedicos, #modalBuscadorColonias').on('show.bs.modal', function () {
+            $(this).css('z-index', 2600);
+            $(this).removeAttr('aria-hidden').attr('aria-modal', 'true');
+            $('.app-wrapper').removeAttr('aria-hidden');
+            setTimeout(function() {
+                $('.modal-backdrop').not('.backdrop-level-1, .backdrop-level-2').last().addClass('backdrop-level-3').css('z-index', 2590);
+            }, 10);
+        });
+
+        // Interceptar método hide de Bootstrap para desenfocar elementos antes de asignar aria-hidden
+        if ($.fn.modal && $.fn.modal.Constructor) {
+            var originalModalHide = $.fn.modal.Constructor.prototype.hide;
+            $.fn.modal.Constructor.prototype.hide = function() {
+                if (document.activeElement && this._element && this._element.contains(document.activeElement)) {
+                    document.activeElement.blur();
+                    if (document.body) document.body.focus();
+                }
+                return originalModalHide.apply(this, arguments);
+            };
+        }
+
+        // Prevenir advertencia 'Blocked aria-hidden' desenfocando el elemento activo antes de ocultar
+        $(document).on('hide.bs.modal', '.modal', function () {
+            if (document.activeElement && this.contains(document.activeElement)) {
+                document.activeElement.blur();
+                if (document.body) document.body.focus();
+            }
+        });
+
+        // Al cerrarse un modal secundario, conservar scroll y estado de modales inferiores
+        $(document).on('hidden.bs.modal', '.modal', function () {
+            if (document.activeElement && this.contains(document.activeElement)) {
+                document.activeElement.blur();
+                if (document.body) document.body.focus();
+            }
+            $(this).removeAttr('aria-modal');
+            $('.app-wrapper').removeAttr('aria-hidden');
+            if ($('.modal:visible').length > 0) {
+                $('body').addClass('modal-open');
+            }
+        });
+    });
 </script>

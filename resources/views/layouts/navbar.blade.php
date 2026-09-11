@@ -12,42 +12,46 @@
       <span>Alerta Not</span>
     </a>
 
-    <!-- Search Bar -->
+    <!-- Search Bar con integración de Asistente IA -->
     <div class="navbar-search">
-      <i class="bi bi-search"></i>
-      <input type="text" placeholder="Buscar en Estadísticas 1.7 (Ctrl + K)..." id="globalSearchInput">
+      <i class="bi bi-search navbar-search-icon"></i>
+      <input type="text" placeholder="Pregunta a la IA o busca en Estadísticas (Ctrl + K)..." id="globalSearchInput">
+      <button type="button" class="btn-search-ai-trigger" id="btnNavbarAiTrigger" title="Consultar con Asistente IA (Enter)">
+        <i class="bi bi-robot"></i>
+        <span>IA</span>
+      </button>
     </div>
   </div>
 
   <div class="navbar-right">
     <!-- Acceso rápido: Ingresos AT-1 (index) -->
-    <a href="{{ route('ingresos.index') }}" class="navbar-action-btn" title="Ingresos AT-1" style="text-decoration:none; width:38px; height:38px; border-radius:var(--radius-sm,6px); display:inline-flex; align-items:center; justify-content:center;">
-      <i class="bi bi-file-earmark-medical-fill" style="font-size: 1.5rem; color: var(--text-primary); line-height: 1;"></i>
+    <a href="{{ route('ingresos.index') }}" class="navbar-action-btn" title="Ingresos AT-1" style="text-decoration:none; width:32px; height:32px; border-radius:var(--radius-sm,6px); display:inline-flex; align-items:center; justify-content:center;">
+      <i class="bi bi-file-earmark-medical-fill" style="font-size: 1.25rem; color: var(--text-primary); line-height: 1;"></i>
     </a>
 
     <!-- Acceso rápido: Registros AT1 -->
-    <a href="{{ route('registrosat1') }}" class="navbar-action-btn" title="Registros AT-1" style="text-decoration:none; width:38px; height:38px; border-radius:var(--radius-sm,6px); display:inline-flex; align-items:center; justify-content:center;">
-      <i class="bi bi-table" style="font-size: 1.48rem; color: var(--text-primary); line-height: 1;"></i>
+    <a href="{{ route('registrosat1') }}" class="navbar-action-btn" title="Registros AT-1" style="text-decoration:none; width:32px; height:32px; border-radius:var(--radius-sm,6px); display:inline-flex; align-items:center; justify-content:center;">
+      <i class="bi bi-table" style="font-size: 1.25rem; color: var(--text-primary); line-height: 1;"></i>
     </a>
 
     <!-- Acceso rápido: Informes AT1 -->
-    <a href="{{ route('informesat1') }}" class="navbar-action-btn" title="Informes AT-1" style="text-decoration:none; width:38px; height:38px; border-radius:var(--radius-sm,6px); display:inline-flex; align-items:center; justify-content:center;">
-      <i class="bi bi-file-earmark-bar-graph-fill" style="font-size: 1.5rem; color: var(--color-primary); line-height: 1;"></i>
+    <a href="{{ route('informesat1') }}" class="navbar-action-btn" title="Informes AT-1" style="text-decoration:none; width:32px; height:32px; border-radius:var(--radius-sm,6px); display:inline-flex; align-items:center; justify-content:center;">
+      <i class="bi bi-file-earmark-bar-graph-fill" style="font-size: 1.25rem; color: var(--color-primary); line-height: 1;"></i>
     </a>
 
     <!-- Quick Add New Record Button (Green with Plus Icon) -->
     <a href="{{ route('ingresos.create') }}" class="btn-navbar-add-green" title="Nuevo Registro (AT-1)">
-      <i class="bi bi-plus-lg" style="font-size: 1.35rem;"></i>
+      <i class="bi bi-plus-lg" style="font-size: 1.15rem;"></i>
     </a>
 
     <!-- Quick Bloc de Notas & Tareas Button -->
-    <a href="{{ route('notas.index') }}" class="navbar-action-btn" title="Bloc de Notas & Gestor de Tareas" style="text-decoration: none;">
+    <a href="{{ route('notas.index') }}" class="navbar-action-btn" title="Bloc de Notas & Gestor de Tareas" style="text-decoration: none; width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center;">
       <i class="bi bi-journal-text" style="font-size: 1.15rem; color: var(--text-primary);"></i>
     </a>
 
     <!-- Acceso rápido: Correo Gmail en Ventana Popup -->
-    <button type="button" class="navbar-action-btn btn-navbar-gmail" onclick="abrirPopupGmail()" title="Correo Gmail (estadisticacissanmiguel@gmail.com)" style="border:none; background:transparent; width:38px; height:38px; border-radius:var(--radius-sm,6px); display:inline-flex; align-items:center; justify-content:center; cursor:pointer;">
-      <i class="bi bi-envelope-at-fill" style="font-size: 1.35rem; color: #ea4335; line-height: 1;"></i>
+    <button type="button" class="navbar-action-btn btn-navbar-gmail" onclick="abrirPopupGmail()" title="Correo Gmail (estadisticacissanmiguel@gmail.com)" style="border:none; background:transparent; width:32px; height:32px; border-radius:var(--radius-sm,6px); display:inline-flex; align-items:center; justify-content:center; cursor:pointer;">
+      <i class="bi bi-envelope-at-fill" style="font-size: 1.25rem; color: #ea4335; line-height: 1;"></i>
     </button>
 
     <!-- Quick Theme Switcher Button -->
@@ -102,34 +106,143 @@
     </div>
 
     <!-- User Profile Menu -->
-    <div class="dropdown">
-      <div class="navbar-user" data-toggle="dropdown">
-        <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80" alt="User Avatar" class="navbar-user-avatar">
-        <div class="navbar-user-details" style="display: none; @media(min-width: 768px){ display: flex; }">
-          <span class="navbar-user-name">Alexandre Rivera</span>
-          <span class="navbar-user-role">Administrador Senior</span>
+    <div class="dropdown" id="navbar-user-dropdown-parent">
+      <button type="button" class="navbar-user navbar-user-btn" id="navbar-user-btn" data-toggle="dropdown" data-display="static" aria-haspopup="true" aria-expanded="false" style="background: transparent; border: none; padding: 0.2rem 0.4rem; border-radius: var(--radius-sm, 6px); display: inline-flex; align-items: center; cursor: pointer; transition: background var(--transition-fast);">
+        <div class="navbar-user-avatar d-flex align-items-center justify-content-center" style="background: linear-gradient(135deg, var(--color-primary), #6366f1); color: #fff; font-weight: 700; font-size: 0.85rem; width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 2px 8px rgba(var(--color-primary-rgb), 0.35); flex-shrink: 0;">
+          {{ strtoupper(substr(Auth::user()->name ?? 'U', 0, 1)) }}
         </div>
-        <i class="bi bi-chevron-down" style="font-size: 0.75rem; color: var(--text-muted); margin-left: 0.25rem;"></i>
-      </div>
-      <div class="dropdown-menu" style="right: 0;">
-        <div class="dropdown-header">
-          <div style="font-weight: 600; color: var(--text-primary);">Alexandre Rivera</div>
-          <div style="font-size: 0.75rem; color: var(--text-muted);">alex.rivera@singapp.io</div>
+        <div class="navbar-user-details ml-2 text-left" style="display: none; @media(min-width: 768px){ display: flex; flex-direction: column; }">
+          <span class="navbar-user-name" style="font-size: 0.82rem; font-weight: 600; color: var(--text-primary); line-height: 1.2;">{{ Auth::user()->name ?? 'Usuario' }}</span>
+          <span class="navbar-user-role" style="font-size: 0.68rem; color: var(--text-muted); line-height: 1.2;">{{ ucfirst(Auth::user()->role ?? 'Personal') }}</span>
         </div>
-        <a href="#" class="dropdown-item" onclick="SingApp.toast({title: 'Perfil', message: 'Navegando a configuración de cuenta...', type: 'info'}); return false;">
-          <i class="bi bi-person-circle"></i> Mi Perfil
-        </a>
-        <a href="#" class="dropdown-item" onclick="SingApp.toast({title: 'Ajustes', message: 'Abriendo panel de preferencias...', type: 'info'}); return false;">
-          <i class="bi bi-sliders"></i> Preferencias
-        </a>
-        <a href="#" class="dropdown-item" onclick="SingTheme.toggle(); return false;">
-          <i class="bi bi-moon-stars"></i> Cambiar Tema
-        </a>
-        <div class="dropdown-divider"></div>
-        <a href="#" class="dropdown-item" style="color: var(--color-danger);" onclick="SingApp.toast({title: 'Sesión', message: 'Cerrando sesión de usuario...', type: 'danger'}); return false;">
-          <i class="bi bi-box-arrow-right" style="color: var(--color-danger);"></i> Cerrar Sesión
-        </a>
+        <i class="bi bi-chevron-down ml-1" style="font-size: 0.72rem; color: var(--text-muted); transition: transform 0.2s ease;"></i>
+      </button>
+
+      <div class="dropdown-menu dropdown-menu-right" id="navbar-user-dropdown" aria-labelledby="navbar-user-btn">
+        <!-- Header del Perfil -->
+        <div class="dropdown-header py-2 px-3" style="background: var(--bg-subtle); border-bottom: 1px solid var(--border-color);">
+          <div class="d-flex align-items-center gap-2">
+            <div class="d-flex align-items-center justify-content-center" style="background: linear-gradient(135deg, var(--color-primary), #6366f1); color: #fff; font-weight: 700; font-size: 0.85rem; width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;">
+              {{ strtoupper(substr(Auth::user()->name ?? 'U', 0, 1)) }}
+            </div>
+            <div class="overflow-hidden">
+              <div class="font-weight-bold text-truncate" style="font-size: 0.84rem; color: var(--text-primary);">{{ Auth::user()->name ?? 'Usuario' }}</div>
+              <div class="text-muted text-truncate" style="font-size: 0.70rem; line-height: 1;">{{ Auth::user()->email ?? '' }}</div>
+            </div>
+          </div>
+          <div class="mt-2 d-flex align-items-center justify-content-between">
+            <span class="badge badge-subtle-primary" style="font-size: 0.65rem; text-transform: capitalize;">{{ Auth::user()->role ?? 'Personal' }}</span>
+            <span class="badge badge-subtle-success" style="font-size: 0.65rem;">En línea</span>
+          </div>
+        </div>
+
+        <div class="py-1">
+          <a href="{{ route('customization') }}" class="dropdown-item py-2 px-3">
+            <i class="bi bi-sliders mr-2 text-primary"></i> Personalización & Tema
+          </a>
+          <a href="#" class="dropdown-item py-2 px-3" onclick="SingTheme.toggle(); return false;">
+            <i class="bi bi-moon-stars mr-2 text-warning"></i> Cambiar Modo Claro/Oscuro
+          </a>
+          @if(Auth::check() && Auth::user()->isAdmin())
+          <a href="{{ route('admin.users.index') }}" class="dropdown-item py-2 px-3">
+            <i class="bi bi-people-fill mr-2 text-info"></i> Usuarios & Roles
+          </a>
+          @endif
+          <a href="{{ route('login') }}" class="dropdown-item py-2 px-3" style="color: var(--color-primary); font-weight: 600;">
+            <i class="bi bi-grid-fill mr-2 text-primary"></i> Portal de Módulos
+          </a>
+        </div>
+
+        <div class="dropdown-divider my-0" style="border-color: var(--border-color);"></div>
+
+        <div class="p-1">
+          <form method="POST" action="{{ route('logout') }}" id="formNavbarLogout">
+            @csrf
+            <button type="submit" class="dropdown-item py-2 px-3 rounded" style="color: var(--color-danger); width: 100%; text-align: left; background: none; border: none; cursor: pointer;">
+              <i class="bi bi-box-arrow-right mr-2" style="color: var(--color-danger);"></i> Cerrar Sesión
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   </div>
 </header>
+
+<script>
+  // Manejador ultra-confiable para desplegar el menú de usuario con animación 60fps
+  document.addEventListener('DOMContentLoaded', function() {
+    const userBtn = document.getElementById('navbar-user-btn');
+    const userDropdownParent = document.getElementById('navbar-user-dropdown-parent');
+    const userDropdownMenu = document.getElementById('navbar-user-dropdown');
+
+    if (userBtn && userDropdownParent && userDropdownMenu) {
+      userBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        // Cerrar otros dropdowns si estuvieran abiertos
+        document.querySelectorAll('.dropdown').forEach(function(d) {
+          if (d !== userDropdownParent) d.classList.remove('show');
+        });
+        document.querySelectorAll('.dropdown-menu').forEach(function(m) {
+          if (m !== userDropdownMenu) m.classList.remove('show');
+        });
+
+        const isShown = userDropdownParent.classList.contains('show');
+        if (isShown) {
+          userDropdownParent.classList.remove('show');
+          userDropdownMenu.classList.remove('show');
+        } else {
+          userDropdownParent.classList.add('show');
+          userDropdownMenu.classList.add('show');
+        }
+      });
+
+      // Cerrar al hacer clic en cualquier lugar fuera
+      document.addEventListener('click', function(e) {
+        if (!userDropdownParent.contains(e.target)) {
+          userDropdownParent.classList.remove('show');
+          userDropdownMenu.classList.remove('show');
+        }
+      });
+    }
+
+    // ── Integración del Buscador con Asistente IA ──
+    const searchInput = document.getElementById('globalSearchInput');
+    const aiTriggerBtn = document.getElementById('btnNavbarAiTrigger');
+
+    if (searchInput) {
+      searchInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const query = searchInput.value.trim();
+          if (typeof window.abrirChatIA === 'function') {
+            window.abrirChatIA(query);
+            searchInput.value = '';
+          }
+        }
+      });
+    }
+
+    if (aiTriggerBtn) {
+      aiTriggerBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        const query = searchInput ? searchInput.value.trim() : '';
+        if (typeof window.abrirChatIA === 'function') {
+          window.abrirChatIA(query);
+          if (searchInput) searchInput.value = '';
+        }
+      });
+    }
+
+    // Atajo global de teclado Ctrl + K para abrir IA
+    document.addEventListener('keydown', function(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (typeof window.abrirChatIA === 'function') {
+          window.abrirChatIA();
+        }
+      }
+    });
+  });
+</script>

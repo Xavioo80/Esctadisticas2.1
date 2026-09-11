@@ -23,26 +23,6 @@
 
 @section('content')
 <div class="at2-page-wrapper" id="report-wrapper" style="flex: 1 1 0%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; width: 100%;">
-    <!-- Top Header Card -->
-    <div class="informe-header no-print" style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-md, 10px); padding: 0.65rem 1rem; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-shrink: 0;">
-        <div>
-            <h2 style="font-size: 1.05rem; font-weight: 800; color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: 0.4rem;">
-                <i class="bi bi-file-earmark-medical text-primary"></i> Informe AT2 (Individual por Médico)
-            </h2>
-            <p style="font-size: 0.72rem; color: var(--text-muted); margin: 0.15rem 0 0 0; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">
-                Reporte Estadístico Mensual Detallado
-            </p>
-        </div>
-        <div style="display: flex; align-items: center; gap: 0.5rem;">
-            <a href="{{ route('informes.atenciones', ['ano' => $ano, 'mes' => $mesStr]) }}" class="btn btn-subtle btn-sm" style="font-weight: 600; font-size: 0.78rem; padding: 0.35rem 0.75rem; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-primary); text-decoration: none;">
-                <i class="bi bi-arrow-left mr-1"></i> Volver a Atenciones
-            </a>
-            <button type="button" id="btn-refresh-report" class="btn btn-subtle btn-sm" style="font-weight: 600; font-size: 0.78rem; padding: 0.35rem 0.75rem; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-primary);">
-                <i class="bi bi-arrow-clockwise mr-1"></i> Actualizar
-            </button>
-        </div>
-    </div>
-
     <!-- Full Width Table Container -->
     <div style="flex: 1 1 0%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; width: 100%; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-md, 10px);">
         <!-- Dynamic Content Area -->

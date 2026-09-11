@@ -1,4 +1,4 @@
-@if(isset($dataByJornada) && $jornada === 'TOTAL JORNADAS')
+@if(isset($dataByJornada) && ($jornada === 'TOTAL JORNADAS' || $jornada === 'TOTAL MD Y SS' || $jornada === 'TODAS LAS JORNADAS'))
     @php
         $grandTotals = [
             'acuerdo' => 0,
@@ -109,8 +109,8 @@
                 <td class="border-black sticky-col-1">
                     {{ $loop->iteration }}
                 </td>
-                <td class="border-black text-left font-weight-bold sticky-col-2" style="padding-left: 10px;">TOTAL JORNADA
-                    {{ $jorName }}
+                <td class="border-black text-left font-weight-bold sticky-col-2" style="padding-left: 10px;">
+                    {{ (str_starts_with($jorName, 'TOTAL') || str_starts_with($jorName, 'JORNADA')) ? 'TOTAL ' . $jorName : 'TOTAL JORNADA ' . $jorName }}
                 </td>
                 <td class="border-black">{{ round($jTotals['acuerdo']) }}</td>
                 <td class="border-black">{{ round($jTotals['contrato']) }}</td>
@@ -145,8 +145,9 @@
     </tbody>
     <tfoot class="font-weight-bold tfoot-dark">
         <tr>
-            <td colspan="2" class="border-black text-right sticky-col-footer" style="padding-right: 15px;">TOTAL REGIONAL
-                (TODAS LAS JORNADAS)</td>
+            <td colspan="2" class="border-black text-left sticky-col-footer" style="text-align: left !important; padding-left: 10px !important;">
+                {{ $jornada === 'TOTAL MD Y SS' ? 'TOTAL GENERAL (MD + SS)' : 'TOTAL REGIONAL (TODAS LAS JORNADAS)' }}
+            </td>
             <td class="border-black">{{ round($grandTotals['acuerdo']) }}</td>
             <td class="border-black">{{ round($grandTotals['contrato']) }}</td>
             <td class="border-black">{{ round($grandTotals['m_general']) }}</td>
@@ -404,8 +405,7 @@
     </tbody>
     <tfoot class="font-weight-bold tfoot-light">
         <tr>
-            <td colspan="2" class="border-black sticky-col-footer" style="text-align: right; padding-right: 20px;">TOTAL
-                JORNADA {{ $jornada }}</td>
+            <td colspan="2" class="border-black text-left sticky-col-footer" style="text-align: left !important; padding-left: 10px !important;">TOTAL JORNADA {{ $jornada }}</td>
             <td class="border-black {{ request()->routeIs('informes.hora-medico.servicio-social') ? 'td-hatched' : '' }}">
                 {{ request()->routeIs('informes.hora-medico.servicio-social') ? '-' : round($totals['acuerdo']) }}</td>
             <td class="border-black">{{ round($totals['contrato']) }}</td>

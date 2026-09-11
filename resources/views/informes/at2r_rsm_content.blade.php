@@ -1,5 +1,15 @@
-    <div class="filter-container flex flex-wrap items-center gap-1.5 p-2 bg-slate-50 shrink-0 border-b border-slate-200 no-print">
-        <form id="filter-form" action="{{ route('informes.at2r-rsm') }}" method="GET" class="flex flex-1 items-center gap-2 mb-0">
+    <div class="filter-container no-print" style="padding: 0.45rem 0.85rem; background: var(--bg-surface); border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; flex-wrap: nowrap; flex-shrink: 0;">
+        <!-- 1. Título e Ícono Oficial (Sin subtítulo) -->
+        <div style="display: flex; align-items: center; gap: 0.45rem; flex-shrink: 0; margin-right: 0.25rem;">
+            <i class="bi bi-file-earmark-ruled text-primary" style="font-size: 1.15rem;"></i>
+            <span style="font-size: 0.95rem; font-weight: 800; color: var(--text-primary); margin: 0; white-space: nowrap; letter-spacing: -0.01em;">
+                Informe AT2-r RSM
+            </span>
+        </div>
+
+        <div style="height: 20px; width: 1px; background: var(--border-color); flex-shrink: 0; margin: 0 2px;"></div>
+
+        <form id="filter-form" action="{{ route('informes.at2r-rsm') }}" method="GET" class="flex flex-1 items-center gap-2 mb-0" style="margin: 0; flex: 1 1 0%; min-width: 0; flex-wrap: nowrap;">
             <div class="flex items-center gap-1.5">
                 <div class="w-16">
                     <select name="ano" class="filter-select w-full ajax-filter">
@@ -54,10 +64,11 @@
             </div>
 
             <div class="flex items-center gap-1.5 ml-auto">
+                <button type="button" id="btn-refresh-report" class="btn-action-fullscreen" title="Actualizar datos"><i class="bi bi-arrow-clockwise"></i></button>
                 <button type="button" onclick="toggleFullScreen()" class="btn-action-fullscreen" title="Pantalla Completa"><i class="bi bi-arrows-fullscreen" id="fullScreenIcon"></i></button>
                 <button type="button" onclick="window.print()" class="btn-action-print" title="Imprimir"><i class="bi bi-printer"></i></button>
-                <a href="{{ route('informes.at2r-rsm.export', request()->all()) }}" class="font-medium flex items-center justify-center rounded h-7 w-7 text-[10px] bg-emerald-600 text-white hover:bg-emerald-700 transition-all shadow-sm" title="Exportar Excel">
-                    <i class="bi bi-file-earmark-excel"></i>
+                <a href="{{ route('informes.at2r-rsm.export', request()->all()) }}" class="btn-action-excel" title="Exportar Excel">
+                    <i class="bi bi-file-earmark-excel-fill"></i>
                 </a>
             </div>
         </form>

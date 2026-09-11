@@ -295,8 +295,15 @@ class ImportacionExcelController extends Controller
 
             $resultado = $this->importService->analizarArchivo($fullPath, $originalName, $userId);
 
-            // Guardar ruta del archivo temporal en sesión o asociarla a la importación
+            // Guardar ruta del archivo temporal en sesión y en el registro de importación
             session(['import_file_' . $resultado['importacion_id'] => $fullPath]);
+            $impModel = Importacion::find($resultado['importacion_id']);
+            if ($impModel) {
+                $resumen = is_array($impModel->resumen_estadistico) ? $impModel->resumen_estadistico : [];
+                $resumen['archivo_path'] = $fullPath;
+                $impModel->resumen_estadistico = $resumen;
+                $impModel->save();
+            }
 
             return response()->json($resultado);
 
@@ -330,6 +337,13 @@ class ImportacionExcelController extends Controller
         $medicos = (array)$request->input('medicos', []);
 
         $filePath = session('import_file_' . $importacionId);
+
+        if (!$filePath || !file_exists($filePath)) {
+            $impModel = Importacion::find($importacionId);
+            if ($impModel && !empty($impModel->resumen_estadistico['archivo_path']) && file_exists($impModel->resumen_estadistico['archivo_path'])) {
+                $filePath = $impModel->resumen_estadistico['archivo_path'];
+            }
+        }
 
         if (!$filePath || !file_exists($filePath)) {
             $files = array_merge(

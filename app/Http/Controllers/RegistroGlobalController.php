@@ -14,10 +14,49 @@ use Carbon\Carbon;
 class RegistroGlobalController extends Controller
 {
     /**
+     * Obtener lista de meses disponibles para uno o más años seleccionados (JSON API)
+     */
+    public function getMesesPorAnos(Request $request)
+    {
+        $years = (array)$request->input('years', []);
+        $query = RegistroGlobal::query();
+        if (!empty($years)) {
+            $query->whereIn('ano', $years);
+        }
+        $mesesRaw = $query->select('mes')
+            ->distinct()
+            ->whereNotNull('mes')
+            ->where('mes', '!=', '')
+            ->pluck('mes')
+            ->toArray();
+
+        $ordenMeses = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+        $meses = collect($mesesRaw)
+            ->map(fn($m) => strtoupper(trim((string)$m)))
+            ->filter()
+            ->unique()
+            ->sort(function($a, $b) use ($ordenMeses) {
+                $idxA = array_search($a, $ordenMeses);
+                $idxB = array_search($b, $ordenMeses);
+                return ($idxA === false ? 99 : $idxA) - ($idxB === false ? 99 : $idxB);
+            })
+            ->values()
+            ->toArray();
+
+        return response()->json([
+            'success' => true,
+            'meses' => $meses
+        ]);
+    }
+
+    /**
      * Mostrar lista de registros con filtros dinámicos y tabla Excel
      */
     public function index(Request $request)
     {
+        ini_set('memory_limit', '1024M');
+        set_time_limit(300);
+
         // Obtener todos los años disponibles en la BD (excluyendo 0 y nulos)
         $anos = Cache::remember('registros.anos', 3600, function() {
             return RegistroGlobal::select('ano')
@@ -44,8 +83,8 @@ class RegistroGlobalController extends Controller
             $selectedYears = [$anos[0]]; // Por defecto el año más reciente
         }
 
-        // Obtener meses disponibles para los años seleccionados
-        $mesesDisponibles = RegistroGlobal::whereIn('ano', $selectedYears)
+        // Obtener meses disponibles para los años seleccionados (en mayúsculas y ordenados)
+        $mesesRaw = RegistroGlobal::whereIn('ano', $selectedYears)
             ->select('mes')
             ->distinct()
             ->whereNotNull('mes')
@@ -53,26 +92,34 @@ class RegistroGlobalController extends Controller
             ->pluck('mes')
             ->toArray();
 
-        // Orden de meses estándar en español para ordenar los tabs/opciones
         $ordenMeses = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
-        usort($mesesDisponibles, function($a, $b) use ($ordenMeses) {
-            $idxA = array_search(strtoupper($a), $ordenMeses);
-            $idxB = array_search(strtoupper($b), $ordenMeses);
-            $idxA = $idxA === false ? 99 : $idxA;
-            $idxB = $idxB === false ? 99 : $idxB;
-            return $idxA - $idxB;
-        });
+        $mesesDisponibles = collect($mesesRaw)
+            ->map(fn($m) => strtoupper(trim((string)$m)))
+            ->filter()
+            ->unique()
+            ->sort(function($a, $b) use ($ordenMeses) {
+                $idxA = array_search($a, $ordenMeses);
+                $idxB = array_search($b, $ordenMeses);
+                return ($idxA === false ? 99 : $idxA) - ($idxB === false ? 99 : $idxB);
+            })
+            ->values()
+            ->toArray();
+
+        $isFilteredRequest = $request->has('years') || $request->has('months') || $request->has('ano') || $request->has('mes');
 
         // Determinar meses seleccionados (array o single)
         $selectedMonths = $request->input('months', []);
-        if (empty($selectedMonths) && $request->has('mes')) {
+        if (empty($selectedMonths) && $request->has('mes') && $request->input('mes') !== '' && $request->input('mes') !== 'TODOS') {
             $selectedMonths = [(string)$request->input('mes')];
         }
-        if (empty($selectedMonths) && !empty($mesesDisponibles)) {
-            // Por defecto el último mes disponible con datos (ej. AGOSTO)
+
+        // Si es la carga inicial sin parámetros GET, preseleccionar el último mes con datos
+        if (!$isFilteredRequest && empty($selectedMonths) && !empty($mesesDisponibles)) {
             $ultimoMes = end($mesesDisponibles);
             $selectedMonths = [$ultimoMes];
         }
+
+        $selectedMonths = array_map('strtoupper', array_filter((array)$selectedMonths));
 
         $query = RegistroGlobal::query();
 
@@ -80,11 +127,21 @@ class RegistroGlobalController extends Controller
             $query->whereIn('ano', $selectedYears);
         }
         if (!empty($selectedMonths)) {
-            $query->whereIn('mes', $selectedMonths);
+            $query->where(function($q) use ($selectedMonths) {
+                $q->whereIn('mes', $selectedMonths);
+                foreach ($selectedMonths as $m) {
+                    $q->orWhereRaw('UPPER(TRIM(mes)) = ?', [$m]);
+                }
+            });
         }
 
-        // Ordenar fecha ascendente y número de menor a mayor (1, 2, 3...)
-        $registros = $query->orderBy('fecha', 'asc')->orderBy('numero', 'asc')->orderBy('id', 'asc')->limit(10000)->get();
+        // Orden: 1) Fecha descendente (última a primera), 2) Médico ascendente (agrupado), 3) Lote de ingreso (created_at asc), 4) Número ascendente (1, 2, 3...)
+        $registros = $query->orderBy('fecha', 'desc')
+                           ->orderBy('medico', 'asc')
+                           ->orderBy('created_at', 'asc')
+                           ->orderByRaw('CAST(NULLIF(numero, "") AS UNSIGNED) ASC')
+                           ->orderBy('id', 'asc')
+                           ->get();
 
         $stats = [
             'total' => $registros->count(),
@@ -92,7 +149,7 @@ class RegistroGlobalController extends Controller
         ];
 
         $anoActual = implode(',', $selectedYears);
-        $mesSeleccionado = implode(',', $selectedMonths);
+        $mesSeleccionado = !empty($selectedMonths) ? implode(',', $selectedMonths) : 'Todos los meses';
 
         if ($request->ajax()) {
             return response()->json([
@@ -119,6 +176,9 @@ class RegistroGlobalController extends Controller
      */
     public function informesAt1(Request $request)
     {
+        ini_set('memory_limit', '1024M');
+        set_time_limit(300);
+
         // 1. Obtener todos los años disponibles en la BD
         $anos = Cache::remember('registros.anos', 3600, function() {
             return RegistroGlobal::select('ano')
@@ -144,8 +204,8 @@ class RegistroGlobalController extends Controller
             $selectedYears = [$anos[0]];
         }
 
-        // 2. Obtener meses disponibles
-        $mesesDisponibles = RegistroGlobal::whereIn('ano', $selectedYears)
+        // 2. Obtener meses disponibles para los años seleccionados (en mayúsculas y ordenados)
+        $mesesRaw = RegistroGlobal::whereIn('ano', $selectedYears)
             ->select('mes')
             ->distinct()
             ->whereNotNull('mes')
@@ -154,31 +214,53 @@ class RegistroGlobalController extends Controller
             ->toArray();
 
         $ordenMeses = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
-        usort($mesesDisponibles, function($a, $b) use ($ordenMeses) {
-            $idxA = array_search(strtoupper($a), $ordenMeses);
-            $idxB = array_search(strtoupper($b), $ordenMeses);
-            return ($idxA === false ? 99 : $idxA) - ($idxB === false ? 99 : $idxB);
-        });
+        $mesesDisponibles = collect($mesesRaw)
+            ->map(fn($m) => strtoupper(trim((string)$m)))
+            ->filter()
+            ->unique()
+            ->sort(function($a, $b) use ($ordenMeses) {
+                $idxA = array_search($a, $ordenMeses);
+                $idxB = array_search($b, $ordenMeses);
+                return ($idxA === false ? 99 : $idxA) - ($idxB === false ? 99 : $idxB);
+            })
+            ->values()
+            ->toArray();
+
+        $isFilteredRequest = $request->has('years') || $request->has('months') || $request->has('ano') || $request->has('mes');
 
         $selectedMonths = $request->input('months', []);
-        if (empty($selectedMonths) && $request->has('mes')) {
+        if (empty($selectedMonths) && $request->has('mes') && $request->input('mes') !== '' && $request->input('mes') !== 'TODOS') {
             $selectedMonths = [(string)$request->input('mes')];
         }
-        if (empty($selectedMonths) && !empty($mesesDisponibles)) {
+
+        // Si es la carga inicial sin parámetros GET, preseleccionar el último mes con datos
+        if (!$isFilteredRequest && empty($selectedMonths) && !empty($mesesDisponibles)) {
             $ultimoMes = end($mesesDisponibles);
             $selectedMonths = [$ultimoMes];
         }
+
+        $selectedMonths = array_map('strtoupper', array_filter((array)$selectedMonths));
 
         $query = RegistroGlobal::query();
         if (!empty($selectedYears)) {
             $query->whereIn('ano', $selectedYears);
         }
         if (!empty($selectedMonths)) {
-            $query->whereIn('mes', $selectedMonths);
+            $query->where(function($q) use ($selectedMonths) {
+                $q->whereIn('mes', $selectedMonths);
+                foreach ($selectedMonths as $m) {
+                    $q->orWhereRaw('UPPER(TRIM(mes)) = ?', [$m]);
+                }
+            });
         }
 
-        // Ordenar fecha ascendente y número de menor a mayor (1, 2, 3...)
-        $registrosRaw = $query->orderBy('fecha', 'asc')->orderBy('numero', 'asc')->orderBy('id', 'asc')->limit(10000)->get();
+        // Orden: 1) Fecha descendente (última a primera), 2) Médico ascendente (agrupado), 3) Lote de ingreso (created_at asc), 4) Número ascendente (1, 2, 3...)
+        $registrosRaw = $query->orderBy('fecha', 'desc')
+                              ->orderBy('medico', 'asc')
+                              ->orderBy('created_at', 'asc')
+                              ->orderByRaw('CAST(NULLIF(numero, "") AS UNSIGNED) ASC')
+                              ->orderBy('id', 'asc')
+                              ->get();
 
         // 3. Segmentación / Unpivot de Registros por Diagnóstico (1 a 7)
         $segmentedRows = [];
@@ -281,7 +363,7 @@ class RegistroGlobalController extends Controller
         ];
 
         $anoActual = implode(',', $selectedYears);
-        $mesSeleccionado = implode(',', $selectedMonths);
+        $mesSeleccionado = !empty($selectedMonths) ? implode(',', $selectedMonths) : 'Todos los meses';
 
         if ($request->ajax()) {
             return response()->json([

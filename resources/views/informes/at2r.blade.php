@@ -4,19 +4,6 @@
 
 @section('content')
 <div class="informe-page-wrapper">
-    <!-- Header -->
-    <div class="informe-header">
-        <div>
-            <h2><i class="bi bi-file-earmark-bar-graph text-primary mr-1"></i> Informe AT2-r</h2>
-            <p>Reporte Estadístico AT2-r</p>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-            <button type="button" id="btn-refresh-report" class="btn btn-subtle btn-sm" style="font-weight: 600;">
-                <i class="bi bi-arrow-clockwise mr-1"></i> Actualizar
-            </button>
-        </div>
-    </div>
-
     <!-- Dynamic Content Area -->
     <div id="dynamic-content" style="flex: 1 1 0%; display: flex; flex-direction: column; overflow: hidden; position: relative;">
         <!-- Loading Overlay -->
@@ -70,6 +57,10 @@
             }
 
             $(document).on('change', '.ajax-filter', function() {
+                refreshReport();
+            });
+
+            $(document).on('click', '#btn-refresh-report', function() {
                 refreshReport();
             });
 

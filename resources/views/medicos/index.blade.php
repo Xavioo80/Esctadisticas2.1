@@ -257,13 +257,107 @@
         font-weight: 600;
         color: var(--text-primary);
     }
+
+    /* ─── CONTENEDOR & TABLA DIRECTOTIO UNIFORME ─── */
+    .directory-page-wrapper {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        max-height: calc(100vh - 80px);
+        gap: 10px;
+        padding: 0.25rem 0.5rem;
+    }
+    .directory-header {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        padding: 0.6rem 1rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: nowrap;
+        min-height: 48px;
+    }
+    .directory-table {
+        table-layout: fixed !important;
+        width: 100% !important;
+        border-collapse: separate !important;
+        border-spacing: 0 !important;
+        margin: 0 !important;
+    }
+    .directory-table thead th {
+        font-size: 0.74rem !important;
+        font-weight: 700 !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.3px !important;
+        color: var(--text-muted) !important;
+        padding: 6px 6px !important;
+        vertical-align: middle !important;
+        background-color: var(--bg-subtle) !important;
+        border-bottom: 2px solid var(--border-color) !important;
+        border-right: 1px solid var(--border-color) !important;
+    }
+    .directory-table thead th:last-child {
+        border-right: none !important;
+    }
+    .directory-table tbody td {
+        font-size: 0.78rem !important;
+        line-height: 1.3 !important;
+        padding: 5px 6px !important;
+        vertical-align: middle !important;
+        border-bottom: 1px solid var(--border-color) !important;
+        border-right: 1px solid var(--border-color) !important;
+        font-weight: 500 !important;
+        color: var(--text-secondary) !important;
+    }
+    .directory-table tbody td:last-child {
+        border-right: none !important;
+    }
+    .directory-table tbody td span,
+    .directory-table tbody td div {
+        font-size: inherit !important;
+    }
+    .directory-table tbody td.cell-name {
+        color: var(--text-primary) !important;
+        font-weight: 600 !important;
+        font-size: 0.78rem !important;
+    }
+    .directory-table tbody td.cell-muted {
+        color: var(--text-muted) !important;
+        font-family: monospace;
+        font-size: 0.78rem !important;
+    }
+    .directory-table tbody td.cell-obs {
+        color: var(--text-secondary) !important;
+        font-weight: 400 !important;
+        font-size: 0.68rem !important;
+        line-height: 1.25 !important;
+        white-space: normal !important;
+        word-break: break-word !important;
+    }
+    .directory-table .badge {
+        font-size: 0.65rem !important;
+        font-weight: 700 !important;
+        padding: 2px 5px !important;
+        line-height: 1 !important;
+    }
+    .directory-table .btn-icon {
+        width: 22px !important;
+        height: 22px !important;
+        padding: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        border-radius: 4px !important;
+    }
 </style>
 @endpush
 
 @section('content')
-<div class="informe-page-wrapper">
+<div class="directory-page-wrapper">
     <!-- Header y Barra de Herramientas Unificada en 1 Sola Fila -->
-    <div class="informe-header" style="display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important; flex-wrap: nowrap !important; gap: 12px !important; padding: 0.6rem 1rem !important; min-height: 48px !important; background: var(--bg-surface) !important; border-bottom: 1px solid var(--border-color) !important;">
+    <div class="directory-header">
         <!-- Título y Contador -->
         <div style="display: inline-flex !important; align-items: center !important; gap: 8px !important; flex-shrink: 0 !important; white-space: nowrap !important;">
             <h2 style="margin: 0 !important; font-size: 1.05rem !important; font-weight: 800 !important; display: inline-flex !important; align-items: center !important; gap: 8px !important; white-space: nowrap !important; color: var(--text-primary) !important;">
@@ -304,23 +398,23 @@
     </div>
 
     <!-- Contenedor Principal de la Tabla -->
-    <div class="table-responsive flex-grow-1" style="border-radius: var(--radius-md); border: 1px solid var(--border-color); background-color: var(--bg-surface); overflow-y: auto; max-height: calc(100vh - 170px);">
-        <table id="medicos-table" class="table table-hover table-sing mb-0" style="font-size: 0.83rem; border-collapse: separate; border-spacing: 0;">
-            <thead style="position: sticky; top: 0; z-index: 10; background-color: var(--bg-subtle); border-bottom: 2px solid var(--border-color);">
+    <div class="table-responsive flex-grow-1" style="border-radius: var(--radius-md); border: 1px solid var(--border-color); background-color: var(--bg-surface); overflow-y: auto; overflow-x: hidden; max-height: calc(100vh - 170px); width: 100%;">
+        <table id="medicos-table" class="table table-hover directory-table mb-0">
+            <thead style="position: sticky; top: 0; z-index: 10;">
                 <tr>
-                    <th class="py-2 px-3 text-center" style="width: 50px; color: var(--text-muted); font-weight: 700; border-right: 1px solid var(--border-color);">N°</th>
-                    <th class="py-2 px-3 text-left" style="min-width: 240px; text-align: left !important; color: var(--text-muted); font-weight: 700; border-right: 1px solid var(--border-color);">Médico</th>
-                    <th class="py-2 px-3 text-left" style="width: 130px; text-align: left !important; color: var(--text-muted); font-weight: 700; border-right: 1px solid var(--border-color);">Jornada</th>
-                    <th class="py-2 px-3 text-left" style="width: 160px; text-align: left !important; color: var(--text-muted); font-weight: 700; border-right: 1px solid var(--border-color);">Especialidad</th>
-                    <th class="py-2 px-3 text-left" style="width: 130px; text-align: left !important; color: var(--text-muted); font-weight: 700; border-right: 1px solid var(--border-color);">Modalidad</th>
-                    <th class="py-2 px-3 text-left" style="min-width: 220px; text-align: left !important; color: var(--text-muted); font-weight: 700; border-right: 1px solid var(--border-color);">Observaciones</th>
-                    <th class="py-2 px-3 text-center" style="width: 95px; color: var(--text-muted); font-weight: 700; border-right: 1px solid var(--border-color);">Estado</th>
-                    <th class="py-2 px-3 text-center" style="width: 115px; color: var(--text-muted); font-weight: 700;">Acciones</th>
+                    <th class="text-center" style="width: 4%;">N°</th>
+                    <th class="text-left" style="width: 24%; text-align: left !important;">Médico</th>
+                    <th class="text-left" style="width: 11%; text-align: left !important;">Jornada</th>
+                    <th class="text-left" style="width: 15%; text-align: left !important;">Especialidad</th>
+                    <th class="text-left" style="width: 12%; text-align: left !important;">Modalidad</th>
+                    <th class="text-left" style="width: 22%; text-align: left !important;">Observaciones</th>
+                    <th class="text-center" style="width: 6%;">Estado</th>
+                    <th class="text-center" style="width: 6%;">Acciones</th>
                 </tr>
             </thead>
-            <tbody id="medicosTableBody" style="color: var(--text-primary);">
+            <tbody id="medicosTableBody">
                 <tr>
-                    <td colspan="8" class="text-center py-5 text-muted">
+                    <td colspan="8" class="text-center py-4 text-muted">
                         <div class="spinner-border spinner-border-sm text-primary mr-2" role="status"></div>
                         Cargando personal médico...
                     </td>
@@ -817,39 +911,39 @@ function render() {
             const rowNum = start + i + 1;
             const obs = m.observaciones || '—';
             const estadoBadge = m.estado === 'activo'
-                ? '<span class="badge badge-subtle-success font-weight-bold" style="font-size: 0.72rem;">ACTIVO</span>'
-                : '<span class="badge badge-subtle-danger font-weight-bold" style="font-size: 0.72rem;">INACTIVO</span>';
+                ? '<span class="badge badge-subtle-success font-weight-bold" style="font-size: 0.64rem; padding: 2px 5px;">ACTIVO</span>'
+                : '<span class="badge badge-subtle-danger font-weight-bold" style="font-size: 0.64rem; padding: 2px 5px;">INACTIVO</span>';
 
             const directorBadge = m.es_director
-                ? '<span class="badge badge-subtle-warning ml-1 font-weight-bold" style="font-size: 0.70rem;"><i class="bi bi-star-fill mr-1"></i>DIRECTOR</span>'
+                ? '<span class="badge badge-subtle-warning ml-1 font-weight-bold" style="font-size: 0.62rem; padding: 2px 4px;"><i class="bi bi-star-fill mr-0.5"></i>DIR</span>'
                 : '';
 
             const safeNom = (m.NOM_MED || '').replace(/'/g, "\\'");
 
-            return `<tr style="border-bottom: 1px solid var(--border-color); min-height: 38px;">
-                <td class="py-1 px-3 text-center font-monospace" style="color: var(--text-muted); border-right: 1px solid var(--border-color); vertical-align: middle;">${rowNum}</td>
-                <td class="py-1 px-3 text-left font-weight-semibold" style="border-right: 1px solid var(--border-color); vertical-align: middle; white-space: nowrap; text-align: left !important;">
-                    <div class="d-inline-flex align-items-center gap-1.5 justify-content-start" style="text-align: left !important;">
-                        <span class="badge badge-subtle-primary font-monospace font-weight-bold px-1.5 py-0.5" style="font-size: 0.72rem;">#${m.COD_MED || '—'}</span>
-                        <span style="color: var(--text-primary); font-weight: 600;">${m.NOM_MED || ''}</span>
+            return `<tr>
+                <td class="text-center cell-muted">${rowNum}</td>
+                <td class="text-left" style="white-space: nowrap; text-align: left !important;">
+                    <div class="d-inline-flex align-items-center gap-1 justify-content-start" style="text-align: left !important;">
+                        <span class="badge badge-subtle-primary font-monospace font-weight-bold">#${m.COD_MED || '—'}</span>
+                        <span class="cell-name">${m.NOM_MED || ''}</span>
                         ${directorBadge}
                     </div>
                 </td>
-                <td class="py-1 px-3 text-left text-uppercase font-weight-medium" style="color: var(--text-secondary); border-right: 1px solid var(--border-color); vertical-align: middle; white-space: nowrap; text-align: left !important;">${m.JORNADA || '—'}</td>
-                <td class="py-1 px-3 text-left text-uppercase font-weight-medium" style="color: var(--text-secondary); border-right: 1px solid var(--border-color); vertical-align: middle; white-space: nowrap; text-align: left !important;">${m.ESPECIALIDAD || '—'}</td>
-                <td class="py-1 px-3 text-left text-uppercase font-weight-medium" style="color: var(--text-secondary); border-right: 1px solid var(--border-color); vertical-align: middle; white-space: nowrap; text-align: left !important;">${m.MODALIDAD || '—'}</td>
-                <td class="py-1.5 px-3 text-left" style="min-width: 200px; max-width: 320px; color: var(--text-secondary); font-size: 0.72rem !important; line-height: 1.3 !important; border-right: 1px solid var(--border-color); vertical-align: middle; white-space: normal !important; word-break: break-word !important; overflow-wrap: anywhere !important; text-align: left !important;" title="${obs}">${obs}</td>
-                <td class="py-1 px-3 text-center" style="border-right: 1px solid var(--border-color); vertical-align: middle; white-space: nowrap;">${estadoBadge}</td>
-                <td class="py-1 px-2 text-center" style="vertical-align: middle; white-space: nowrap;">
+                <td class="text-left text-uppercase" style="white-space: nowrap; text-align: left !important;">${m.JORNADA || '—'}</td>
+                <td class="text-left text-uppercase" style="white-space: nowrap; text-align: left !important;">${m.ESPECIALIDAD || '—'}</td>
+                <td class="text-left text-uppercase" style="white-space: nowrap; text-align: left !important;">${m.MODALIDAD || '—'}</td>
+                <td class="text-left cell-obs" style="text-align: left !important;" title="${obs}">${obs}</td>
+                <td class="text-center" style="white-space: nowrap;">${estadoBadge}</td>
+                <td class="text-center" style="white-space: nowrap;">
                     <div class="d-inline-flex align-items-center justify-content-center gap-1">
-                        <button onclick="openShowModal('${m.COD_MED}')" class="btn btn-icon btn-sm btn-subtle-primary" title="Ver Detalles" style="width: 28px; height: 28px; border-radius: var(--radius-sm);">
-                            <i class="bi bi-eye-fill" style="font-size: 0.85rem;"></i>
+                        <button onclick="openShowModal('${m.COD_MED}')" class="btn btn-icon btn-sm btn-subtle-primary" title="Ver Detalles">
+                            <i class="bi bi-eye-fill" style="font-size: 0.72rem;"></i>
                         </button>
-                        <button onclick="openEditModalByCod('${m.COD_MED}')" class="btn btn-icon btn-sm btn-subtle-warning" title="Editar" style="width: 28px; height: 28px; border-radius: var(--radius-sm);">
-                            <i class="bi bi-pencil-square" style="font-size: 0.85rem;"></i>
+                        <button onclick="openEditModalByCod('${m.COD_MED}')" class="btn btn-icon btn-sm btn-subtle-warning" title="Editar">
+                            <i class="bi bi-pencil-square" style="font-size: 0.72rem;"></i>
                         </button>
-                        <button onclick="confirmDelete('${m.COD_MED}', '${safeNom}')" class="btn btn-icon btn-sm btn-subtle-danger" title="Eliminar" style="width: 28px; height: 28px; border-radius: var(--radius-sm);">
-                            <i class="bi bi-trash3-fill" style="font-size: 0.85rem;"></i>
+                        <button onclick="confirmDelete('${m.COD_MED}', '${safeNom}')" class="btn btn-icon btn-sm btn-subtle-danger" title="Eliminar">
+                            <i class="bi bi-trash3-fill" style="font-size: 0.72rem;"></i>
                         </button>
                     </div>
                 </td>

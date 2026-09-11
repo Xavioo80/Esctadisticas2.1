@@ -4,45 +4,50 @@
 
 @push('styles')
 <style>
-  /* Contenedor principal de Documentación */
-  .doc-container {
-    padding: 0.5rem 0.5rem 2rem;
+  /* Utilidad de visualización esencial */
+  .d-none {
+    display: none !important;
   }
 
-  /* Barra de KPIs */
+  /* Contenedor principal de Documentación Compacto */
+  .doc-container {
+    padding: 0.4rem 0.5rem 1.5rem;
+  }
+
+  /* Barra de KPIs Compacta */
   .doc-kpi-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 0.75rem;
-    margin-bottom: 1.25rem;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
   }
 
   .doc-kpi-card {
     background: var(--bg-surface);
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    padding: 0.85rem 1.15rem;
+    border-radius: var(--radius-sm);
+    padding: 0.55rem 0.85rem;
     display: flex;
     align-items: center;
-    gap: 1rem;
-    box-shadow: var(--shadow-sm);
+    gap: 0.65rem;
+    box-shadow: var(--shadow-xs);
     transition: transform var(--transition-fast), box-shadow var(--transition-fast), border-color var(--transition-fast);
   }
 
   .doc-kpi-card:hover {
     transform: translateY(-2px);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-sm);
     border-color: rgba(var(--color-primary-rgb), 0.4);
   }
 
   .doc-kpi-icon {
-    width: 44px;
-    height: 44px;
-    border-radius: var(--radius-md);
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-xs);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.25rem;
+    font-size: 1.1rem;
     flex-shrink: 0;
   }
 
@@ -58,34 +63,34 @@
   }
 
   .doc-kpi-label {
-    font-size: 0.75rem;
+    font-size: 0.68rem;
     color: var(--text-muted);
     font-weight: 500;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.4px;
   }
 
   .doc-kpi-value {
-    font-size: 1.25rem;
+    font-size: 1.1rem;
     font-weight: 700;
     color: var(--text-primary);
     line-height: 1.2;
-    margin-top: 2px;
+    margin-top: 1px;
   }
 
-  /* Barra de herramientas / Explorador */
+  /* Barra de herramientas / Explorador Compacta */
   .doc-toolbar {
     background: var(--bg-surface);
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    padding: 0.75rem 1rem;
+    border-radius: var(--radius-sm);
+    padding: 0.45rem 0.75rem;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 1.25rem;
-    box-shadow: var(--shadow-sm);
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+    box-shadow: var(--shadow-xs);
   }
 
   .doc-breadcrumb {
@@ -156,15 +161,15 @@
     outline: none;
   }
 
-  /* Grid de Carpetas */
+  /* Grid de Carpetas Compacto */
   .doc-section-title {
-    font-size: 0.95rem;
+    font-size: 0.85rem;
     font-weight: 700;
     color: var(--text-primary);
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.5rem;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.4rem;
   }
 
   .doc-section-title i {
@@ -173,29 +178,29 @@
 
   .doc-folders-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 0.85rem;
-    margin-bottom: 1.5rem;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 0.5rem;
+    margin-bottom: 1rem;
   }
 
   .doc-folder-card {
     background: var(--bg-surface);
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    padding: 0.9rem 1rem;
+    border-radius: var(--radius-sm);
+    padding: 0.5rem 0.75rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
     text-decoration: none;
     color: var(--text-primary);
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-xs);
     transition: all var(--transition-fast);
     position: relative;
   }
 
   .doc-folder-card:hover {
     transform: translateY(-2px);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-sm);
     border-color: rgba(var(--color-primary-rgb), 0.5);
     color: var(--color-primary);
     text-decoration: none;
@@ -204,20 +209,20 @@
   .doc-folder-main {
     display: flex;
     align-items: center;
-    gap: 0.85rem;
+    gap: 0.6rem;
     overflow: hidden;
     flex: 1;
   }
 
   .doc-folder-icon {
-    font-size: 1.75rem;
+    font-size: 1.4rem;
     line-height: 1;
     transition: transform var(--transition-fast);
     flex-shrink: 0;
   }
 
   .doc-folder-card:hover .doc-folder-icon {
-    transform: scale(1.08);
+    transform: scale(1.06);
   }
 
   /* Colores de Carpetas */
@@ -234,7 +239,7 @@
   }
 
   .doc-folder-name {
-    font-size: 0.88rem;
+    font-size: 0.8rem;
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
@@ -248,15 +253,15 @@
   }
 
   .doc-folder-count {
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     color: var(--text-muted);
-    margin-top: 2px;
+    margin-top: 1px;
   }
 
   .doc-folder-actions {
     display: flex;
     align-items: center;
-    gap: 0.2rem;
+    gap: 0.15rem;
     opacity: 0.7;
     transition: opacity var(--transition-fast);
   }
@@ -269,9 +274,9 @@
     background: transparent;
     border: none;
     color: var(--text-muted);
-    padding: 4px 6px;
+    padding: 3px 5px;
     border-radius: var(--radius-xs);
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     cursor: pointer;
     transition: all var(--transition-fast);
   }
@@ -281,53 +286,54 @@
     color: var(--text-primary);
   }
 
-  /* Grid de Archivos */
+  /* Grid de Archivos Compacto */
   .doc-files-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 1rem;
-    margin-bottom: 1.5rem;
+    grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+    gap: 0.55rem;
+    margin-bottom: 1.25rem;
   }
 
   .doc-file-card {
     background: var(--bg-surface);
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    padding: 1rem;
+    border-radius: var(--radius-sm);
+    padding: 0.6rem 0.75rem;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-xs);
     transition: all var(--transition-fast);
     position: relative;
+    min-height: 115px;
   }
 
   .doc-file-card.is-missing {
-    border-color: rgba(var(--color-warning-rgb), 0.4);
+    border-color: rgba(var(--color-warning-rgb), 0.45);
     background: linear-gradient(to bottom, var(--bg-surface), var(--bg-subtle));
   }
 
   .doc-file-card:hover {
-    transform: translateY(-3px);
-    box-shadow: var(--shadow-md);
-    border-color: rgba(var(--color-primary-rgb), 0.4);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-sm);
+    border-color: rgba(var(--color-primary-rgb), 0.5);
   }
 
   .doc-file-header {
     display: flex;
     align-items: flex-start;
-    gap: 0.85rem;
-    margin-bottom: 0.75rem;
+    gap: 0.55rem;
+    margin-bottom: 0.35rem;
   }
 
   .doc-file-badge-icon {
-    width: 42px;
-    height: 42px;
-    border-radius: var(--radius-sm);
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-xs);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.4rem;
+    font-size: 1.15rem;
     flex-shrink: 0;
   }
 
@@ -345,7 +351,7 @@
   }
 
   .doc-file-title {
-    font-size: 0.88rem;
+    font-size: 0.78rem;
     font-weight: 600;
     color: var(--text-primary);
     word-break: break-word;
@@ -353,28 +359,28 @@
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    line-height: 1.3;
-    margin-bottom: 0.25rem;
+    line-height: 1.25;
+    margin-bottom: 0.2rem;
   }
 
   .doc-file-cat {
-    font-size: 0.7rem;
+    font-size: 0.65rem;
     color: var(--color-primary);
     background: var(--color-primary-light);
-    padding: 2px 6px;
-    border-radius: 4px;
+    padding: 1px 5px;
+    border-radius: 3px;
     display: inline-block;
     font-weight: 500;
-    margin-bottom: 0.25rem;
+    margin-bottom: 0.15rem;
   }
 
   .badge-missing-disk {
-    font-size: 0.68rem;
+    font-size: 0.65rem;
     color: #b45309;
     background: rgba(245, 158, 11, 0.15);
     border: 1px solid rgba(245, 158, 11, 0.3);
-    padding: 2px 6px;
-    border-radius: 4px;
+    padding: 1px 5px;
+    border-radius: 3px;
     display: inline-flex;
     align-items: center;
     gap: 3px;
@@ -382,10 +388,10 @@
   }
 
   .doc-file-desc {
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     color: var(--text-muted);
-    line-height: 1.25;
-    margin-bottom: 0.5rem;
+    line-height: 1.2;
+    margin-bottom: 0.35rem;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -396,24 +402,24 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     color: var(--text-muted);
     border-top: 1px solid var(--border-color);
-    padding-top: 0.6rem;
+    padding-top: 0.35rem;
     margin-top: auto;
   }
 
   .doc-file-actions {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
-    margin-top: 0.75rem;
+    gap: 0.25rem;
+    margin-top: 0.4rem;
   }
 
   .doc-btn-action {
     flex: 1;
-    padding: 0.35rem 0.5rem;
-    font-size: 0.78rem;
+    padding: 0.25rem 0.45rem;
+    font-size: 0.72rem;
     font-weight: 500;
     border-radius: var(--radius-xs);
     border: 1px solid var(--border-color);
@@ -422,7 +428,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.35rem;
+    gap: 0.25rem;
     cursor: pointer;
     text-decoration: none;
     transition: all var(--transition-fast);
@@ -443,8 +449,9 @@
 
   .doc-btn-action.btn-replace {
     background: var(--color-warning-light);
-    color: var(--color-warning);
-    border-color: rgba(var(--color-warning-rgb), 0.3);
+    color: #b45309;
+    border-color: rgba(var(--color-warning-rgb), 0.35);
+    font-weight: 600;
   }
 
   .doc-btn-action.btn-replace:hover {
@@ -458,14 +465,14 @@
     border-color: var(--color-danger);
   }
 
-  /* Vista de Tabla */
+  /* Vista de Tabla Compacta */
   .doc-table-card {
     background: var(--bg-surface);
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-sm);
     overflow: hidden;
-    box-shadow: var(--shadow-sm);
-    margin-bottom: 1.5rem;
+    box-shadow: var(--shadow-xs);
+    margin-bottom: 1.25rem;
   }
 
   .doc-table {
@@ -477,21 +484,40 @@
   .doc-table th {
     background: var(--bg-subtle);
     color: var(--text-muted);
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
-    padding: 0.75rem 1rem;
+    letter-spacing: 0.4px;
+    padding: 0.4rem 0.65rem;
     border-bottom: 1px solid var(--border-color);
     border-top: none;
   }
 
   .doc-table td {
-    padding: 0.75rem 1rem;
+    padding: 0.4rem 0.65rem;
     vertical-align: middle;
     color: var(--text-primary);
-    font-size: 0.85rem;
+    font-size: 0.78rem;
     border-bottom: 1px solid var(--border-color);
+  }
+
+  .doc-table tbody tr:hover {
+    background-color: var(--bg-surface-hover);
+  }
+
+  /* Dropzone Modal Re-subir */
+  .replace-dropzone-box {
+    border: 2px dashed var(--border-color);
+    border-radius: var(--radius-sm);
+    background: var(--bg-subtle);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+  }
+
+  .replace-dropzone-box:hover,
+  .replace-dropzone-box.dragover {
+    border-color: var(--color-warning);
+    background: rgba(var(--color-warning-rgb), 0.08);
   }
 
   .doc-table tbody tr:hover {
@@ -1332,10 +1358,10 @@
 <div class="modal fade" id="modalReplaceDoc" tabindex="-1" role="dialog" aria-labelledby="modalReplaceDocLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered" role="document">
     <div class="modal-content" style="background: var(--bg-surface); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: var(--radius-md); box-shadow: var(--shadow-lg);">
-      <div class="modal-header" style="border-bottom-color: var(--border-color);">
-        <h5 class="modal-title font-weight-bold" id="modalReplaceDocLabel">
+      <div class="modal-header py-2 px-3" style="border-bottom-color: var(--border-color);">
+        <h6 class="modal-title font-weight-bold mb-0" id="modalReplaceDocLabel">
           <i class="bi bi-cloud-arrow-up-fill text-warning mr-1"></i> Re-subir / Vincular Archivo Físico
-        </h5>
+        </h6>
         <button type="button" class="close" data-dismiss="modal" aria-label="Close" style="color: var(--text-primary);">
           <span aria-hidden="true">&times;</span>
         </button>
@@ -1343,22 +1369,53 @@
 
       <form id="formReplaceDoc" action="" method="POST" enctype="multipart/form-data">
         @csrf
-        <div class="modal-body">
+        <div class="modal-body p-3">
           <div class="alert alert-warning py-2 px-3 small mb-3" style="background: var(--color-warning-light); color: #b45309; border: 1px solid rgba(245, 158, 11, 0.3);">
-            <i class="bi bi-info-circle mr-1"></i> Selecciona el archivo en tu computadora para restaurar: <br>
-            <strong id="replaceDocFileName" class="d-block mt-1 text-truncate"></strong>
+            <div class="d-flex align-items-center">
+              <i class="bi bi-exclamation-triangle-fill mr-2" style="font-size: 1.1rem; flex-shrink: 0;"></i>
+              <div class="overflow-hidden">
+                <span>Documento registrado a vincular en disco:</span>
+                <strong id="replaceDocFileName" class="d-block mt-1 text-truncate font-weight-bold" style="color: var(--text-primary);"></strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Zona Dropzone Interactivo para Re-subir -->
+          <div class="replace-dropzone-box text-center p-3 mb-3" id="replaceDropzoneBox">
+            <i class="bi bi-cloud-arrow-up text-warning mb-2" style="font-size: 2.2rem; display: block;"></i>
+            <div class="font-weight-600 small" style="color: var(--text-primary);">Arrastra el archivo aquí o haz clic para seleccionarlo</div>
+            <div class="text-muted" style="font-size: 0.72rem; margin-top: 2px;">Formatos: PDF, DOCX, XLSX, etc. (Hasta 30MB)</div>
+            <input type="file" name="archivo" id="replaceFileInput" class="d-none" required>
+            
+            <!-- File selected feedback box -->
+            <div id="replaceSelectedFileFeedback" class="d-none mt-2 p-2 rounded text-left" style="background: var(--bg-surface); border: 1px solid var(--color-primary);">
+              <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center text-truncate mr-2" style="gap: 6px;">
+                  <i class="bi bi-file-earmark-check-fill text-success" style="font-size: 1.2rem;"></i>
+                  <div class="text-truncate">
+                    <span id="replaceSelectedName" class="font-weight-600 small d-block text-truncate" style="color: var(--text-primary);"></span>
+                    <span id="replaceSelectedSize" class="text-muted" style="font-size: 0.68rem;"></span>
+                  </div>
+                </div>
+                <span class="badge badge-success" style="font-size: 0.65rem;">Listo</span>
+              </div>
+            </div>
           </div>
 
           <div class="form-group mb-0">
-            <label class="font-weight-600 small" style="color: var(--text-primary);">Seleccionar Archivo</label>
-            <input type="file" name="archivo" class="form-control-file" required style="color: var(--text-primary);">
+            <div class="custom-control custom-checkbox">
+              <input type="checkbox" class="custom-control-input" id="checkConservarNombre" name="conservar_nombre" value="1" checked>
+              <label class="custom-control-label small" for="checkConservarNombre" style="color: var(--text-secondary); cursor: pointer;">
+                Conservar el nombre original registrado en el sistema
+              </label>
+            </div>
           </div>
         </div>
 
-        <div class="modal-footer" style="border-top-color: var(--border-color);">
-          <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">Cancelar</button>
-          <button type="submit" class="btn btn-sm btn-warning font-weight-600">
-            <i class="bi bi-upload mr-1"></i> Guardar y Vincular
+        <div class="modal-footer py-2 px-3" style="border-top-color: var(--border-color);">
+          <button type="button" class="btn btn-xs btn-secondary" data-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-xs btn-warning font-weight-bold" id="btnSubmitReplace">
+            <i class="bi bi-upload mr-1"></i> Subir y Vincular
           </button>
         </div>
       </form>
@@ -1456,6 +1513,8 @@ $(document).ready(function() {
   const savedView = localStorage.getItem('doc_view_mode');
   if (savedView === 'list') {
     $('#btnViewList').trigger('click');
+  } else {
+    $('#btnViewGrid').trigger('click');
   }
 
   // -------------------------------------------------------------
@@ -1539,6 +1598,10 @@ $(document).ready(function() {
   // -------------------------------------------------------------
   // 5. RE-SUBIR / VINCULAR ARCHIVO INDIVIDUAL
   // -------------------------------------------------------------
+  const replaceDropzone = $('#replaceDropzoneBox');
+  const replaceFileInput = $('#replaceFileInput');
+  const replaceFeedback = $('#replaceSelectedFileFeedback');
+
   $('.btn-trigger-replace').on('click', function() {
     const docId = $(this).data('id');
     const docName = $(this).data('name');
@@ -1546,7 +1609,67 @@ $(document).ready(function() {
 
     $('#replaceDocFileName').text(docName);
     $('#formReplaceDoc').attr('action', replaceUrl);
+    
+    // Resetear dropzone y archivo previo
+    replaceFileInput.val('');
+    replaceFeedback.addClass('d-none');
+    $('#btnSubmitReplace').prop('disabled', false).html('<i class="bi bi-upload mr-1"></i> Subir y Vincular');
+    
     $('#modalReplaceDoc').modal('show');
+  });
+
+  replaceDropzone.on('click', function(e) {
+    if (e.target !== replaceFileInput[0]) {
+      replaceFileInput.trigger('click');
+    }
+  });
+
+  replaceDropzone.on('dragover dragenter', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    $(this).addClass('dragover');
+  });
+
+  replaceDropzone.on('dragleave dragend drop', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    $(this).removeClass('dragover');
+  });
+
+  replaceDropzone.on('drop', function(e) {
+    const files = e.originalEvent.dataTransfer.files;
+    if (files.length > 0) {
+      replaceFileInput[0].files = files;
+      showReplaceFile(files[0]);
+    }
+  });
+
+  replaceFileInput.on('change', function() {
+    if (this.files && this.files.length > 0) {
+      showReplaceFile(this.files[0]);
+    }
+  });
+
+  function showReplaceFile(file) {
+    if (!file) return;
+    const sizeFormatted = (file.size / 1024 / 1024).toFixed(2) + ' MB';
+    $('#replaceSelectedName').text(file.name);
+    $('#replaceSelectedSize').text(sizeFormatted);
+    replaceFeedback.removeClass('d-none');
+  }
+
+  $('#formReplaceDoc').on('submit', function() {
+    if (!replaceFileInput[0].files || replaceFileInput[0].files.length === 0) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Archivo requerido',
+        text: 'Por favor selecciona o arrastra el archivo que deseas subir.',
+        confirmButtonColor: '#4d7cfe'
+      });
+      return false;
+    }
+    const btn = $('#btnSubmitReplace');
+    btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm mr-1"></span> Subiendo y Vinculando...');
   });
 
   // -------------------------------------------------------------

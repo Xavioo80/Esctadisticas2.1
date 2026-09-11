@@ -386,13 +386,15 @@
 .badge-info    { background-color: var(--color-info);    color: #ffffff; }
 .badge-purple  { background-color: var(--color-purple);  color: #ffffff; }
 
-/* Soft Badges (Light backgrounds with vibrant text) */
-.badge-soft-primary { background-color: var(--color-primary-light); color: var(--color-primary); }
-.badge-soft-success { background-color: var(--color-success-light); color: var(--color-success); }
-.badge-soft-warning { background-color: var(--color-warning-light); color: var(--color-warning); }
-.badge-soft-danger  { background-color: var(--color-danger-light);  color: var(--color-danger); }
-.badge-soft-info    { background-color: var(--color-info-light);    color: var(--color-info); }
-.badge-soft-purple  { background-color: var(--color-purple-light);  color: var(--color-purple); }
+/* Soft & Subtle Badges (Light backgrounds with vibrant text) */
+.badge-soft-primary, .badge-subtle-primary { background-color: var(--color-primary-light); color: var(--color-primary); }
+.badge-soft-success, .badge-subtle-success { background-color: var(--color-success-light); color: var(--color-success); }
+.badge-soft-warning, .badge-subtle-warning { background-color: var(--color-warning-light); color: var(--color-warning); }
+.badge-soft-danger,  .badge-subtle-danger  { background-color: var(--color-danger-light);  color: var(--color-danger); }
+.badge-soft-info,    .badge-subtle-info    { background-color: var(--color-info-light);    color: var(--color-info); }
+.badge-soft-purple,  .badge-subtle-purple  { background-color: var(--color-purple-light);  color: var(--color-purple); }
+.badge-soft-secondary, .badge-subtle-secondary { background-color: var(--bg-subtle); color: var(--text-secondary); border: 1px solid var(--border-color); }
+
 
 /* ==========================================================================
    FORMS & INPUTS
@@ -1886,3 +1888,24 @@
   background-color: rgba(96, 165, 250, 0.2) !important;
   color: #93c5fd !important;
 }
+
+/* ==========================================================================
+   SWEETALERT2 MODAL OVERLAY FIX
+   Garantiza que SweetAlert2 se muestre siempre por encima de cualquier modal
+   Bootstrap (incluyendo modales apilados con z-index > 2000).
+   ========================================================================== */
+.swal2-container {
+  z-index: 99999 !important;
+}
+
+/* ==========================================================================
+   DISPLAY UTILITIES
+   ========================================================================== */
+.d-none { display: none !important; }
+.d-block { display: block !important; }
+.d-inline { display: inline !important; }
+.d-inline-block { display: inline-block !important; }
+.d-flex { display: flex !important; }
+.d-inline-flex { display: inline-flex !important; }
+
+

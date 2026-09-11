@@ -72,6 +72,29 @@ class HoraMedicoController extends Controller
         $settings = Setting::pluck('value', 'key');
         $currentDirectorId = Setting::where('key', "director_medico_id_{$ano}_{$mesNombre}")->value('value') ?: Setting::where('key', 'director_medico_id')->value('value');
 
+        if ($jornada === 'TOTAL MD Y SS') {
+            $dataByJornada = [
+                'MATUTINA' => array_merge(
+                    $this->getJornadaData($ano, $mesNombre, 'MATUTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, false),
+                    $this->getJornadaData($ano, $mesNombre, 'MATUTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, true)
+                ),
+                'VESPERTINA' => array_merge(
+                    $this->getJornadaData($ano, $mesNombre, 'VESPERTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, false),
+                    $this->getJornadaData($ano, $mesNombre, 'VESPERTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, true)
+                ),
+                'FIN DE SEMANA' => array_merge(
+                    $this->getJornadaData($ano, $mesNombre, 'FIN DE SEMANA', $nombreBusqueda, $diasLaborables, $diasFinSemana, false),
+                    $this->getJornadaData($ano, $mesNombre, 'FIN DE SEMANA', $nombreBusqueda, $diasLaborables, $diasFinSemana, true)
+                ),
+            ];
+
+            $anos = RegistroGlobal::distinct()->whereNotNull('ano')->where('ano', '>', 1900)->orderBy('ano', 'desc')->pluck('ano');
+            if ($anos->isEmpty())
+                $anos = collect([date('Y')]);
+            $meses = array_keys($this->mesMap);
+            return view($request->ajax() ? 'informes.hora_medico_table' : 'informes.hora_medico', compact('dataByJornada', 'ano', 'mesNombre', 'jornada', 'meses', 'anos', 'diasLaborables', 'diasFinSemana', 'semanasResumen', 'totalDias', 'nombreBusqueda', 'todosLosMedicos', 'settings', 'currentDirectorId'));
+        }
+
         if ($jornada === 'TOTAL JORNADAS') {
             $jornadasList = ['MATUTINA', 'VESPERTINA', 'FIN DE SEMANA'];
             $dataByJornada = [];
@@ -130,6 +153,24 @@ class HoraMedicoController extends Controller
         $onlySS = ($jornada === 'SERVICIO SOCIAL' || $request->input('only_ss') == '1' || $request->input('tipo') === 'sociales' || request()->routeIs('informes.hora-medico.servicio-social'));
         $settings = Setting::pluck('value', 'key');
         $currentDirectorId = Setting::where('key', "director_medico_id_{$ano}_{$mesNombre}")->value('value') ?: Setting::where('key', 'director_medico_id')->value('value');
+
+        if ($jornada === 'TOTAL MD Y SS') {
+            $dataByJornada = [
+                'MATUTINA' => array_merge(
+                    $this->getJornadaData($ano, $mesNombre, 'MATUTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, false),
+                    $this->getJornadaData($ano, $mesNombre, 'MATUTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, true)
+                ),
+                'VESPERTINA' => array_merge(
+                    $this->getJornadaData($ano, $mesNombre, 'VESPERTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, false),
+                    $this->getJornadaData($ano, $mesNombre, 'VESPERTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, true)
+                ),
+                'FIN DE SEMANA' => array_merge(
+                    $this->getJornadaData($ano, $mesNombre, 'FIN DE SEMANA', $nombreBusqueda, $diasLaborables, $diasFinSemana, false),
+                    $this->getJornadaData($ano, $mesNombre, 'FIN DE SEMANA', $nombreBusqueda, $diasLaborables, $diasFinSemana, true)
+                ),
+            ];
+            return view('informes.vista_impresion_hora_medico', compact('dataByJornada', 'ano', 'mesNombre', 'jornada', 'totalDias', 'settings', 'currentDirectorId', 'onlySS'));
+        }
 
         if ($jornada === 'TOTAL JORNADAS' || $jornada === 'TODAS LAS JORNADAS' || $jornada === 'SERVICIO SOCIAL') {
             $jornadasList = ['MATUTINA', 'VESPERTINA', 'FIN DE SEMANA'];
@@ -231,8 +272,13 @@ class HoraMedicoController extends Controller
 
     private function getDoctorPriority($medico, $monthlyDirectorId = null)
     {
-        // 1. Director siempre primero
-        if (!empty($medico->es_director) || ($monthlyDirectorId && (int)$medico->id === (int)$monthlyDirectorId)) {
+        if (!$medico) return 90;
+
+        // 1. Director permanente siempre primero (médico con el check es_director activo permanentemente en cada mes)
+        if (!empty($medico->es_director)) {
+            return 1;
+        }
+        if ($monthlyDirectorId && (int)$medico->id === (int)$monthlyDirectorId) {
             return 1;
         }
 
@@ -242,7 +288,7 @@ class HoraMedicoController extends Controller
         $nombre       = strtoupper($medico->NOM_MED ?? '');
         $obs          = strtoupper($medico->observaciones ?? '');
 
-        // 4. Temporales y ONGs (UNITEC, Médicos Sin Fronteras, etc.) siempre al final
+        // 5. Temporales y ONGs (UNITEC, Médicos Sin Fronteras, etc.) siempre al final
         $isONG = (!empty($medico->es_ong)
             || str_contains($modalidad, 'ONG')
             || str_contains($nomina, 'ONG')
@@ -257,12 +303,13 @@ class HoraMedicoController extends Controller
             || str_contains($obs, 'TEMPORAL'));
 
         if ($isONG) {
-            return 99;
+            return 5;
         }
 
+        // 4. Servicio Social
         $isSS = (str_contains($nomina, 'SOCIAL') || str_contains($modalidad, 'SOCIAL') || str_contains($especialidad, 'SOCIAL') || str_starts_with($nombre, 'MSS.'));
         if ($isSS) {
-            return 10;
+            return 4;
         }
 
         // 2. Especialistas van después del director
@@ -339,13 +386,16 @@ class HoraMedicoController extends Controller
         }
         $medicosConHscJornada = $medicosHscQuery->pluck('id')->toArray();
 
-        // Build the main medico query: include anyone who has records in RG (by name OR by cm code) OR (is in HSC for this jornada)
-        $query = Medico::where('estado', 'activo')
-            ->where(function ($q) use ($medicosConRegistrosNombres, $medicosConRegistrosCm, $medicosConHscJornada) {
-                $q->whereIn('id', $medicosConHscJornada)
+        // Build the main medico query: include ALL active medicos for the jornada (even with 0 atenciones) plus anyone with records in RG or HSC
+        $query = Medico::where('estado', 'activo');
+        if ($isSpecificJornada) {
+            $query->where(function ($q) use ($jornada, $medicosConRegistrosNombres, $medicosConRegistrosCm, $medicosConHscJornada) {
+                $q->where('JORNADA', $jornada)
+                  ->orWhereIn('id', $medicosConHscJornada)
                   ->orWhereIn('COD_MED', $medicosConRegistrosCm)
                   ->orWhereIn('NOM_MED', $medicosConRegistrosNombres);
             });
+        }
 
         if ($onlySS) {
             $query->where(function($q) {
@@ -508,6 +558,12 @@ class HoraMedicoController extends Controller
             if ($posA !== null && $posB === null) return -1;
             if ($posA === null && $posB !== null) return 1;
 
+            $codA = ($a['medico'] && is_numeric($a['medico']->COD_MED)) ? (int)$a['medico']->COD_MED : ($a['medico'] ? (int)$a['medico']->id : 9999);
+            $codB = ($b['medico'] && is_numeric($b['medico']->COD_MED)) ? (int)$b['medico']->COD_MED : ($b['medico'] ? (int)$b['medico']->id : 9999);
+            if ($codA !== $codB) {
+                return $codA <=> $codB;
+            }
+
             return strcmp($a['medico']->NOM_MED, $b['medico']->NOM_MED);
         });
 
@@ -567,6 +623,33 @@ class HoraMedicoController extends Controller
         $settings = Setting::pluck('value', 'key');
         $currentDirectorId = Setting::where('key', "director_medico_id_{$ano}_{$mesNombre}")->value('value') ?: Setting::where('key', 'director_medico_id')->value('value');
 
+        if ($jornada === 'TOTAL MD Y SS') {
+            $dataByJornada = [
+                'MATUTINA' => array_merge(
+                    $this->getJornadaData($ano, $mesNombre, 'MATUTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, false),
+                    $this->getJornadaData($ano, $mesNombre, 'MATUTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, true)
+                ),
+                'VESPERTINA' => array_merge(
+                    $this->getJornadaData($ano, $mesNombre, 'VESPERTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, false),
+                    $this->getJornadaData($ano, $mesNombre, 'VESPERTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, true)
+                ),
+                'FIN DE SEMANA' => array_merge(
+                    $this->getJornadaData($ano, $mesNombre, 'FIN DE SEMANA', $nombreBusqueda, $diasLaborables, $diasFinSemana, false),
+                    $this->getJornadaData($ano, $mesNombre, 'FIN DE SEMANA', $nombreBusqueda, $diasLaborables, $diasFinSemana, true)
+                ),
+            ];
+            $anos = RegistroGlobal::distinct()->orderBy('ano', 'desc')->pluck('ano');
+            if ($anos->isEmpty())
+                $anos = [date('Y')];
+            $meses = array_keys($this->mesMap);
+            $jornadas = ['TOTAL JORNADAS', 'CONGLOMERADO SOCIALES', 'MATUTINA', 'VESPERTINA', 'FIN DE SEMANA', 'TOTAL MD Y SS'];
+
+            return view($request->ajax() ? 'informes.hora_medico_table' : 'informes.hora_medico_sociales', compact(
+                'dataByJornada', 'ano', 'mesNombre', 'jornada', 'meses', 'anos', 'jornadas', 'diasLaborables', 'diasFinSemana',
+                'semanasResumen', 'totalDias', 'nombreBusqueda', 'todosLosMedicos', 'settings', 'currentDirectorId'
+            ));
+        }
+
         if ($jornada === 'TOTAL JORNADAS' || $jornada === 'TODAS LAS JORNADAS' || $jornada === 'SERVICIO SOCIAL') {
             $jornadasList = ['MATUTINA', 'VESPERTINA', 'FIN DE SEMANA'];
             $dataByJornada = [];
@@ -578,7 +661,7 @@ class HoraMedicoController extends Controller
             if ($anos->isEmpty())
                 $anos = [date('Y')];
             $meses = array_keys($this->mesMap);
-            $jornadas = ['TOTAL JORNADAS', 'CONGLOMERADO SOCIALES', 'MATUTINA', 'VESPERTINA', 'FIN DE SEMANA'];
+            $jornadas = ['TOTAL JORNADAS', 'CONGLOMERADO SOCIALES', 'MATUTINA', 'VESPERTINA', 'FIN DE SEMANA', 'TOTAL MD Y SS'];
 
             return view($request->ajax() ? 'informes.hora_medico_table' : 'informes.hora_medico_sociales', compact(
                 'dataByJornada', 'data', 'ano', 'mesNombre', 'jornada', 'meses', 'anos', 'jornadas', 'diasLaborables', 'diasFinSemana',
@@ -783,6 +866,24 @@ class HoraMedicoController extends Controller
         $currentDirectorId = Setting::where('key', "director_medico_id_{$ano}_{$mes}")->value('value') ?: Setting::where('key', 'director_medico_id')->value('value');
         $mesNombre = $mes;
 
+        if ($jornada === 'TOTAL MD Y SS') {
+            $dataByJornada = [
+                'MATUTINA' => array_merge(
+                    $this->getJornadaData($ano, $mes, 'MATUTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, false),
+                    $this->getJornadaData($ano, $mes, 'MATUTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, true)
+                ),
+                'VESPERTINA' => array_merge(
+                    $this->getJornadaData($ano, $mes, 'VESPERTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, false),
+                    $this->getJornadaData($ano, $mes, 'VESPERTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, true)
+                ),
+                'FIN DE SEMANA' => array_merge(
+                    $this->getJornadaData($ano, $mes, 'FIN DE SEMANA', $nombreBusqueda, $diasLaborables, $diasFinSemana, false),
+                    $this->getJornadaData($ano, $mes, 'FIN DE SEMANA', $nombreBusqueda, $diasLaborables, $diasFinSemana, true)
+                ),
+            ];
+            return view('informes.vista_impresion_HSC', compact('dataByJornada', 'ano', 'mes', 'mesNombre', 'jornada', 'settings', 'currentDirectorId', 'onlySS'));
+        }
+
         if ($jornada === 'TOTAL JORNADAS' || $jornada === 'TODAS LAS JORNADAS' || $jornada === 'SERVICIO SOCIAL') {
             $jornadasList = ['MATUTINA', 'VESPERTINA', 'FIN DE SEMANA'];
             $dataByJornada = [];
@@ -823,7 +924,23 @@ class HoraMedicoController extends Controller
         $onlySS = ($jornada === 'SERVICIO SOCIAL' || $request->input('only_ss') == '1' || $request->input('tipo') === 'sociales' || request()->routeIs('informes.hora-medico.servicio-social'));
         $nombreBusqueda = $request->input('nombre', $request->input('search', null));
 
-        if ($jornada === 'TOTAL JORNADAS' || $jornada === 'TODAS LAS JORNADAS' || $jornada === 'SERVICIO SOCIAL') {
+        if ($jornada === 'TOTAL MD Y SS') {
+            $dataByJornada = [
+                'MATUTINA' => array_merge(
+                    $this->getJornadaData($ano, $mes, 'MATUTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, false),
+                    $this->getJornadaData($ano, $mes, 'MATUTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, true)
+                ),
+                'VESPERTINA' => array_merge(
+                    $this->getJornadaData($ano, $mes, 'VESPERTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, false),
+                    $this->getJornadaData($ano, $mes, 'VESPERTINA', $nombreBusqueda, $diasLaborables, $diasFinSemana, true)
+                ),
+                'FIN DE SEMANA' => array_merge(
+                    $this->getJornadaData($ano, $mes, 'FIN DE SEMANA', $nombreBusqueda, $diasLaborables, $diasFinSemana, false),
+                    $this->getJornadaData($ano, $mes, 'FIN DE SEMANA', $nombreBusqueda, $diasLaborables, $diasFinSemana, true)
+                ),
+            ];
+            $data = null;
+        } elseif ($jornada === 'TOTAL JORNADAS' || $jornada === 'TODAS LAS JORNADAS' || $jornada === 'SERVICIO SOCIAL') {
             $jornadasList = ['MATUTINA', 'VESPERTINA', 'FIN DE SEMANA'];
             $dataByJornada = [];
             foreach ($jornadasList as $j) {
@@ -841,8 +958,8 @@ class HoraMedicoController extends Controller
         }
         $meses = array_keys($this->mesMap);
         $jornadas = $onlySS
-            ? ['TOTAL JORNADAS', 'CONGLOMERADO SOCIALES', 'MATUTINA', 'VESPERTINA', 'FIN DE SEMANA']
-            : ['TOTAL JORNADAS', 'MATUTINA', 'VESPERTINA', 'FIN DE SEMANA'];
+            ? ['TOTAL JORNADAS', 'CONGLOMERADO SOCIALES', 'MATUTINA', 'VESPERTINA', 'FIN DE SEMANA', 'TOTAL MD Y SS']
+            : ['TOTAL JORNADAS', 'MATUTINA', 'VESPERTINA', 'FIN DE SEMANA', 'TOTAL MD Y SS'];
         $settings = Setting::pluck('value', 'key');
         $currentDirectorId = Setting::where('key', "director_medico_id_{$ano}_{$mes}")->value('value') ?: Setting::where('key', 'director_medico_id')->value('value');
         if ($onlySS) {

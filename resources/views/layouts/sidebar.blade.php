@@ -120,7 +120,10 @@
     </li>
 
     <!-- Submenú de Informes Médicos y Epidemiológicos -->
-    <li class="sidebar-item has-submenu {{ (request()->routeIs('informes.*') || in_array('informes', $openSubmenus)) ? 'open' : '' }}" data-submenu="informes" data-tooltip="Informes">
+    @php
+      $isInformesActive = request()->routeIs('informes.*') || request()->is('informes*');
+    @endphp
+    <li class="sidebar-item has-submenu {{ ($isInformesActive || in_array('informes', $openSubmenus)) ? 'open' : '' }} {{ $isInformesActive ? 'active' : '' }}" data-submenu="informes" data-tooltip="Informes">
       <a href="javascript:void(0)" class="sidebar-link">
         <i class="bi bi-file-earmark-bar-graph-fill nav-icon"></i>
         <span class="nav-label">Informes</span>
@@ -128,19 +131,18 @@
       </a>
       <div class="sidebar-submenu-wrapper">
         <ul class="sidebar-submenu">
-          <li class="{{ request()->routeIs('informes.atenciones') ? 'active' : '' }}"><a href="{{ route('informes.atenciones') }}" class="sidebar-link"><i class="bi bi-person-check"></i> Atenciones</a></li>
-          <li class="{{ request()->routeIs('informes.at2') ? 'active' : '' }}"><a href="{{ route('informes.at2') }}" class="sidebar-link"><i class="bi bi-file-earmark-medical"></i> AT2 Individual</a></li>
-          <li class="{{ request()->routeIs('informes.tb9') ? 'active' : '' }}"><a href="{{ route('informes.tb9') }}" class="sidebar-link"><i class="bi bi-clipboard2-pulse"></i> TB9</a></li>
-          <li class="{{ request()->routeIs('informes.implantes') ? 'active' : '' }}"><a href="{{ route('informes.implantes') }}" class="sidebar-link"><i class="bi bi-bandaid"></i> Implantes</a></li>
-          <li class="{{ request()->routeIs('informes.at2r-n') ? 'active' : '' }}"><a href="{{ route('informes.at2r-n') }}" class="sidebar-link"><i class="bi bi-card-checklist"></i> AT2-r N</a></li>
-          <li class="{{ request()->routeIs('informes.morbilidad') ? 'active' : '' }}"><a href="{{ route('informes.morbilidad') }}" class="sidebar-link"><i class="bi bi-virus"></i> Morbilidad</a></li>
-          <li class="{{ request()->routeIs('informes.its') ? 'active' : '' }}"><a href="{{ route('informes.its') }}" class="sidebar-link"><i class="bi bi-shield-plus"></i> ITS</a></li>
-          <li class="{{ request()->routeIs('informes.alerta-semanal') ? 'active' : '' }}"><a href="{{ route('informes.alerta-semanal') }}" class="sidebar-link"><i class="bi bi-exclamation-triangle"></i> Alerta Semanal</a></li>
-          <li class="{{ request()->routeIs('informes.trans2') ? 'active' : '' }}"><a href="{{ route('informes.trans2') }}" class="sidebar-link"><i class="bi bi-activity"></i> TRANS-2</a></li>
-          <li class="{{ request()->routeIs('informes.sm107') ? 'active' : '' }}"><a href="{{ route('informes.sm107') }}" class="sidebar-link"><i class="bi bi-heart-pulse"></i> SM1-07</a></li>
-          <li class="{{ request()->routeIs('informes.sm2') ? 'active' : '' }}"><a href="{{ route('informes.sm2') }}" class="sidebar-link"><i class="bi bi-hospital"></i> SM2</a></li>
-          <li class="{{ request()->routeIs('informes.sm307') ? 'active' : '' }}"><a href="{{ route('informes.sm307') }}" class="sidebar-link"><i class="bi bi-file-medical"></i> SM3-07</a></li>
-          <li class="{{ request()->routeIs('informes.hora-medico*') ? 'active' : '' }}"><a href="{{ route('informes.hora-medico') }}" class="sidebar-link"><i class="bi bi-clock-history"></i> Hora Médico</a></li>
+          <li class="{{ (request()->routeIs('informes.atenciones*') || request()->is('informes/atenciones*')) ? 'active' : '' }}"><a href="{{ route('informes.atenciones') }}" class="sidebar-link"><i class="bi bi-person-check"></i> Atenciones</a></li>
+          <li class="{{ (request()->routeIs('informes.tb9*') || request()->is('informes/tb9*')) ? 'active' : '' }}"><a href="{{ route('informes.tb9') }}" class="sidebar-link"><i class="bi bi-clipboard2-pulse"></i> TB9</a></li>
+          <li class="{{ (request()->routeIs('informes.implantes*') || request()->is('informes/implantes*')) ? 'active' : '' }}"><a href="{{ route('informes.implantes') }}" class="sidebar-link"><i class="bi bi-bandaid"></i> Implantes</a></li>
+          <li class="{{ (request()->routeIs('informes.at2r-n*') || request()->is('informes/at2r-n*')) ? 'active' : '' }}"><a href="{{ route('informes.at2r-n') }}" class="sidebar-link"><i class="bi bi-card-checklist"></i> AT2-r N</a></li>
+          <li class="{{ (request()->routeIs('informes.morbilidad*') || request()->is('informes/morbilidad*')) ? 'active' : '' }}"><a href="{{ route('informes.morbilidad') }}" class="sidebar-link"><i class="bi bi-virus"></i> Morbilidad</a></li>
+          <li class="{{ (request()->routeIs('informes.its*') || request()->is('informes/its*')) ? 'active' : '' }}"><a href="{{ route('informes.its') }}" class="sidebar-link"><i class="bi bi-shield-plus"></i> ITS</a></li>
+          <li class="{{ (request()->routeIs('informes.alerta-semanal*') || request()->is('informes/alerta-semanal*')) ? 'active' : '' }}"><a href="{{ route('informes.alerta-semanal') }}" class="sidebar-link"><i class="bi bi-exclamation-triangle"></i> Alerta Semanal</a></li>
+          <li class="{{ (request()->routeIs('informes.trans2*') || request()->is('informes/trans2*')) ? 'active' : '' }}"><a href="{{ route('informes.trans2') }}" class="sidebar-link"><i class="bi bi-activity"></i> TRANS-2</a></li>
+          <li class="{{ (request()->routeIs('informes.sm107*') || request()->is('informes/sm107*')) ? 'active' : '' }}"><a href="{{ route('informes.sm107') }}" class="sidebar-link"><i class="bi bi-heart-pulse"></i> SM1-07</a></li>
+          <li class="{{ (request()->routeIs('informes.sm2*') || request()->is('informes/sm2*')) ? 'active' : '' }}"><a href="{{ route('informes.sm2') }}" class="sidebar-link"><i class="bi bi-hospital"></i> SM2</a></li>
+          <li class="{{ (request()->routeIs('informes.sm307*') || request()->is('informes/sm307*')) ? 'active' : '' }}"><a href="{{ route('informes.sm307') }}" class="sidebar-link"><i class="bi bi-file-medical"></i> SM3-07</a></li>
+          <li class="{{ (request()->routeIs('informes.hora-medico*') || request()->is('informes/hora-medico*')) ? 'active' : '' }}"><a href="{{ route('informes.hora-medico') }}" class="sidebar-link"><i class="bi bi-clock-history"></i> Hora Médico</a></li>
         </ul>
       </div>
     </li>
@@ -221,6 +223,16 @@
 
     <!-- GRUPO 5: MÓDULO ADMIN -->
     <li class="sidebar-heading">Módulo Admin</li>
+
+    @if(Auth::check() && Auth::user()->isAdmin())
+    <li class="sidebar-item {{ (request()->routeIs('admin.users.*') || request()->is('admin/users*')) ? 'active' : '' }}" data-tooltip="Gestión de Usuarios">
+      <a href="{{ route('admin.users.index') }}" class="sidebar-link">
+        <i class="bi bi-people-fill nav-icon text-primary"></i>
+        <span class="nav-label">Usuarios & Roles</span>
+        <span class="badge badge-soft-primary nav-badge">Admin</span>
+      </a>
+    </li>
+    @endif
 
     <li class="sidebar-item {{ request()->routeIs('typography') ? 'active' : '' }}" data-tooltip="Personalización">
       <a href="{{ route('typography') }}" class="sidebar-link">

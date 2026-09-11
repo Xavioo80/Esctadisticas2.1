@@ -59,7 +59,7 @@ class ComparacionInformesController extends Controller
     }
 
     /**
-     * Endpoint para obtener el desglose detallado de registros de una condición auditada.
+     * Endpoint para obtener el desglose detallado y diagnóstico de discrepancias de una condición.
      */
     public function detalles(Request $request)
     {
@@ -68,24 +68,7 @@ class ComparacionInformesController extends Controller
         $mes = strtoupper(trim($request->input('mes')));
         $jornada = $request->input('jornada', 'TODAS');
 
-        $infQuery = Informe::query()->where('ano', $ano)->where('mes', $mes);
-        if ($jornada !== 'TODAS') {
-            $infQuery->where('jornada', $jornada);
-        }
-        $informes = $infQuery->get();
-
-        $rgQuery = RegistroGlobal::query()->where('ano', $ano)->where('mes', $mes);
-        if ($jornada !== 'TODAS') {
-            $rgQuery->where('jornada', $jornada);
-        }
-        $registrosGlobales = $rgQuery->get();
-
-        return response()->json([
-            'id' => $id,
-            'ano' => $ano,
-            'mes' => $mes,
-            'total_informes' => $informes->count(),
-            'total_globales' => $registrosGlobales->count(),
-        ]);
+        $data = $this->service->obtenerDetallesYDiscrepancias($id, $ano, $mes, $jornada);
+        return response()->json($data);
     }
 }

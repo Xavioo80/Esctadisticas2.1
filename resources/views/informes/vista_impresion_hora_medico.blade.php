@@ -4,6 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Informe Rendimiento Médico - {{ $mesNombre }} {{ $ano }}</title>
+    <link rel="icon" type="image/x-icon" href="{{ asset('img/favicon.ico') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('img/favicon-32x32.png') }}">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('img/favicon-16x16.png') }}">
+    <link rel="shortcut icon" href="{{ asset('img/favicon.ico') }}">
+    <script src="{{ asset('assets/js/sing-animated-favicon.js') }}?v={{ @filemtime(public_path('assets/js/sing-animated-favicon.js')) }}"></script>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
     <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
@@ -405,7 +410,7 @@
             return $nombreLimpio;
         }
 
-        $isTotalJornadas = ($jornada === 'TOTAL JORNADAS' || $jornada === 'TODAS LAS JORNADAS') && isset($dataByJornada);
+        $isTotalJornadas = ($jornada === 'TOTAL JORNADAS' || $jornada === 'TODAS LAS JORNADAS' || $jornada === 'TOTAL MD Y SS') && isset($dataByJornada);
 
         $summaryJornadasData = [];
         $grandTotals = [
@@ -418,8 +423,7 @@
         ];
 
         if ($isTotalJornadas) {
-            foreach (['MATUTINA', 'VESPERTINA', 'FIN DE SEMANA'] as $jName) {
-                $jData = $dataByJornada[$jName] ?? [];
+            foreach ($dataByJornada as $jName => $jData) {
                 $jTotals = [
                     'acuerdo' => 0, 'contrato' => 0, 'm_general' => 0, 'm_especialista' => 0,
                     'hrs_tadas' => 0, 'dia_cont' => 0, 'dia_cump' => 0, 'hr_cont' => 0, 'hr_cump' => 0,
@@ -475,7 +479,7 @@
 
                 $rendVal = ($jTotals['repr'] > 0) ? round(($jTotals['atend'] / $jTotals['repr']) * 100) . '%' : '0%';
                 $summaryJornadasData[$jName] = [
-                    'nombre' => 'TOTAL JORNADA ' . $jName,
+                    'nombre' => (str_starts_with($jName, 'TOTAL') || str_starts_with($jName, 'JORNADA')) ? 'TOTAL ' . $jName : 'TOTAL JORNADA ' . $jName,
                     'totals' => $jTotals,
                     'rend'   => $rendVal
                 ];
@@ -536,7 +540,7 @@
 
                 <div class="header-info-bar">
                     <div>ESTABLECIMIENTO DE SALUD: <span class="val" id="lbl-establecimiento-summary">{{ $nombreEstablecimiento }}</span></div>
-                    <div>JORNADA: <span class="val">TODAS LAS JORNADAS{{ !empty($onlySS) ? ' (SERVICIO SOCIAL)' : '' }}</span></div>
+                    <div>JORNADA: <span class="val">{{ $jornada === 'TOTAL MD Y SS' ? 'TOTAL MD Y SS' : 'TODAS LAS JORNADAS' }}{{ !empty($onlySS) ? ' (SERVICIO SOCIAL)' : '' }}</span></div>
                     <div>MES: <span class="val">{{ $mesNombre }}</span></div>
                     <div>AÑO: <span class="val">{{ $ano }}</span></div>
                 </div>
@@ -554,8 +558,8 @@
                             <th colspan="2" rowspan="2" class="b-thick-r" style="width: 6.4%;">DIAS MES</th>
                             <th colspan="2" rowspan="2" class="b-thick-r" style="width: 6.4%;">HORAS MES</th>
                             <th colspan="3" rowspan="2" class="b-thick-r" style="width: 10.5%;">ATENCIONES</th>
-                            <th rowspan="3" class="b-thick-r" style="width: 3.6%;"><div class="v-text">% RENDIMIENTO</div></th>
-                            <th colspan="10" style="width: 33.0%; background-color: #f8fafc !important;">HORAS SIN CONSULTA</th>
+                            <th rowspan="3" class="b-thick-r" style="width: 3.5%;"><div class="v-text">% RENDIMIENTO</div></th>
+                            <th colspan="10" style="width: 33%;">HORAS SIN CONSULTA</th>
                         </tr>
                         <tr class="row-mid">
                             <th colspan="7" class="b-thick-r" style="width: 23.1%;">TOTAL DE HORAS OFICIALES</th>
@@ -587,9 +591,8 @@
                     </thead>
                     <tbody>
                         @php $rIdx = 0; @endphp
-                        @foreach(['MATUTINA', 'VESPERTINA', 'FIN DE SEMANA'] as $jName)
+                        @foreach($summaryJornadasData as $jKey => $sRow)
                             @php
-                                $sRow = $summaryJornadasData[$jName] ?? null;
                                 $rIdx++;
                             @endphp
                             @if($sRow)
@@ -623,7 +626,7 @@
                             @endif
                         @endforeach
 
-                        @for($i = 3; $i < 24; $i++)
+                        @for($i = count($summaryJornadasData); $i < 24; $i++)
                             <tr class="empty-row">
                                 <td class="b-thick-r">{{ $i + 1 }}</td>
                                 <td class="b-thick-r">&nbsp;</td>
@@ -654,7 +657,9 @@
                         @endfor
 
                         <tr class="row-totals">
-                            <td colspan="2" class="b-thick-r font-bold" style="text-align: right; padding-right: 8px !important;">TOTAL REGIONAL (TODAS LAS JORNADAS)</td>
+                            <td colspan="2" class="b-thick-r font-bold" style="text-align: right; padding-right: 8px !important;">
+                                {{ $jornada === 'TOTAL MD Y SS' ? 'TOTAL GENERAL (MD + SS)' : 'TOTAL REGIONAL (TODAS LAS JORNADAS)' }}
+                            </td>
                             <td>{{ round($grandTotals['acuerdo']) }}</td>
                             <td class="b-thick-r">{{ round($grandTotals['contrato']) }}</td>
                             <td>{{ round($grandTotals['m_general']) }}</td>

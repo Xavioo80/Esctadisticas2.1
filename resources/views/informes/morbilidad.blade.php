@@ -4,24 +4,8 @@
 
 @section('content')
 <div class="informe-page-wrapper">
-    <!-- Header -->
-    <div class="informe-header">
-        <div>
-            <h2><i class="bi bi-virus text-primary mr-1"></i> Informe de Morbilidad</h2>
-            <p>Consolidado General de Morbilidad</p>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-            <button type="button" class="btn btn-subtle-primary btn-sm" onclick="abrirModalComparacion()" style="font-weight: 600;">
-                <i class="bi bi-diagram-3-fill mr-1"></i> Comparar con otros informes
-            </button>
-            <button type="button" id="btn-refresh-report" class="btn btn-subtle btn-sm" style="font-weight: 600;">
-                <i class="bi bi-arrow-clockwise mr-1"></i> Actualizar
-            </button>
-        </div>
-    </div>
-
     <!-- Dynamic Content Area -->
-    <div id="dynamic-content" style="flex: 1 1 0%; display: flex; flex-direction: column; overflow: hidden; position: relative;">
+    <div id="dynamic-content" style="flex: 1 1 0%; display: flex; flex-direction: column; overflow: hidden; position: relative; min-height: 0;">
         <!-- Loading Overlay -->
         <div id="table-loader" style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-surface); opacity: 0.8; z-index: 1000; align-items: center; justify-content: center;">
             <div class="spinner-border text-primary" role="status">
@@ -64,18 +48,18 @@
                             : '<span class="badge badge-subtle-secondary font-weight-bold">S</span>';
                         
                         rowsHtml += `
-                            <tr class="morbilidad-patient-row" style="border-bottom: 1px solid var(--border-color);">
-                                <td class="text-center font-weight-bold text-nowrap" style="font-family: monospace; font-size: 0.8rem; color: var(--color-primary, #38bdf8);">#${item.numero || item.id || '-'}</td>
-                                <td class="font-weight-600 text-nowrap" style="color: var(--text-primary); font-size: 0.8rem;">${item.fecha}</td>
-                                <td style="font-family: monospace; font-size: 0.8rem; color: var(--color-primary); font-weight: 700;">${item.exp || '-'}</td>
-                                <td style="font-family: monospace; font-size: 0.78rem; color: var(--text-muted);">${item.identidad || '-'}</td>
-                                <td class="font-weight-bold" style="color: var(--text-primary); font-size: 0.82rem;">${item.paciente || '-'}</td>
-                                <td class="text-center font-weight-bold" style="font-size: 0.8rem;">${item.sexo || '-'}</td>
-                                <td class="text-center text-nowrap" style="font-size: 0.8rem;"><span class="badge badge-subtle-info">${item.edad || '-'}</span></td>
-                                <td class="text-center">${condBadge}</td>
-                                <td style="color: var(--text-primary); font-size: 0.82rem;">${item.diagnostico || '-'}</td>
-                                <td class="small" style="color: var(--text-secondary); font-size: 0.78rem;">${item.medico || '-'}</td>
-                                <td class="text-center small" style="color: var(--text-muted); font-size: 0.75rem;">${item.jornada || '-'}</td>
+                            <tr class="morbilidad-patient-row">
+                                <td class="text-center font-weight-bold text-nowrap" style="font-family: monospace; color: var(--color-primary, #38bdf8);">#${item.numero || item.id || '-'}</td>
+                                <td class="text-center font-weight-600 text-nowrap" style="color: var(--text-primary);">${item.fecha}</td>
+                                <td class="text-center text-nowrap" style="font-family: monospace; color: var(--color-primary); font-weight: 700;">${item.exp || '-'}</td>
+                                <td class="text-center text-nowrap" style="font-family: monospace; color: var(--text-muted);">${item.identidad || '-'}</td>
+                                <td class="font-weight-bold text-nowrap" style="color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; max-width: 200px;" title="${item.paciente || '-'}">${item.paciente || '-'}</td>
+                                <td class="text-center font-weight-bold text-nowrap">${item.sexo || '-'}</td>
+                                <td class="text-center text-nowrap"><span class="badge badge-subtle-info">${item.edad || '-'}</span></td>
+                                <td class="text-center text-nowrap">${condBadge}</td>
+                                <td class="text-nowrap" style="color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; max-width: 190px;" title="${item.diagnostico || '-'}">${item.diagnostico || '-'}</td>
+                                <td class="text-nowrap" style="color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; max-width: 250px;" title="${item.medico || '-'}">${item.medico || '-'}</td>
+                                <td class="text-center text-nowrap" style="color: var(--text-muted);">${item.jornada || '-'}</td>
                             </tr>
                         `;
                     });
@@ -141,6 +125,10 @@
             }
 
             $(document).on('change', '.ajax-filter', function() {
+                refreshReport();
+            });
+
+            $(document).on('click', '#btn-refresh-report', function() {
                 refreshReport();
             });
 
@@ -226,17 +214,17 @@
                     $(table).find('.hover-cell').removeClass('hover-cell');
                     $(table).find('.hover-col').removeClass('hover-col');
                 });
-
-                $('.table-responsive').css('height', 'calc(100vh - 160px)');
             }
 
             // ── Función global de pantalla completa ──
             window.toggleFullScreen = function() {
-                var wrapper = document.getElementById('report-wrapper');
+                var wrapper = document.querySelector('.informe-page-wrapper') || document.getElementById('dynamic-content');
                 if (!document.fullscreenElement) {
-                    wrapper.requestFullscreen().catch(function(err) {
-                        console.error('Error al entrar en pantalla completa:', err);
-                    });
+                    if (wrapper.requestFullscreen) {
+                        wrapper.requestFullscreen().catch(function(err) {
+                            console.error('Error al entrar en pantalla completa:', err);
+                        });
+                    }
                 } else {
                     document.exitFullscreen();
                 }
@@ -245,13 +233,9 @@
             document.addEventListener('fullscreenchange', function() {
                 var icon = document.getElementById('fullScreenIcon');
                 if (document.fullscreenElement) {
-                    // Entrando en pantalla completa
-                    if (icon) { icon.classList.remove('fa-expand'); icon.classList.add('fa-compress'); }
-                    $('.table-responsive').css('height', 'calc(100vh - 80px)');
+                    if (icon) { icon.classList.remove('bi-arrows-fullscreen'); icon.classList.add('bi-fullscreen-exit'); }
                 } else {
-                    // Saliendo de pantalla completa
-                    if (icon) { icon.classList.remove('fa-compress'); icon.classList.add('fa-expand'); }
-                    $('.table-responsive').css('height', 'calc(100vh - 160px)');
+                    if (icon) { icon.classList.remove('bi-fullscreen-exit'); icon.classList.add('bi-arrows-fullscreen'); }
                 }
             });
 

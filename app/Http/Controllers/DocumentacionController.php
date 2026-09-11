@@ -73,7 +73,7 @@ class DocumentacionController extends Controller
     {
         $request->validate([
             'archivos'        => 'required|array',
-            'archivos.*'      => 'file|max:10240',
+            'archivos.*'      => 'file|max:30720',
             'descripcion'     => 'nullable|string|max:255',
             'categoria_id'    => 'nullable|exists:categorias_documentacion,id',
             'nueva_categoria' => 'nullable|string|max:255',
@@ -87,25 +87,53 @@ class DocumentacionController extends Controller
         }
 
         if ($request->hasFile('archivos')) {
+            $restaurados = 0;
+            $nuevos = 0;
+
             foreach ($request->file('archivos') as $file) {
                 $originalName = $file->getClientOriginalName();
-                $extension    = $file->getClientOriginalExtension();
+                $extension    = strtolower($file->getClientOriginalExtension());
                 $size         = $file->getSize();
                 $fileName     = Str::uuid() . '.' . $extension;
                 $path         = $file->storeAs('documentacion', $fileName, 'public');
 
-                Documentacion::create([
-                    'nombre_original' => $originalName,
-                    'nombre_archivo'  => $fileName,
-                    'ruta'            => $path,
-                    'extension'       => $extension,
-                    'tamano'          => $size,
-                    'descripcion'     => $request->descripcion,
-                    'categoria_id'    => $categoriaId,
-                ]);
+                // Si ya existe un registro con el mismo nombre y categoría que no tiene archivo físico en disco, lo re-vinculamos
+                $existente = Documentacion::where('nombre_original', $originalName)
+                    ->where('categoria_id', $categoriaId)
+                    ->get()
+                    ->first(function ($doc) {
+                        return !$doc->existe_fisicamente;
+                    });
+
+                if ($existente) {
+                    $existente->update([
+                        'nombre_archivo' => $fileName,
+                        'ruta'           => $path,
+                        'extension'      => $extension,
+                        'tamano'         => $size,
+                        'descripcion'    => $request->descripcion ?: $existente->descripcion,
+                    ]);
+                    $restaurados++;
+                } else {
+                    Documentacion::create([
+                        'nombre_original' => $originalName,
+                        'nombre_archivo'  => $fileName,
+                        'ruta'            => $path,
+                        'extension'       => $extension,
+                        'tamano'          => $size,
+                        'descripcion'     => $request->descripcion,
+                        'categoria_id'    => $categoriaId,
+                    ]);
+                    $nuevos++;
+                }
             }
 
-            return redirect()->back()->with('success', 'Archivos subidos correctamente.');
+            $mensajes = [];
+            if ($restaurados > 0) $mensajes[] = "$restaurados documento(s) re-vinculado(s) y restaurado(s) en disco";
+            if ($nuevos > 0) $mensajes[] = "$nuevos documento(s) nuevo(s) subido(s)";
+            $mensajeFinal = !empty($mensajes) ? implode(' y ', $mensajes) . ' correctamente.' : 'Archivos procesados correctamente.';
+
+            return redirect()->back()->with('success', $mensajeFinal);
         }
 
         return redirect()->back()->with('error', 'Error al subir los archivos.');
@@ -213,7 +241,7 @@ class DocumentacionController extends Controller
     public function replaceFile(Request $request, $id)
     {
         $request->validate([
-            'archivo' => 'required|file|max:20480',
+            'archivo' => 'required|file|max:30720',
         ]);
 
         $documento = Documentacion::findOrFail($id);
@@ -231,15 +259,20 @@ class DocumentacionController extends Controller
             @unlink($oldPath);
         }
 
+        // Si el usuario marcó conservar el nombre original del registro, mantenerlo; si no, usar el nombre del archivo subido
+        $nuevoNombre = $request->boolean('conservar_nombre', true) 
+            ? $documento->nombre_original 
+            : $originalName;
+
         $documento->update([
-            'nombre_original' => $originalName,
+            'nombre_original' => $nuevoNombre,
             'nombre_archivo'  => $fileName,
             'ruta'            => $path,
             'extension'       => $extension,
             'tamano'          => $size,
         ]);
 
-        return redirect()->back()->with('success', 'Archivo "' . $originalName . '" vinculado y actualizado correctamente.');
+        return redirect()->back()->with('success', 'Archivo "' . $nuevoNombre . '" re-subido y vinculado correctamente en disco.');
     }
 
     public function destroy($id)

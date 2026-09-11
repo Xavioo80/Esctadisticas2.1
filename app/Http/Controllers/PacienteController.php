@@ -395,6 +395,7 @@ class PacienteController extends Controller
             $query->where(function ($q) use ($search, $cleanSearch) {
                 $q->where('nombre_completo', 'LIKE', "%{$search}%")
                   ->orWhere('dni', 'LIKE', "%{$search}%")
+                  ->orWhere('expediente', 'LIKE', "%{$search}%")
                   ->orWhere('colonia', 'LIKE', "%{$search}%");
 
                 if (!empty($cleanSearch)) {

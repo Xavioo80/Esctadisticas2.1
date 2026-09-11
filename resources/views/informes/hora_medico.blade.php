@@ -77,11 +77,16 @@
 
         #mainTable tbody td {
             vertical-align: middle !important;
-            font-size: 0.86rem !important;
-            font-weight: 600 !important;
-            padding: 2px 3px !important;
+            font-size: 0.94rem !important;
+            font-variant-numeric: tabular-nums;
+            font-weight: 500 !important;
+            padding: 0 !important;
+            height: 25px !important;
+            line-height: 25px !important;
             border: 1px solid #94a3b8 !important;
             color: var(--text-primary) !important;
+            text-align: center !important;
+            box-sizing: border-box !important;
         }
 
         html.dark #mainTable tbody td,
@@ -98,11 +103,14 @@
         }
 
         #mainTable tbody td.sticky-col-2 {
-            font-size: 0.80rem !important;
-            font-weight: 700 !important;
+            font-size: 0.86rem !important;
+            font-weight: 600 !important;
             text-align: left !important;
             padding-left: 10px !important;
             padding-right: 6px !important;
+            white-space: nowrap !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
         }
 
         /* ─── Botón de Acción en Fila (Diseño y Color Premium) ─── */
@@ -135,209 +143,237 @@
 
         .btn-hsc-modal i {
             font-size: 0.72rem !important;
+        }
 
-            /* ─── Columnas Fijas (Sticky Columns) ─── */
-            .sticky-col-1,
-            #mainTable th.sticky-col-1,
-            #mainTable td.sticky-col-1 {
-                position: sticky !important;
-                left: 0 !important;
-                width: 36px !important;
-                min-width: 36px !important;
-                max-width: 36px !important;
-                background-color: var(--bg-surface, #ffffff) !important;
-                z-index: 30 !important;
-                text-align: center !important;
-                font-size: 0.80rem !important;
-                box-sizing: border-box !important;
-            }
+        /* ─── Columnas Fijas (Sticky Columns) ─── */
+        .sticky-col-1,
+        #mainTable th.sticky-col-1,
+        #mainTable td.sticky-col-1 {
+            position: sticky !important;
+            left: 0 !important;
+            width: 36px !important;
+            min-width: 36px !important;
+            max-width: 36px !important;
+            background-color: #ffffff !important;
+            z-index: 30 !important;
+            text-align: center !important;
+            font-size: 0.76rem !important;
+            box-sizing: border-box !important;
+        }
 
-            .sticky-col-2,
-            #mainTable th.sticky-col-2,
-            #mainTable td.sticky-col-2,
-            #mainTable .sticky-col-2 {
-                position: sticky !important;
-                left: 36px !important;
-                width: 230px !important;
-                min-width: 230px !important;
-                max-width: 230px !important;
-                background-color: var(--bg-surface, #ffffff) !important;
-                z-index: 30 !important;
-                text-align: left !important;
-                padding-left: 10px !important;
-                padding-right: 6px !important;
+        .sticky-col-2,
+        #mainTable th.sticky-col-2,
+        #mainTable td.sticky-col-2,
+        #mainTable .sticky-col-2 {
+            position: sticky !important;
+            left: 36px !important;
+            width: 230px !important;
+            min-width: 230px !important;
+            max-width: 230px !important;
+            background-color: #ffffff !important;
+            z-index: 30 !important;
+            text-align: left !important;
+            padding-left: 10px !important;
+            padding-right: 6px !important;
+            font-size: 0.81rem !important;
+            font-weight: 600 !important;
+            white-space: nowrap !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            box-sizing: border-box !important;
+        }
+
+        html.dark .sticky-col-1,
+        html.dark #mainTable th.sticky-col-1,
+        html.dark #mainTable td.sticky-col-1,
+        [data-theme="dark"] .sticky-col-1,
+        [data-theme="dark"] #mainTable th.sticky-col-1,
+        [data-theme="dark"] #mainTable td.sticky-col-1,
+        html.dark .sticky-col-2,
+        html.dark #mainTable th.sticky-col-2,
+        html.dark #mainTable td.sticky-col-2,
+        [data-theme="dark"] .sticky-col-2,
+        [data-theme="dark"] #mainTable th.sticky-col-2,
+        [data-theme="dark"] #mainTable td.sticky-col-2 {
+            background-color: #0b1320 !important;
+            color: var(--text-primary) !important;
+        }
+
+        /* En thead, las celdas sticky de la esquina tienen z-index 100 */
+        #mainTable thead th.sticky-col-1 {
+            position: sticky !important;
+            top: 0 !important;
+            left: 0 !important;
+            z-index: 100 !important;
+            background-color: #f1f5f9 !important;
+        }
+
+        #mainTable thead th.sticky-col-2 {
+            position: sticky !important;
+            top: 0 !important;
+            left: 36px !important;
+            z-index: 100 !important;
+            background-color: #f1f5f9 !important;
+        }
+
+        html.dark #mainTable thead th.sticky-col-1,
+        html.dark #mainTable thead th.sticky-col-2,
+        [data-theme="dark"] #mainTable thead th.sticky-col-1,
+        [data-theme="dark"] #mainTable thead th.sticky-col-2 {
+            background-color: #162235 !important;
+        }
+
+        /* ─── Encabezados Fijos de 3 Filas (Sticky Multi-row Thead) ─── */
+        #mainTable thead,
+        #mainTable thead.thead-premium {
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 60 !important;
+        }
+
+        #mainTable thead th {
+            background-color: var(--bg-surface-alt, #e2e8f0) !important;
+            color: var(--text-primary, #0f172a) !important;
+            border: 1px solid #94a3b8 !important;
+            box-sizing: border-box !important;
+        }
+
+        #mainTable thead tr.header-row-main th,
+        #mainTable thead tr.header-row-mid th,
+        #mainTable thead tr.header-row-sub th {
+            vertical-align: middle !important;
+            text-align: center !important;
+        }
+
+        html.dark #mainTable thead th,
+        [data-theme="dark"] #mainTable thead th {
+            background-color: #1e293b !important;
+            color: #f8fafc !important;
+            border: 1px solid #475569 !important;
+        }
+
+        /* Hover de filas: mantener opacidad sólida en celdas sticky */
+        #mainTable tbody tr:hover td.sticky-col-1,
+        #mainTable tbody tr:hover td.sticky-col-2 {
+            background-color: #e2e8f0 !important;
+        }
+
+        html.dark #mainTable tbody tr:hover td.sticky-col-1,
+        html.dark #mainTable tbody tr:hover td.sticky-col-2,
+        [data-theme="dark"] #mainTable tbody tr:hover td.sticky-col-1,
+        [data-theme="dark"] #mainTable tbody tr:hover td.sticky-col-2 {
+            background-color: #1e293b !important;
+        }
+
+        #tableContainer {
+            flex: 1 1 0% !important;
+            min-height: 0 !important;
+            min-width: 0 !important;
+            width: 100% !important;
+            overflow: auto !important;
+            position: relative !important;
+            scrollbar-width: thin;
+            scrollbar-color: #94a3b8 var(--bg-surface, #f8fafc);
+        }
+
+        #tableContainer::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        #tableContainer::-webkit-scrollbar-track {
+            background: var(--bg-surface, #f8fafc);
+        }
+
+        #tableContainer::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+
+        #tableContainer::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+
+        /* ─── Fila de Totales Fija con Cuadrícula Completa (Sticky Tfoot) ─── */
+        #mainTable tfoot {
+            position: sticky !important;
+            bottom: 0 !important;
+            z-index: 45 !important;
+        }
+
+        #mainTable tfoot tr {
+            background-color: #f1f5f9 !important;
+        }
+
+        #mainTable tfoot td {
+            position: sticky !important;
+            bottom: 0 !important;
+            background-color: #f1f5f9 !important;
+            color: var(--text-primary, #0f172a) !important;
+            font-weight: 800 !important;
+            font-size: 0.88rem !important;
+            font-variant-numeric: tabular-nums;
+            height: 24px !important;
+            line-height: 24px !important;
+            border: 1px solid #94a3b8 !important;
+            vertical-align: middle !important;
+            padding: 0 !important;
+            text-align: center !important;
+            z-index: 45 !important;
+        }
+
+        html.dark #mainTable tfoot tr,
+        html.dark #mainTable tfoot td,
+        [data-theme="dark"] #mainTable tfoot tr,
+        [data-theme="dark"] #mainTable tfoot td {
+            background-color: #162235 !important;
+            color: #f8fafc !important;
+            border: 1px solid #475569 !important;
+        }
+
+        #mainTable tfoot td.sticky-col-footer {
+            position: sticky !important;
+            left: 0 !important;
+            bottom: 0 !important;
+            width: 266px !important;
+            min-width: 266px !important;
+            max-width: 266px !important;
+            z-index: 80 !important;
+            background-color: #f1f5f9 !important;
+            border: 1px solid #94a3b8 !important;
+            box-shadow: 2px 0 4px rgba(0, 0, 0, 0.1) !important;
+            font-size: 0.82rem !important;
+            font-weight: 700 !important;
+            text-align: left !important;
+            padding-left: 10px !important;
+            box-sizing: border-box !important;
+        }
+
+        html.dark #mainTable tfoot td.sticky-col-footer,
+        [data-theme="dark"] #mainTable tfoot td.sticky-col-footer {
+            background-color: #162235 !important;
+            color: #f8fafc !important;
+            border: 1px solid #475569 !important;
+        }
+
+        @media (max-width: 1400px) {
+            #mainTable tbody td {
+                height: 22px !important;
+                line-height: 22px !important;
                 font-size: 0.82rem !important;
-                white-space: nowrap !important;
-                overflow: hidden !important;
-                text-overflow: ellipsis !important;
-                box-sizing: border-box !important;
             }
-
-            html.dark .sticky-col-1,
-            html.dark #mainTable th.sticky-col-1,
-            html.dark #mainTable td.sticky-col-1,
-            [data-theme="dark"] .sticky-col-1,
-            [data-theme="dark"] #mainTable th.sticky-col-1,
-            [data-theme="dark"] #mainTable td.sticky-col-1,
-            html.dark .sticky-col-2,
-            html.dark #mainTable th.sticky-col-2,
-            html.dark #mainTable td.sticky-col-2,
-            [data-theme="dark"] .sticky-col-2,
-            [data-theme="dark"] #mainTable th.sticky-col-2,
-            [data-theme="dark"] #mainTable td.sticky-col-2 {
-                background-color: #0f172a !important;
-                color: var(--text-primary) !important;
+            #mainTable tbody td.sticky-col-2 {
+                font-size: 0.78rem !important;
             }
-
-            /* En thead, las celdas sticky de la esquina tienen z-index 100 */
-            #mainTable thead th.sticky-col-1 {
-                position: sticky !important;
-                top: 0 !important;
-                left: 0 !important;
-                z-index: 100 !important;
-                background-color: var(--bg-surface-alt, #e2e8f0) !important;
-            }
-
-            #mainTable thead th.sticky-col-2 {
-                position: sticky !important;
-                top: 0 !important;
-                left: 36px !important;
-                z-index: 100 !important;
-                background-color: var(--bg-surface-alt, #e2e8f0) !important;
-            }
-
-            /* ─── Encabezados Fijos de 3 Filas (Sticky Multi-row Thead) ─── */
-            #mainTable thead,
-            #mainTable thead.thead-premium {
-                position: sticky !important;
-                top: 0 !important;
-                z-index: 60 !important;
-            }
-
-            #mainTable thead th {
-                background-color: var(--bg-surface-alt, #e2e8f0) !important;
-                color: var(--text-primary, #0f172a) !important;
-                border: 1px solid #94a3b8 !important;
-                box-sizing: border-box !important;
-            }
-
-            #mainTable thead tr.header-row-main th,
-            #mainTable thead tr.header-row-mid th,
-            #mainTable thead tr.header-row-sub th {
-                vertical-align: middle !important;
-                text-align: center !important;
-            }
-
-            html.dark #mainTable thead th,
-            [data-theme="dark"] #mainTable thead th {
-                background-color: #1e293b !important;
-                color: #f8fafc !important;
-                border: 1px solid #475569 !important;
-            }
-
-            html.dark #mainTable thead th.sticky-col-1,
-            html.dark #mainTable thead th.sticky-col-2,
-            [data-theme="dark"] #mainTable thead th.sticky-col-1,
-            [data-theme="dark"] #mainTable thead th.sticky-col-2 {
-                background-color: #1e293b !important;
-            }
-
-            /* Hover de filas: mantener opacidad sólida en celdas sticky */
-            #mainTable tbody tr:hover td.sticky-col-1,
-            #mainTable tbody tr:hover td.sticky-col-2 {
-                background-color: var(--bg-surface-alt, #e2e8f0) !important;
-            }
-
-            html.dark #mainTable tbody tr:hover td.sticky-col-1,
-            html.dark #mainTable tbody tr:hover td.sticky-col-2,
-            [data-theme="dark"] #mainTable tbody tr:hover td.sticky-col-1,
-            [data-theme="dark"] #mainTable tbody tr:hover td.sticky-col-2 {
-                background-color: #1e293b !important;
-            }
-
-            #tableContainer {
-                flex: 1 1 0% !important;
-                min-height: 0 !important;
-                min-width: 0 !important;
-                width: 100% !important;
-                overflow: auto !important;
-                position: relative !important;
-                scrollbar-width: thin;
-                scrollbar-color: #94a3b8 var(--bg-surface, #f8fafc);
-            }
-
-            #tableContainer::-webkit-scrollbar {
-                width: 8px;
-                height: 8px;
-            }
-
-            #tableContainer::-webkit-scrollbar-track {
-                background: var(--bg-surface, #f8fafc);
-            }
-
-            #tableContainer::-webkit-scrollbar-thumb {
-                background: #94a3b8;
-                border-radius: 4px;
-            }
-
-            #tableContainer::-webkit-scrollbar-thumb:hover {
-                background: #64748b;
-            }
-
-            /* ─── Fila de Totales Fija con Cuadrícula Completa (Sticky Tfoot) ─── */
-            #mainTable tfoot {
-                position: sticky !important;
-                bottom: 0 !important;
-                z-index: 45 !important;
-            }
-
-            #mainTable tfoot tr {
-                background-color: var(--bg-surface-alt, #e2e8f0) !important;
-            }
-
             #mainTable tfoot td {
-                position: sticky !important;
-                bottom: 0 !important;
-                background-color: var(--bg-surface-alt, #e2e8f0) !important;
-                color: var(--text-primary, #0f172a) !important;
-                font-weight: 800 !important;
-                font-size: 100.0rem !important;
-                border: 1px solid #94a3b8 !important;
-                vertical-align: middle !important;
-                padding: 4px 4px !important;
-                z-index: 45 !important;
-            }
-
-            html.dark #mainTable tfoot tr,
-            html.dark #mainTable tfoot td,
-            [data-theme="dark"] #mainTable tfoot tr,
-            [data-theme="dark"] #mainTable tfoot td {
-                background-color: #1e293b !important;
-                color: #f8fafc !important;
-                border: 1px solid #475569 !important;
-            }
-
-            #mainTable tfoot td.sticky-col-footer {
-                position: sticky !important;
-                left: 0 !important;
-                bottom: 0 !important;
-                width: 266px !important;
-                min-width: 266px !important;
-                max-width: 266px !important;
-                z-index: 80 !important;
-                background-color: var(--bg-surface-alt, #e2e8f0) !important;
-                border: 1px solid #94a3b8 !important;
-                box-shadow: 2px 0 4px rgba(0, 0, 0, 0.1) !important;
+                height: 22px !important;
+                line-height: 22px !important;
                 font-size: 0.82rem !important;
-                box-sizing: border-box !important;
             }
-
-            html.dark #mainTable tfoot td.sticky-col-footer,
-            [data-theme="dark"] #mainTable tfoot td.sticky-col-footer {
-                background-color: #1e293b !important;
-                color: #f8fafc !important;
-                border: 1px solid #475569 !important;
+            #mainTable tfoot td.sticky-col-footer {
+                font-size: 0.78rem !important;
             }
+        }
 
             .nav-tab-group {
                 display: inline-flex !important;
@@ -405,116 +441,115 @@
             }
     </style>
     <div class="informe-page-wrapper" id="report-wrapper">
-        <!-- Header -->
-        <div class="informe-header no-print">
-            <div class="flex items-center gap-3 shrink-0">
-                <h2
-                    style="margin: 0; font-size: 1rem; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--text-primary);">
-                    <i class="bi bi-clock-history text-primary"></i> Rendimiento Médico (Hora Médico)
-                </h2>
+        <!-- Barra Unificada de Título, Pestañas, Filtros y Acciones en Una Sola Fila Horizontal -->
+        <div class="filter-container no-print mb-2"
+            style="background: var(--bg-surface) !important; border: 1px solid var(--border-color) !important; border-radius: var(--radius-md, 10px) !important; padding: 0.45rem 0.85rem !important; display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important; flex-wrap: nowrap !important; gap: 8px !important; box-shadow: var(--shadow-sm) !important; width: 100% !important; overflow-x: auto !important;">
+            
+            <!-- Título e Ícono (Sin subtítulo) + Pestañas de navegación -->
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                <div class="d-flex align-items-center gap-2 mr-1" style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary); white-space: nowrap;">
+                    <i class="bi bi-clock-history text-primary" style="font-size: 1.15rem;"></i>
+                    <span>Hora Médico</span>
+                </div>
+                
                 {{-- Navigation Tabs --}}
                 <div class="nav-tab-group">
                     <a href="{{ route('informes.hora-medico', ['ano' => $ano, 'mes' => $mesNombre, 'jornada' => $jornada]) }}"
-                        class="nav-tab-btn {{ request()->routeIs('informes.hora-medico') && !request()->routeIs('informes.hora-medico.servicio-social') && !request()->routeIs('informes.hora-medico.consolidado') ? 'active' : '' }}">
-                        <i class="bi bi-people-fill"></i> Generales y Especialistas
+                        class="nav-tab-btn {{ request()->routeIs('informes.hora-medico') && !request()->routeIs('informes.hora-medico.servicio-social') && !request()->routeIs('informes.hora-medico.consolidado') ? 'active' : '' }}"
+                        style="padding: 4px 10px !important; font-size: 0.73rem !important;">
+                        <i class="bi bi-people-fill"></i> Especialistas
                     </a>
                     <a href="{{ route('informes.hora-medico.servicio-social', ['ano' => $ano, 'mes' => $mesNombre]) }}"
-                        class="nav-tab-btn {{ request()->routeIs('informes.hora-medico.servicio-social') ? 'active' : '' }}">
+                        class="nav-tab-btn {{ request()->routeIs('informes.hora-medico.servicio-social') ? 'active' : '' }}"
+                        style="padding: 4px 10px !important; font-size: 0.73rem !important;">
                         <i class="bi bi-mortarboard-fill"></i> Servicio Social
                     </a>
                 </div>
             </div>
 
-            <div class="header-actions-row">
-                <!-- Botón Observaciones (Acceso a Horas Sin Consulta / Observaciones) -->
+            <!-- Filtros en la Misma Fila -->
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                <!-- Jornada -->
+                <div style="width: 145px;">
+                    <select name="jornada" class="filter-select w-full" onchange="updateFilters()" style="height: 32px; font-size: 0.78rem; font-weight: 600;">
+                        <option value="MATUTINA" {{ $jornada == 'MATUTINA' ? 'selected' : '' }}>MATUTINA</option>
+                        <option value="VESPERTINA" {{ $jornada == 'VESPERTINA' ? 'selected' : '' }}>VESPERTINA</option>
+                        <option value="FIN DE SEMANA" {{ $jornada == 'FIN DE SEMANA' ? 'selected' : '' }}>FIN DE SEMANA</option>
+                        <option value="TOTAL JORNADAS" {{ ($jornada == 'TOTAL JORNADAS' || $jornada == 'TODAS LAS JORNADAS') ? 'selected' : '' }}>TOTAL JORNADAS</option>
+                        <option value="TOTAL MD Y SS" {{ $jornada == 'TOTAL MD Y SS' ? 'selected' : '' }}>TOTAL MD Y SS</option>
+                    </select>
+                </div>
+
+                <!-- Mes -->
+                <div style="width: 110px;">
+                    <select name="mes" class="filter-select w-full" onchange="updateFilters()" style="height: 32px; font-size: 0.78rem; font-weight: 600;">
+                        @foreach($meses as $m)
+                            <option value="{{ $m }}" {{ $mesNombre == $m ? 'selected' : '' }}>{{ $m }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <!-- Año -->
+                <div style="width: 82px;">
+                    <select name="ano" class="filter-select w-full" onchange="updateFilters()" style="height: 32px; font-size: 0.78rem; font-weight: 600;">
+                        @foreach($anos as $a)
+                            <option value="{{ $a }}" {{ $ano == $a ? 'selected' : '' }}>{{ $a }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <!-- Buscar Médico -->
+                <div style="width: 155px;">
+                    <input type="text" id="nombre_medico" class="filter-select w-full"
+                        placeholder="Buscar Médico..." oninput="updateFilters()" style="height: 32px; font-size: 0.78rem; font-weight: 600;">
+                </div>
+            </div>
+
+            <!-- Botones de Acción a la Derecha -->
+            <div class="header-actions-row flex-shrink-0" style="margin-left: auto;">
+                <!-- Botón Observaciones -->
                 <a href="{{ route('informes.hora-medico.consolidado', ['ano' => $ano, 'mes' => $mesNombre, 'jornada' => $jornada]) }}"
-                    class="btn-header-purple" title="Ver Informe Oficial de Observaciones">
+                    class="btn-header-purple" title="Ver Informe Oficial de Observaciones" style="height: 32px; padding: 0 9px; font-size: 0.75rem;">
                     <i class="bi bi-journal-text"></i> Observaciones
                 </a>
 
                 <!-- Botón Incluir Médico -->
                 <button type="button" class="btn btn-primary btn-sm flex items-center gap-1 shadow-sm"
-                    style="white-space: nowrap;" data-toggle="modal" data-target="#addMedicoModal"
+                    style="height: 32px; padding: 0 9px; font-size: 0.75rem; white-space: nowrap;" data-toggle="modal" data-target="#addMedicoModal"
                     title="Incluir Médico al Informe">
-                    <i class="fas fa-user-plus text-xs"></i> Incluir Médico
+                    <i class="fas fa-user-plus text-xs"></i> Médico
                 </button>
 
                 <!-- Botón Director del Mes -->
                 <button type="button"
                     class="btn btn-warning btn-sm text-dark font-weight-bold flex items-center gap-1 shadow-sm"
-                    style="white-space: nowrap;" data-toggle="modal" data-target="#directorMensualModal"
+                    style="height: 32px; padding: 0 9px; font-size: 0.75rem; white-space: nowrap;" data-toggle="modal" data-target="#directorMensualModal"
                     title="Asignar Director del Mes ({{ $mesNombre }} {{ $ano }})">
-                    <i class="fas fa-user-tie text-xs"></i> Director del Mes
+                    <i class="fas fa-user-tie text-xs"></i> Director
                 </button>
 
                 <!-- Botón Exportar Excel -->
                 <button type="button" class="btn btn-success btn-sm flex items-center gap-1 shadow-sm"
-                    style="white-space: nowrap;" data-toggle="modal" data-target="#exportExcelModal"
+                    style="height: 32px; padding: 0 9px; font-size: 0.75rem; white-space: nowrap;" data-toggle="modal" data-target="#exportExcelModal"
                     title="Exportar a Excel">
                     <i class="bi bi-file-earmark-excel"></i> Excel
                 </button>
 
+                <!-- Botón Actualizar Sólo Icono -->
+                <button type="button" id="btn-refresh-report" class="btn-action-fullscreen"
+                    onclick="updateFilters()" title="Actualizar datos">
+                    <i class="bi bi-arrow-clockwise"></i>
+                </button>
+
+                <!-- Botón Imprimir -->
                 <button type="button" onclick="imprimirReporte()" class="btn-action-print" title="Imprimir Reporte">
                     <i class="bi bi-printer"></i>
                 </button>
 
+                <!-- Botón Pantalla Completa -->
                 <button type="button" onclick="toggleFullScreen()" class="btn-action-fullscreen" title="Pantalla Completa">
                     <i class="bi bi-arrows-fullscreen" id="fullScreenIcon"></i>
                 </button>
-
-                <button type="button" id="btn-refresh-report" class="btn btn-subtle btn-sm font-semibold"
-                    onclick="updateFilters()">
-                    <i class="bi bi-arrow-clockwise mr-1"></i> Actualizar
-                </button>
-            </div>
-        </div>
-
-        <!-- Barra de Filtros -->
-        <div class="filter-container no-print">
-            <div class="flex flex-1 items-center gap-2 mb-0 flex-wrap">
-                <div class="flex items-center gap-1.5">
-                    <span class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Jornada:</span>
-                    <div style="width: 155px;">
-                        <select name="jornada" class="filter-select w-full" onchange="updateFilters()">
-                            <option value="MATUTINA" {{ $jornada == 'MATUTINA' ? 'selected' : '' }}>MATUTINA</option>
-                            <option value="VESPERTINA" {{ $jornada == 'VESPERTINA' ? 'selected' : '' }}>VESPERTINA</option>
-                            <option value="FIN DE SEMANA" {{ $jornada == 'FIN DE SEMANA' ? 'selected' : '' }}>FIN DE SEMANA
-                            </option>
-                            <option value="TOTAL JORNADAS" {{ $jornada == 'TOTAL JORNADAS' ? 'selected' : '' }}>TOTAL JORNADAS
-                            </option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-1.5">
-                    <span class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Mes:</span>
-                    <div style="width: 125px;">
-                        <select name="mes" class="filter-select w-full" onchange="updateFilters()">
-                            @foreach($meses as $m)
-                                <option value="{{ $m }}" {{ $mesNombre == $m ? 'selected' : '' }}>{{ $m }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-1.5">
-                    <span class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Año:</span>
-                    <div style="width: 88px;">
-                        <select name="ano" class="filter-select w-full" onchange="updateFilters()">
-                            @foreach($anos as $a)
-                                <option value="{{ $a }}" {{ $ano == $a ? 'selected' : '' }}>{{ $a }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-1.5 ml-auto">
-                    <span class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Buscar Médico:</span>
-                    <div style="width: 220px;">
-                        <input type="text" id="nombre_medico" class="filter-select w-full"
-                            placeholder="Escriba para filtrar..." oninput="updateFilters()">
-                    </div>
-                </div>
             </div>
         </div>
 

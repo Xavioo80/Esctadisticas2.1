@@ -10,10 +10,21 @@ class ReferenciaController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $referencias = Referencia::orderBy('nombre')->paginate(15);
-        return view('referencias.index', compact('referencias'));
+        $referencias = Referencia::orderBy('nombre')->get();
+        $tipos = Referencia::select('tipo')->whereNotNull('tipo')->where('tipo', '!=', '')->distinct()->orderBy('tipo')->pluck('tipo');
+
+        if ($request->ajax() || $request->wantsJson() || $request->input('format') === 'json') {
+            return response()->json([
+                'data' => $referencias,
+                'referencias' => $referencias,
+                'tipos' => $tipos,
+                'total' => $referencias->count()
+            ]);
+        }
+
+        return view('referencias.index', compact('referencias', 'tipos'));
     }
 
     /**
@@ -34,25 +45,28 @@ class ReferenciaController extends Controller
                 'nombre' => 'required|string|max:255|unique:referencias,nombre',
                 'tipo' => 'required|string|max:100',
                 'direccion' => 'nullable|string|max:500',
-                'telefono' => 'nullable|string|max:20',
+                'telefono' => 'nullable|string|max:50',
                 'email' => 'nullable|email|max:255',
-                'contacto' => 'nullable|string|max:255'
+                'contacto' => 'nullable|string|max:255',
+                'estado' => 'nullable'
             ]);
 
-            // Manejar el checkbox de estado correctamente
-            $validated['estado'] = $request->has('estado') ? 1 : 0;
+            $validated['nombre'] = strtoupper(trim($validated['nombre']));
+            $validated['tipo'] = strtoupper(trim($validated['tipo']));
+            $validated['estado'] = in_array($request->input('estado'), ['1', 1, true, 'activo', 'ACTIVO'], true) || $request->has('estado');
 
             $referencia = Referencia::create($validated);
 
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'Referencia agregada correctamente',
-                    'referencia' => $referencia
+                    'message' => 'Referencia agregada correctamente.',
+                    'referencia' => $referencia,
+                    'data' => $referencia
                 ]);
             }
 
-            return redirect()->route('referencias.index')->with('success', 'Referencia agregada correctamente');
+            return redirect()->route('referencias.index')->with('success', 'Referencia agregada correctamente.');
         } catch (\Illuminate\Validation\ValidationException $e) {
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
@@ -78,6 +92,13 @@ class ReferenciaController extends Controller
      */
     public function show(Referencia $referencia)
     {
+        if (request()->ajax() || request()->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'referencia' => $referencia,
+                'data' => $referencia
+            ]);
+        }
         return view('referencias.show', compact('referencia'));
     }
 
@@ -86,6 +107,13 @@ class ReferenciaController extends Controller
      */
     public function edit(Referencia $referencia)
     {
+        if (request()->ajax() || request()->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'referencia' => $referencia,
+                'data' => $referencia
+            ]);
+        }
         return view('referencias.edit', compact('referencia'));
     }
 
@@ -99,25 +127,28 @@ class ReferenciaController extends Controller
                 'nombre' => 'required|string|max:255|unique:referencias,nombre,' . $referencia->id,
                 'tipo' => 'required|string|max:100',
                 'direccion' => 'nullable|string|max:500',
-                'telefono' => 'nullable|string|max:20',
+                'telefono' => 'nullable|string|max:50',
                 'email' => 'nullable|email|max:255',
-                'contacto' => 'nullable|string|max:255'
+                'contacto' => 'nullable|string|max:255',
+                'estado' => 'nullable'
             ]);
 
-            // Manejar el checkbox de estado correctamente
-            $validated['estado'] = $request->has('estado') ? 1 : 0;
+            $validated['nombre'] = strtoupper(trim($validated['nombre']));
+            $validated['tipo'] = strtoupper(trim($validated['tipo']));
+            $validated['estado'] = in_array($request->input('estado'), ['1', 1, true, 'activo', 'ACTIVO'], true) || ($request->input('estado') !== '0' && $request->input('estado') !== 0 && $request->input('estado') !== 'inactivo' && $request->has('estado'));
 
             $referencia->update($validated);
 
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'Referencia actualizada correctamente',
-                    'referencia' => $referencia
+                    'message' => 'Referencia actualizada correctamente.',
+                    'referencia' => $referencia,
+                    'data' => $referencia
                 ]);
             }
 
-            return redirect()->route('referencias.index')->with('success', 'Referencia actualizada correctamente');
+            return redirect()->route('referencias.index')->with('success', 'Referencia actualizada correctamente.');
         } catch (\Illuminate\Validation\ValidationException $e) {
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
@@ -149,11 +180,11 @@ class ReferenciaController extends Controller
             if (request()->ajax() || request()->wantsJson()) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'Referencia eliminada correctamente'
+                    'message' => 'Referencia eliminada correctamente.'
                 ]);
             }
 
-            return redirect()->route('referencias.index')->with('success', 'Referencia eliminada correctamente');
+            return redirect()->route('referencias.index')->with('success', 'Referencia eliminada correctamente.');
         } catch (\Exception $e) {
             if (request()->ajax() || request()->wantsJson()) {
                 return response()->json([

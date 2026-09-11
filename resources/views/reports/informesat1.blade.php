@@ -90,6 +90,34 @@
       height: 100vh;
       background-color: rgba(0, 0, 0, 0.5);
     }
+
+    /* Actions Column: Dual Sticky for Horizontal and Vertical */
+    .sing-table-excel thead th.col-actions {
+      position: sticky !important;
+      top: 0 !important;
+      right: 0 !important;
+      z-index: 35 !important;
+      background-color: var(--table-header-bg) !important;
+      color: var(--text-primary) !important;
+      border-left: 1px solid var(--border-color) !important;
+      border-bottom: 2px solid var(--border-color) !important;
+      box-shadow: -3px 0 8px rgba(0, 0, 0, 0.08) !important;
+    }
+
+    .sing-table-excel tbody td.col-actions {
+      position: sticky !important;
+      right: 0 !important;
+      z-index: 12 !important;
+      background-color: var(--bg-surface) !important;
+      color: var(--text-primary) !important;
+      border-left: 1px solid var(--border-color) !important;
+      border-bottom: 1px solid var(--border-color) !important;
+      box-shadow: -3px 0 8px rgba(0, 0, 0, 0.08) !important;
+    }
+
+    .sing-table-excel tbody tr:hover td.col-actions {
+      background-color: var(--bg-surface-hover) !important;
+    }
   </style>
 @endpush
 
@@ -479,12 +507,38 @@
       });
 
       $('#selectMonth').select2({
-        placeholder: 'Meses...',
+        placeholder: 'Todos los meses...',
         closeOnSelect: false,
-        allowClear: false,
+        allowClear: true,
         dropdownAutoWidth: false,
         dropdownParent: select2Parent,
         width: 'style'
+      });
+
+      // Actualizar meses disponibles dinámicamente al cambiar el año seleccionado
+      $('#selectYear').on('change', function () {
+        const selectedYears = $(this).val() || [];
+        const currentMonths = $('#selectMonth').val() || [];
+        
+        let url = "{{ route('informesat1.meses') }}";
+        if (selectedYears.length > 0) {
+          url += '?' + selectedYears.map(y => 'years[]=' + encodeURIComponent(y)).join('&');
+        }
+
+        fetch(url)
+          .then(res => res.json())
+          .then(data => {
+            if (data.success && Array.isArray(data.meses)) {
+              const $monthSelect = $('#selectMonth');
+              $monthSelect.empty();
+              data.meses.forEach(m => {
+                const isSelected = currentMonths.includes(m);
+                $monthSelect.append(new Option(m, m, isSelected, isSelected));
+              });
+              $monthSelect.trigger('change.select2');
+            }
+          })
+          .catch(err => console.error('Error cargando meses del año:', err));
       });
 
       // Cargar catálogo de diagnósticos para autocompletado en Datalists

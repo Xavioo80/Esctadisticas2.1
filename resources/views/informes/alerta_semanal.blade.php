@@ -51,23 +51,6 @@
 
 @section('content')
 <div class="informe-page-wrapper" style="flex: 1 1 0%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; width: 100%; max-width: 980px; margin: 0 auto; background: transparent; border: none; box-shadow: none;">
-    <!-- Header -->
-    <div class="informe-header no-print" style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-md, 10px); padding: 0.65rem 1rem; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-shrink: 0; width: 100%;">
-        <div>
-            <h2 style="font-size: 1.05rem; font-weight: 800; color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: 0.4rem;">
-                <i class="bi bi-exclamation-triangle text-primary"></i> Alerta Semanal
-            </h2>
-            <p style="font-size: 0.72rem; color: var(--text-muted); margin: 0.15rem 0 0 0; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">
-                Vigilancia de Alertas Epidemiológicas Semanales (Telegrama Semanal)
-            </p>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-            <button type="button" id="btn-refresh-report" class="btn btn-subtle btn-sm" style="font-weight: 600; font-size: 0.78rem; padding: 0.35rem 0.75rem; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-primary);">
-                <i class="bi bi-arrow-clockwise mr-1"></i> Actualizar
-            </button>
-        </div>
-    </div>
-
     <!-- Dynamic Content Area -->
     <div id="dynamic-content" style="flex: 1 1 0%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; width: 100%;">
         <!-- Loading Overlay -->
@@ -149,26 +132,9 @@
                 }
                 $('#modalSummaryDays').html(daysHtml || '<span class="text-muted small">Sin registros por fecha</span>');
 
-                let rows = '';
-                const patientsList = res.patients || res.details || [];
-                if (patientsList.length > 0) {
-                    patientsList.forEach((p, i) => {
-                        rows += `
-                            <tr>
-                                <td class="text-center text-muted" style="padding: 7px 10px; font-size: 0.80rem;">${i + 1}</td>
-                                <td style="padding: 7px 10px; white-space: nowrap; font-size: 0.80rem;">${p.fecha || '-'}</td>
-                                <td class="text-center" style="padding: 7px 10px; font-size: 0.80rem;">${p.expediente || p.exp || '-'}</td>
-                                <td class="text-center" style="padding: 7px 10px; font-size: 0.80rem;">${p.sexo || '-'}</td>
-                                <td class="text-center" style="padding: 7px 10px; font-size: 0.80rem;">${p.edad || '-'}</td>
-                                <td style="padding: 7px 10px; font-size: 0.80rem;">${p.diagnostico || '-'}</td>
-                                <td style="padding: 7px 10px; font-size: 0.80rem;">${p.medico || '-'}</td>
-                            </tr>
-                        `;
-                    });
-                } else {
-                    rows = '<tr><td colspan="7" class="text-center py-4 text-muted"><i class="bi bi-info-circle mr-1"></i> No se encontraron registros de pacientes para este rango.</td></tr>';
-                }
-                $('#modalAlertaTableBody').html(rows);
+                window.alertaPatientsList = res.patients || res.details || [];
+                $('#modalAlertaSearch').val('');
+                renderAlertaRows(window.alertaPatientsList);
 
                 loader.hide();
                 bodyContent.show();
@@ -180,6 +146,41 @@
             }
         });
     }
+
+    function renderAlertaRows(list) {
+        let rows = '';
+        if (list && list.length > 0) {
+            list.forEach((p, i) => {
+                rows += `
+                    <tr>
+                        <td class="text-center text-muted">${i + 1}</td>
+                        <td class="text-center text-nowrap">${p.fecha || '-'}</td>
+                        <td class="text-center font-bold" style="font-family: monospace; color: var(--color-primary);">${p.expediente || p.exp || '-'}</td>
+                        <td class="text-center">${p.sexo || '-'}</td>
+                        <td class="text-center">${p.edad || '-'}</td>
+                        <td class="text-left font-weight-bold" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px;" title="${p.diagnostico || ''}">${p.diagnostico || '-'}</td>
+                        <td class="text-left" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px;" title="${p.medico || ''}">${p.medico || '-'}</td>
+                    </tr>
+                `;
+            });
+        } else {
+            rows = '<tr><td colspan="7" class="text-center py-3 text-muted"><i class="bi bi-info-circle mr-1"></i> No se encontraron registros de pacientes.</td></tr>';
+        }
+        $('#modalAlertaTableBody').html(rows);
+    }
+
+    $(document).on('input', '#modalAlertaSearch', function() {
+        const q = $(this).val().toLowerCase().trim();
+        if (!window.alertaPatientsList) return;
+        const filtered = window.alertaPatientsList.filter(p => 
+            (p.diagnostico && p.diagnostico.toLowerCase().includes(q)) ||
+            (p.medico && p.medico.toLowerCase().includes(q)) ||
+            (p.expediente && String(p.expediente).toLowerCase().includes(q)) ||
+            (p.exp && String(p.exp).toLowerCase().includes(q)) ||
+            (p.fecha && p.fecha.includes(q))
+        );
+        renderAlertaRows(filtered);
+    });
 
     function copyToExcel() {
         let table = document.querySelector('.table-alerta');

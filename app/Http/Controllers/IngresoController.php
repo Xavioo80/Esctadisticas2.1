@@ -410,7 +410,10 @@ class IngresoController extends Controller
                 $query->whereIn('id', $idsArray);
             }
 
-            $registros = $query->orderByRaw('CAST(numero AS UNSIGNED) ASC')->get();
+            $registros = $query->orderBy('created_at', 'asc')
+                ->orderByRaw('CAST(NULLIF(numero, "") AS UNSIGNED) ASC')
+                ->orderBy('id', 'asc')
+                ->get();
 
             // Si no hay registros, mostrar mensaje
             if ($registros->count() === 0) {
@@ -511,7 +514,9 @@ class IngresoController extends Controller
 
         $registros = RegistroGlobal::where('fecha', $fecha)
             ->where('cod_med', $codMed)
-            ->orderBy('numero')
+            ->orderBy('created_at', 'asc')
+            ->orderByRaw('CAST(NULLIF(numero, "") AS UNSIGNED) ASC')
+            ->orderBy('id', 'asc')
             ->get();
 
         return view('ingresos.detalles', compact('registros', 'fecha', 'codMed'));
@@ -528,8 +533,10 @@ class IngresoController extends Controller
         }
 
         $registros = RegistroGlobal::where('fecha', $fecha)
-            ->orderBy('medico')
-            ->orderBy('numero')
+            ->orderBy('medico', 'asc')
+            ->orderBy('created_at', 'asc')
+            ->orderByRaw('CAST(NULLIF(numero, "") AS UNSIGNED) ASC')
+            ->orderBy('id', 'asc')
             ->get();
 
         // Obtener datos de referencia para los formularios
@@ -593,7 +600,7 @@ class IngresoController extends Controller
     {
         $columns = [
             'ano', 'mes', 'numero', 'cm', 'medico', 'prof', 'fecha', 'se', 'exp',
-            'identidad', 'nombre_paciente', 'fecha_nacimiento',
+            'identidad', 'nombre_paciente', 'telefono', 'fecha_nacimiento', 'etnia',
             'sexo', 'edad', 'tipo',
             'rango', 'rango_2', 'rango_3', 'rango_4', 'rango_5', 'cond', 'cod_col', 'colonia',
             'cod_1', 'diagnostico_1', 'cond_1', 'sg',
@@ -648,6 +655,12 @@ class IngresoController extends Controller
             $data['rango_3'] = $rangosCalculados['rango_3'];
             $data['rango_4'] = $rangosCalculados['rango_4'];
             $data['rango_5'] = $rangosCalculados['rango_5'];
+        }
+
+        if (empty($data['etnia'])) {
+            $data['etnia'] = 'MESTIZO';
+        } else {
+            $data['etnia'] = strtoupper(trim((string)$data['etnia']));
         }
 
         RegistroGlobal::create($data);
@@ -816,15 +829,21 @@ class IngresoController extends Controller
                 try {
                     Log::info("Processing row {$index}", ['data' => $rowData]);
 
-                    // Verificar que al menos tenga algunos campos básicos llenos
-                    // Cambiado: Solo requerir fecha O médico (nombre o código) para considerar válida la fila
-                    $hasBasicData = !empty($rowData['fecha']) || !empty($rowData['medico']) || !empty($rowData['cm']);
+                    // Verificar si la fila contiene algún dato relevante
+                    $hasBasicData = !empty($rowData['fecha']) || !empty($rowData['medico']) || !empty($rowData['cm'])
+                        || !empty($rowData['nombre_paciente']) || !empty($rowData['identidad'])
+                        || !empty($rowData['exp']) || !empty($rowData['cod_1']) || !empty($rowData['diagnostico_1']);
 
                     if ($hasBasicData) {
                         // Limpiar campos completamente vacíos y normalizar fecha
                         $cleanData = array_filter($rowData, function ($value) {
                             return $value !== '' && $value !== null;
                         });
+
+                        // Si no tiene fecha, asignar fecha actual por defecto
+                        if (empty($cleanData['fecha'])) {
+                            $cleanData['fecha'] = date('Y-m-d');
+                        }
 
                         // Normalizar fecha y calcular automáticamente Año, Mes y Semana Epidemiológica
                         if (!empty($cleanData['fecha'])) {
@@ -837,6 +856,23 @@ class IngresoController extends Controller
                                 $cleanData['se'] = (string)\App\Services\ExcelImportService::calcularSemanaEpidemiologica($carbonFecha);
                             } catch (\Exception $e) {
                                 Log::warning("Error normalizando fecha en storeMassive: " . $cleanData['fecha']);
+                            }
+                        }
+
+                        // Normalizar fecha de nacimiento a Y-m-d para base de datos
+                        if (!empty($cleanData['fecha_nacimiento'])) {
+                            try {
+                                if (str_contains($cleanData['fecha_nacimiento'], '/')) {
+                                    $pfn = explode('/', $cleanData['fecha_nacimiento']);
+                                    if (count($pfn) === 3) {
+                                        $cleanData['fecha_nacimiento'] = sprintf('%04d-%02d-%02d', (int)$pfn[2], (int)$pfn[1], (int)$pfn[0]);
+                                    }
+                                } else {
+                                    $cleanData['fecha_nacimiento'] = Carbon::parse($cleanData['fecha_nacimiento'])->format('Y-m-d');
+                                }
+                            } catch (\Exception $e) {
+                                Log::warning("Error normalizando fecha_nacimiento en storeMassive: " . $cleanData['fecha_nacimiento']);
+                                $cleanData['fecha_nacimiento'] = null;
                             }
                         }
 
@@ -853,9 +889,65 @@ class IngresoController extends Controller
                         // Normalizar médico con catálogo de BD
                         $this->normalizarMedicoYProf($cleanData);
 
-                        $created = RegistroGlobal::create($cleanData);
+                        // Etnia por defecto MESTIZO
+                        if (empty($cleanData['etnia'])) {
+                            $cleanData['etnia'] = 'MESTIZO';
+                        } else {
+                            $cleanData['etnia'] = strtoupper(trim((string)$cleanData['etnia']));
+                        }
+
+                        // Asegurar preservación de remisiones enviadas y recibidas
+                        if (isset($rowData['referido_a']) && trim((string)$rowData['referido_a']) !== '') {
+                            $cleanData['referido_a'] = trim((string)$rowData['referido_a']);
+                        }
+                        if (isset($rowData['referido_de']) && trim((string)$rowData['referido_de']) !== '') {
+                            $cleanData['referido_de'] = trim((string)$rowData['referido_de']);
+                        }
+
+                        // Solo actualizar si viene un ID explícito existente.
+                        // Para registros nuevos, siempre crear para evitar sobrescribir atenciones con el mismo expediente o número.
+                        $existing = null;
+                        if (!empty($cleanData['id'])) {
+                            $existing = RegistroGlobal::find($cleanData['id']);
+                        }
+
+                        if ($existing) {
+                            $existing->update($cleanData);
+                            $created = $existing;
+                            Log::info("Row {$index} updated existing record", ['id' => $created->id]);
+                        } else {
+                            unset($cleanData['id']);
+                            $created = RegistroGlobal::create($cleanData);
+                            Log::info("Row {$index} saved successfully", ['id' => $created->id, 'clean_data' => $cleanData]);
+                        }
+
                         $this->syncPacienteFromRow($cleanData);
-                        Log::info("Row {$index} saved successfully", ['id' => $created->id, 'clean_data' => $cleanData]);
+
+                        // Si proviene de importación de Excel, sincronizar base de datos de Excel
+                        $importacionId = (int)$request->input('importacion_id');
+                        if ($importacionId > 0) {
+                            $impRegQuery = \App\Models\ImportacionRegistro::where('importacion_id', $importacionId);
+                            if (!empty($identidadStr)) {
+                                $cleanId = preg_replace('/\D/', '', $identidadStr);
+                                $impRegQuery->where(function($iq) use ($identidadStr, $cleanId) {
+                                    $iq->where('identidad_original', $identidadStr)
+                                       ->orWhere('identidad_original', $cleanId)
+                                       ->orWhere('numero_identidad', $identidadStr);
+                                });
+                            } elseif (!empty($nombrePacStr)) {
+                                $impRegQuery->where('nombre_paciente', 'LIKE', "%{$nombrePacStr}%");
+                            } elseif (!empty($numStr)) {
+                                $impRegQuery->where('fila_excel', $numStr);
+                            }
+                            $impReg = $impRegQuery->first();
+                            if ($impReg) {
+                                $impReg->update([
+                                    'estado' => 'IMPORTADO',
+                                    'registro_global_id' => $created->id,
+                                    'paciente_id' => $created->paciente_id ?? null,
+                                ]);
+                            }
+                        }
 
                         // Sincronizar automáticamente con tabla ATA
                         // $this->syncToATA($cleanData); // Comentado - clase ATA no existe
@@ -884,6 +976,17 @@ class IngresoController extends Controller
             }
 
             Log::info("Successfully saved {$savedCount} records");
+
+            $importacionId = (int)$request->input('importacion_id');
+            if ($importacionId > 0) {
+                $impModel = \App\Models\Importacion::find($importacionId);
+                if ($impModel) {
+                    $impModel->update([
+                        'estado' => 'completado',
+                        'filas_importadas' => $savedCount
+                    ]);
+                }
+            }
 
             if (ob_get_length()) ob_clean();
             return response()->json([
@@ -1357,7 +1460,7 @@ class IngresoController extends Controller
     /**
      * Calcula edad desde fecha de nacimiento y devuelve edad + tipo (D/M/A).
      */
-    private function buildIdentidadResult(string $nombre, $fechaNacimiento, $telefono, $edadRaw = null, $tipoRaw = null, $sexoRaw = null, $coloniaRaw = null, $codColRaw = null): array
+    private function buildIdentidadResult(string $nombre, $fechaNacimiento, $telefono, $edadRaw = null, $tipoRaw = null, $sexoRaw = null, $coloniaRaw = null, $codColRaw = null, $etniaRaw = null): array
     {
         $edad = '';
         $tipo = '';
@@ -1422,6 +1525,7 @@ class IngresoController extends Controller
             'nombre_paciente'  => strtoupper(trim($nombre)),
             'fecha_nacimiento' => $fechaNacStr,
             'telefono'         => $tel,
+            'etnia'            => $etniaRaw ? strtoupper(trim($etniaRaw)) : 'MESTIZO',
             'edad'             => (string)$edad,
             'tipo'             => $tipo,
             'sexo'             => $sexo,
@@ -1433,7 +1537,7 @@ class IngresoController extends Controller
     /**
      * Guarda o actualiza el paciente en la tabla local pacientes.
      */
-    private function guardarEnPacientes(string $cleanDni, string $formattedDni, string $nombre, $fechaNac, $telefono, $colonia = null, $depto = null, $muni = null, $sexo = null): void
+    private function guardarEnPacientes(string $cleanDni, string $formattedDni, string $nombre, $fechaNac, $telefono, $colonia = null, $depto = null, $muni = null, $sexo = null, $etnia = null): void
     {
         try {
             if (empty($cleanDni)) return;
@@ -1471,13 +1575,14 @@ class IngresoController extends Controller
             if (!empty($depto))    $data['departamento'] = $depto;
             if (!empty($muni))     $data['municipio'] = $muni;
             if (!empty($sexoNorm)) $data['sexo'] = $sexoNorm;
+            if (!empty($etnia))    $data['etnia'] = $etnia;
 
             Paciente::updateOrCreate(
                 ['dni_limpio' => $cleanDni],
                 $data
             );
         } catch (\Throwable $e) {
-            Log::warning('guardarEnPacientes error: ' . $e->getMessage());
+            Log::warning('Error guardarEnPacientes: ' . $e->getMessage());
         }
     }
 

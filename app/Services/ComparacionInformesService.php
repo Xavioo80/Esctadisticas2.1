@@ -1669,4 +1669,225 @@ class ComparacionInformesService
         }
         return $count;
     }
+
+    /**
+     * Obtiene el desglose clínico y el diagnóstico de causas de discrepancia
+     * para una condición o enfermedad específica en la auditoría cruzada.
+     */
+    public function obtenerDetallesYDiscrepancias(string $itemId, int|string $ano, string $mes, string $jornada = 'TODAS'): array
+    {
+        $compResult = $this->comparar($ano, $mes, $jornada);
+        $item = collect($compResult['comparaciones'])->firstWhere('id', $itemId);
+
+        if (!$item) {
+            return [
+                'error' => 'Elemento de comparación no encontrado.',
+                'item' => null,
+                'discrepancias' => [],
+                'pacientes' => [],
+                'resumen' => []
+            ];
+        }
+
+        $definitions = [
+            'diarrea_u5_n' => ['is_u5' => true, 'cond' => 'N', 'terms' => ['DIARREA'], 'codes' => ['A09.X', 'A09']],
+            'diarrea_u5_s' => ['is_u5' => true, 'cond' => 'S', 'terms' => ['DIARREA'], 'codes' => ['A09.X', 'A09']],
+            'diarrea_u5_total' => ['is_u5' => true, 'cond' => 'ALL', 'terms' => ['DIARREA'], 'codes' => ['A09.X', 'A09']],
+            'diarrea_total_n' => ['is_u5' => false, 'cond' => 'N', 'terms' => ['DIARREA'], 'codes' => ['A09.X', 'A09']],
+            'polio_n' => ['cond' => 'N', 'terms' => ['POLIOMIELITIS', 'POLIO', 'PARALISIS FLACIDA'], 'codes' => ['A80.9', 'A80']],
+            'sarampion_n' => ['cond' => 'N', 'terms' => ['SARAMPION'], 'codes' => ['B05.9', 'B05']],
+            'tosferina_n' => ['cond' => 'N', 'terms' => ['TOSFERINA', 'TOS FERINA', 'COQUELUCHOIDE'], 'codes' => ['A37.9', 'A37']],
+            'difteria_n' => ['cond' => 'N', 'terms' => ['DIFTERIA'], 'codes' => ['A36.9', 'A36']],
+            'tetanos_neo_n' => ['cond' => 'N', 'terms' => ['TETANOS NEONATAL', 'TETANOS NEONATORUM'], 'codes' => ['A33.X', 'A33']],
+            'parotiditis_n' => ['cond' => 'N', 'terms' => ['PAROTIDITIS', 'PAPERAS'], 'codes' => ['K11.2', 'B26', 'B26.9']],
+            'rubeola_n' => ['cond' => 'N', 'terms' => ['RUBEOLA'], 'codes' => ['B06.9', 'B06']],
+            'rubeola_cong_n' => ['cond' => 'N', 'terms' => ['RUBEOLA CONGENITA'], 'codes' => ['P35.0']],
+            'varicela_n' => ['cond' => 'N', 'terms' => ['VARICELA'], 'codes' => ['B01.9', 'B01']],
+            'neumonia_u5_n' => ['is_u5' => true, 'cond' => 'N', 'terms' => ['NEUMONIA', 'BRONCONEUMONIA'], 'codes' => ['J18.9', 'J18.0', 'J18']],
+            'neumonia_u5_s' => ['is_u5' => true, 'cond' => 'S', 'terms' => ['NEUMONIA', 'BRONCONEUMONIA'], 'codes' => ['J18.9', 'J18.0', 'J18']],
+            'neumonia_u5_total' => ['is_u5' => true, 'cond' => 'ALL', 'terms' => ['NEUMONIA', 'BRONCONEUMONIA'], 'codes' => ['J18.9', 'J18.0', 'J18']],
+            'neumonia_total_n' => ['cond' => 'N', 'terms' => ['NEUMONIA', 'BRONCONEUMONIA'], 'codes' => ['J18.9', 'J18.0', 'J18']],
+            'asma_bronquitis_n' => ['cond' => 'N', 'terms' => ['ASMA', 'BRONQUITIS'], 'codes' => ['J45', 'J45.9', 'J20', 'J21', 'J20.9', 'J21.9']],
+            'faringoamigdalitis_n' => ['cond' => 'N', 'terms' => ['FARINGOAMIGDALITIS', 'AMIGDALITIS', 'FARINGITIS'], 'codes' => ['J02.0', 'J03.0', 'J02', 'J03', 'J02.9', 'J03.9']],
+            'iras_resfrio_n' => ['cond' => 'N', 'terms' => ['RESFRIO', 'RINOFARINGITIS', 'CATARRO', 'IRA ALTA', 'IRAS ALTAS'], 'codes' => ['J00', 'J06', 'J06.9']],
+            'tuberculosis' => ['cond' => 'ALL', 'terms' => ['TUBERCULOSIS', 'TB PULMONAR', 'BK POSITIVO', 'SINTOMATICO RESPIRATORIO'], 'codes' => ['A15', 'A16', 'A17', 'A18', 'A19', 'J16.4', 'A15.0', 'A16.9']],
+            'malaria_n' => ['cond' => 'N', 'terms' => ['MALARIA', 'PALUDISMO'], 'codes' => ['B54.X', 'B50', 'B51', 'B52', 'B53', 'B54']],
+            'dengue_sin_signos' => ['cond' => 'N', 'terms' => ['DENGUE SIN SIGNOS', 'DSSA', 'DENGUE CLASICO'], 'codes' => ['A90.X', 'A90']],
+            'dengue_con_signos' => ['cond' => 'N', 'terms' => ['DENGUE CON SIGNOS', 'DCSA'], 'codes' => ['A97.1', 'A90']],
+            'dengue_grave' => ['cond' => 'N', 'terms' => ['DENGUE GRAVE', 'DENGUE HEMORRAGICO'], 'codes' => ['A91.X', 'A91']],
+            'chikungunya_n' => ['cond' => 'N', 'terms' => ['CHIKUNGUNYA'], 'codes' => ['A92.0']],
+            'sifilis_n' => ['cond' => 'N', 'terms' => ['SIFILIS', 'LUES'], 'codes' => ['A51', 'A52', 'A53', 'A53.9']],
+            'gonorrea_n' => ['cond' => 'N', 'terms' => ['GONORREA', 'GONOCOCO', 'BLENORRAGIA'], 'codes' => ['A54', 'A54.9']],
+            'vih_sida_n' => ['cond' => 'N', 'terms' => ['VIH', 'SIDA', 'RETROVIRAL'], 'codes' => ['B24', 'B24.9', 'B20', 'Z21']],
+            'condiloma_n' => ['cond' => 'N', 'terms' => ['CONDILOMA', 'VERRUGA ANOGENITAL', 'VPH ACUMINADO'], 'codes' => ['A63.0']],
+            'herpes_genital_n' => ['cond' => 'N', 'terms' => ['HERPES GENITAL', 'HERPES SIMPLEX GENITAL'], 'codes' => ['A60', 'A60.0', 'A60.9']],
+            'hepatitis_b_n' => ['cond' => 'N', 'terms' => ['HEPATITIS B'], 'codes' => ['B16', 'B16.9']],
+            'hta_nuevas' => ['cond' => 'N', 'terms' => ['HIPERTENSION', 'HTA'], 'codes' => ['I10.X', 'I10']],
+            'hta_subs' => ['cond' => 'S', 'terms' => ['HIPERTENSION', 'HTA'], 'codes' => ['I10.X', 'I10']],
+            'hta_total' => ['cond' => 'ALL', 'terms' => ['HIPERTENSION', 'HTA'], 'codes' => ['I10.X', 'I10']],
+            'diabetes_nuevas' => ['cond' => 'N', 'terms' => ['DIABETES', 'DM2', 'DM1'], 'codes' => ['E14.9', 'E11', 'E10', 'E14']],
+            'diabetes_subs' => ['cond' => 'S', 'terms' => ['DIABETES', 'DM2', 'DM1'], 'codes' => ['E14.9', 'E11', 'E10', 'E14']],
+            'diabetes_total' => ['cond' => 'ALL', 'terms' => ['DIABETES', 'DM2', 'DM1'], 'codes' => ['E14.9', 'E11', 'E10', 'E14']],
+            'erc_nuevas' => ['cond' => 'N', 'terms' => ['RENAL CRONICA', 'ENFERMEDAD RENAL', 'ERC'], 'codes' => ['N18.9', 'N18']],
+            'erc_subs' => ['cond' => 'S', 'terms' => ['RENAL CRONICA', 'ENFERMEDAD RENAL', 'ERC'], 'codes' => ['N18.9', 'N18']],
+            'erc_total' => ['cond' => 'ALL', 'terms' => ['RENAL CRONICA', 'ENFERMEDAD RENAL', 'ERC'], 'codes' => ['N18.9', 'N18']],
+            'anemia_u5_n' => ['is_u5' => true, 'cond' => 'N', 'terms' => ['ANEMIA', 'SINDROME ANEMICO'], 'codes' => ['D50', 'D64.9', 'D64']],
+            'anemia_u5_s' => ['is_u5' => true, 'cond' => 'S', 'terms' => ['ANEMIA', 'SINDROME ANEMICO'], 'codes' => ['D50', 'D64.9', 'D64']],
+            'total_morbilidad_nuevas' => ['cond' => 'N', 'is_all_morb' => true],
+            'total_morbilidad_general' => ['cond' => 'ALL', 'is_all_morb' => true],
+        ];
+
+        $def = $definitions[$itemId] ?? null;
+
+        $rgQuery = RegistroGlobal::query()->where('ano', $ano)->where('mes', $mes);
+        if ($jornada !== 'TODAS') {
+            $rgQuery->where('jornada', $jornada);
+        }
+        $registros = $rgQuery->get();
+
+        $pacientes = [];
+        $discrepancias = [];
+        $duplicadosCount = 0;
+        $profesionExcluidaCount = 0;
+        $condicionInvalidaCount = 0;
+
+        foreach ($registros as $r) {
+            $t = strtoupper(trim($r->tipo ?? ''));
+            $e = (int)($r->edad ?? 0);
+
+            if (!empty($def['is_u5'])) {
+                $isMenor5 = ($t === 'D' || $t === 'M' || ($t === 'A' && $e <= 4));
+                if (!$isMenor5) continue;
+            }
+
+            $col = $this->resolveColumnaProfesion($r->prof, $r->medico ?? '', false);
+            $regCond = strtoupper(trim($r->cond ?? ''));
+
+            $matchedSlots = [];
+            for ($i = 1; $i <= 7; $i++) {
+                $diagRaw = $r->{"diagnostico_$i"} ?? '';
+                if (trim($diagRaw) === '') continue;
+
+                $diag = $this->cleanDiag($diagRaw);
+                $cod = strtoupper(trim($r->{"cod_$i"} ?? ''));
+                $slotCond = strtoupper(trim($r->{"cond_$i"} ?? $regCond));
+                if ($slotCond !== 'N' && $slotCond !== 'S') $slotCond = 'N';
+
+                $matches = false;
+                if (!empty($def['is_all_morb'])) {
+                    $matches = true;
+                } elseif (!empty($def['terms']) || !empty($def['codes'])) {
+                    if (!empty($def['terms'])) {
+                        foreach ($def['terms'] as $term) {
+                            if (str_contains($diag, $this->cleanDiag($term))) {
+                                $matches = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!$matches && !empty($def['codes'])) {
+                        foreach ($def['codes'] as $c) {
+                            if ($cod === strtoupper(trim($c)) || str_starts_with($cod, strtoupper(trim($c)))) {
+                                $matches = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if ($matches) {
+                    $expectedCond = $def['cond'] ?? 'ALL';
+                    if ($expectedCond === 'ALL' || $slotCond === $expectedCond) {
+                        $matchedSlots[] = [
+                            'pos' => $i,
+                            'diag' => $diagRaw,
+                            'cod' => $cod,
+                            'cond' => $slotCond,
+                        ];
+                    }
+                }
+            }
+
+            if (count($matchedSlots) > 0) {
+                $fechaStr = $r->fecha ? \Carbon\Carbon::parse($r->fecha)->format('d/m/Y') : '-';
+                $fechaRaw = $r->fecha ? \Carbon\Carbon::parse($r->fecha)->format('Y-m-d') : '';
+                $medicoStr = trim($r->medico ?? '') ?: 'NO ESPECIFICADO';
+                $urlCorregir = route('ingresos.detalles-medico', ['fecha' => $fechaRaw, 'medico' => $medicoStr]);
+
+                $patientItem = [
+                    'registro_id' => $r->id,
+                    'fecha' => $fechaStr,
+                    'fecha_raw' => $fechaRaw,
+                    'medico' => $medicoStr,
+                    'prof' => $r->prof ?: 'SIN PROFESIÓN',
+                    'paciente' => trim($r->nombre_paciente ?? '') ?: 'NO ESPECIFICADO',
+                    'identidad' => $r->identidad ?: ($r->no_expediente ?: '-'),
+                    'exp' => $r->no_expediente ?: ($r->identidad ?: '-'),
+                    'edad' => ($r->edad !== null ? $r->edad . ' ' . $r->tipo : 'S/E'),
+                    'sexo' => $r->sexo ?: '-',
+                    'cond_general' => $regCond ?: 'N/A',
+                    'col' => $col,
+                    'en_at2rn' => (bool)$col,
+                    'slots_count' => count($matchedSlots),
+                    'diagnosticos' => $matchedSlots,
+                    'url_corregir' => $urlCorregir,
+                    'discrepancias' => []
+                ];
+
+                // 1. Diagnóstico Duplicado en la Misma Atención
+                if (count($matchedSlots) > 1) {
+                    $duplicadosCount++;
+                    $discReason = [
+                        'tipo' => 'duplicado',
+                        'titulo' => "Diagnóstico registrado " . count($matchedSlots) . " veces en la misma consulta",
+                        'motivo' => "El diagnóstico se registró en " . count($matchedSlots) . " casillas de esta atención. En AT2-r N cuenta como 1 paciente; en Morbilidad suma " . count($matchedSlots) . " líneas.",
+                        'severidad' => 'warning'
+                    ];
+                    $patientItem['discrepancias'][] = $discReason;
+                    $discrepancias[] = array_merge($patientItem, $discReason);
+                }
+
+                // 2. Profesión fuera de las 4 columnas del AT2-r N
+                if (!$col) {
+                    $profesionExcluidaCount++;
+                    $discReason = [
+                        'tipo' => 'profesion_excluida',
+                        'titulo' => "Profesión excluida del AT2-r N ('{$r->prof}')",
+                        'motivo' => "La profesión '{$r->prof}' no pertenece a las 4 columnas del informe AT2-r N (Auxiliares, Licenciadas, Médicos Generales o Especialistas). Se contabiliza en Morbilidad pero se excluye de AT2-r N.",
+                        'severidad' => 'info'
+                    ];
+                    $patientItem['discrepancias'][] = $discReason;
+                    $discrepancias[] = array_merge($patientItem, $discReason);
+                }
+
+                // 3. Condición vacía o ambigua
+                if (empty($regCond) || !in_array($regCond, ['N', 'S'])) {
+                    $condicionInvalidaCount++;
+                    $discReason = [
+                        'tipo' => 'condicion_invalida',
+                        'titulo' => "Condición N/S faltante o no válida",
+                        'motivo' => "El registro no tiene definida explícitamente la condición N (Nuevo) o S (Subsiguiente) en la consulta general.",
+                        'severidad' => 'danger'
+                    ];
+                    $patientItem['discrepancias'][] = $discReason;
+                    $discrepancias[] = array_merge($patientItem, $discReason);
+                }
+
+                $pacientes[] = $patientItem;
+            }
+        }
+
+        return [
+            'item' => $item,
+            'resumen' => [
+                'total_pacientes' => count($pacientes),
+                'total_discrepancias' => count($discrepancias),
+                'duplicados_count' => $duplicadosCount,
+                'profesion_excluida_count' => $profesionExcluidaCount,
+                'condicion_invalida_count' => $condicionInvalidaCount,
+            ],
+            'discrepancias' => $discrepancias,
+            'pacientes' => $pacientes,
+        ];
+    }
 }

@@ -164,9 +164,19 @@
                                                             $title = 'NOMBRE PACIENTE';
                                                             $align = 'text-left';
                                                             break;
+                                                        case 'telefono':
+                                                            $width = '85px';
+                                                            $title = 'TELÉFONO';
+                                                            $align = 'text-center';
+                                                            break;
                                                         case 'fecha_nacimiento':
                                                             $width = '100px';
                                                             $title = 'F. NACIMIENTO';
+                                                            $align = 'text-center';
+                                                            break;
+                                                        case 'etnia':
+                                                            $width = '80px';
+                                                            $title = 'ETNIA';
                                                             $align = 'text-center';
                                                             break;
                                                         case 'sexo':
@@ -1619,6 +1629,25 @@
             // Obtener columnas dinámicamente de PHP
             var columns = {!! json_encode($columns) !!};
 
+            // Helpers para verificar si una fila está vacía o no
+            function isRowEmpty(row) {
+                if (!row) return true;
+                for (var i = 0; i < columns.length; i++) {
+                    var val = row[columns[i]];
+                    if (val !== undefined && val !== null && val.toString().trim() !== '') return false;
+                }
+                return true;
+            }
+
+            function isRowNotEmpty(row) {
+                return !isRowEmpty(row);
+            }
+
+            $scope.isRowEmpty = isRowEmpty;
+            $scope.isRowNotEmpty = isRowNotEmpty;
+            window.isRowEmpty = isRowEmpty;
+            window.isRowNotEmpty = isRowNotEmpty;
+
             // Lista de médicos para autocompletar PROF
             // Lista de médicos para autocompletar PROF
             // Inyectada desde el controlador
@@ -1738,11 +1767,219 @@
                 return medico ? medico.ESPECIALIDAD : 'MEDICO GENERAL';
             }
 
+            // Catálogo / Reglas de Salud Mental (CIE-10 agrupado y códigos especiales)
+            $scope.resolverDiagnosticoSaludMental = function (codigoRaw) {
+                if (!codigoRaw) return null;
+                var raw = codigoRaw.toString().trim().toUpperCase();
+                if (!raw) return null;
+
+                var code = raw.replace(/\s+/g, ' ');
+                var codeNorm = code.replace(/FO/gi, 'F0').replace(/F0O/gi, 'F00').replace(/F09/gi, 'F09').replace(/FO9/gi, 'F09');
+
+                var matchF = codeNorm.match(/^F(\d+)(\.(\d+))?/i);
+                var numF = matchF ? parseInt(matchF[1], 10) : null;
+                var rawNumStr = matchF ? matchF[1] : '';
+
+                // 1. FOO-FO9 / F00-F09 (Demencias & Trast. Mentales Orgánicos)
+                if (/^(F00-F09|FO0-FO9|FOO-FO9|F0-F9|FO-FO9|F0|FO)$/i.test(codeNorm) || (matchF && (rawNumStr.startsWith('0') || rawNumStr === '0') && numF >= 0 && numF <= 9)) {
+                    return 'TRAST. MENTALES ORGÁNICOS INCLUIDOS LOS TRASTORNOS SINTOMÁTICOS (DEMENCIAS)';
+                }
+
+                // 2. F10-F19 (Sustancias Psicotropas)
+                if (/^(F10-F19|F1-F9|F1)$/i.test(codeNorm) || (matchF && ((numF >= 10 && numF <= 19) || rawNumStr === '1'))) {
+                    return 'TRASTORNOS MENTALES Y DEL COMPORTAMIENTO DEBIDOS AL CONSUMO DE SUSTANCIAS PSICOTROPAS';
+                }
+
+                // 3. F20-F29 (Esquizofrenia)
+                if (/^(F20-F29|F2-F9|F2)$/i.test(codeNorm) || (matchF && ((numF >= 20 && numF <= 29) || rawNumStr === '2'))) {
+                    return 'ESQUIZOFRENIA, TRASTORNO ESQUIZOTIPICO Y TRASTORNO DE IDEAS DELIRANTES';
+                }
+
+                // 4. F30-F30.9 (Episodio Maniaco)
+                if (/^(F30-F30\.9|F30)$/i.test(codeNorm) || (matchF && numF === 30)) {
+                    return 'TRANSTORNOS DEL HUMOR (EPISODIO MANIACO)';
+                }
+
+                // 5. F31-F31.9 (Trastorno Bipolar)
+                if (/^(F31-F31\.9|F31)$/i.test(codeNorm) || (matchF && numF === 31)) {
+                    return 'TASTORNOS DEL HUMOR AFECTIVO (BIPOLAR)';
+                }
+
+                // 6. F32 (Episodio Depresivo)
+                if (/^F32(\.[0-9]+)?$/i.test(codeNorm) || (matchF && numF === 32)) {
+                    return 'TRASTORNOS DEL HUMOR, EPISODIO DEPRESIVO';
+                }
+
+                // 7. F33-F39 (Trastorno Depresivo Recurrente y otros del humor)
+                if (/^(F33-F39|F3)$/i.test(codeNorm) || (matchF && ((numF >= 33 && numF <= 39) || rawNumStr === '3'))) {
+                    return 'TRASTORNO DEPRESIVO RECURRENTE, TRASTORNO SEL HUMOR (AFECTIVOS RECURREBTES),OTROS TRASTORNOS DE HUMOR AFECTIVOS O ESPECIFICADOS.';
+                }
+
+                // 8. F40-F48 (Trastornos Neuróticos, Estrés y Somatomorfos)
+                if (/^(F40-F48|F4)$/i.test(codeNorm) || (matchF && ((numF >= 40 && numF <= 48) || rawNumStr === '4'))) {
+                    return 'TRASTORNOS NEURÓTICOS, TRASTORNOS RELACIONADOS CON EL ESTRÉS Y TRASTORNOS SOMATOMORFOS';
+                }
+
+                // 9. F50-F59 (Comportamiento asociados con alt. fisiológicas)
+                if (/^(F50-F59|F5)$/i.test(codeNorm) || (matchF && ((numF >= 50 && numF <= 59) || rawNumStr === '5'))) {
+                    return 'SINDROME DEL COMPORTAMIENTO ASOCIADOS CON ALTERACIONES FISIOLOGICAS Y FACTORES FISICOS';
+                }
+
+                // 10. F60-F69 (Personalidad y comportamiento del adulto)
+                if (/^(F60-F69|F6)$/i.test(codeNorm) || (matchF && ((numF >= 60 && numF <= 69) || rawNumStr === '6'))) {
+                    return 'TRASTORNOS DE LA PERSONALIDAD Y DEL COMPORTAMIENTO DEL ADULTO';
+                }
+
+                // 11. F70-F79 (Retraso Mental)
+                if (/^(F70-F79|F7)$/i.test(codeNorm) || (matchF && ((numF >= 70 && numF <= 79) || rawNumStr === '7'))) {
+                    return 'RETRASO MENTAL';
+                }
+
+                // 12. F80-F89 (Desarrollo Psicológico)
+                if (/^(F80-F89|F8)$/i.test(codeNorm) || (matchF && ((numF >= 80 && numF <= 89) || rawNumStr === '8'))) {
+                    return 'TRASTORNOS DEL DESARROLLO PSICOLÓGICO';
+                }
+
+                // 13. F90-F98 (Niñez y Adolescencia)
+                if (/^(F90-F98|F9)$/i.test(codeNorm) || (matchF && ((numF >= 90 && numF <= 98) || rawNumStr === '9'))) {
+                    return 'TRASTORNO EMOCIONALES Y DEL COMPORTAMIENTO QUE APARECEN HABITUALMENTE EN LA NIÑEZ Y LA ADOLESCENCIA.';
+                }
+
+                // 14. F99 (Sin especificación)
+                if (/^F99(\.[0-9]+)?$/i.test(codeNorm) || (matchF && numF === 99)) {
+                    return 'TRASTORNO MENTAL SIN ESPECIFICACIÓN';
+                }
+
+                // 15. G40-G40.9 / G40 (Epilepsia)
+                if (/^(G40-G40\.9|G40)$/i.test(codeNorm) || /^G40(\.[0-9]+)?$/i.test(codeNorm)) {
+                    return 'EPILEPSIA';
+                }
+
+                // 16. G41-G41.9 / G41 (Estado de mal epiléptico)
+                if (/^(G41-G41\.9|G41|G4)$/i.test(codeNorm) || /^G41(\.[0-9]+)?$/i.test(codeNorm)) {
+                    return 'ESTADO DE MAL EPILÉPTICO (STATUS) GRAN MAL, Y PEQUEÑO MAL, PARCIAL, COMPLEJO, OTROS, DE TIPO NO ESPECIFICADO, Y SE AGREGA ENTRE PARENTESIS ESTATUS.';
+                }
+
+                // 17. R45.8 / R45 (Síntomas emocionales / ideación suicida)
+                if (/^(R45\.8|R458|R45)$/i.test(codeNorm) || /^R45(\.[0-9]+)?$/i.test(codeNorm)) {
+                    return 'OTROS SINTOMAS QUE INVOLUCRAN EL ESTADO EMOCIONAL IDEACION SUICIDA/TENDENCIA.ENVENENAMIENTO ACCIDENTAL POR, Y EXPOSICIÓN A SUSTANCIAS NOCIVAS (X40–X49)';
+                }
+
+                // 18. X40-X49 (Envenenamiento)
+                if (/^(X40-X49|X4)$/i.test(codeNorm) || /^X4[0-9](\.[0-9]+)?$/i.test(codeNorm)) {
+                    return 'ENVENENAMIENTO O LESIÓN INTENSIONAL-ENVENENAMIENTO ACCIDENTAL POR, Y EXPOSICIÓN A SUSTANCIAS NOCIVAS.';
+                }
+
+                // 19. X70-X84 / X60-X84 (Intento de suicidio / Lesiones autoinfligidas)
+                if (/^(X70-X84|X7)$/i.test(codeNorm) || (/^X[78][0-9](\.[0-9]+)?$/i.test(codeNorm) && parseInt(codeNorm.replace(/\D/g, '').substring(0, 2), 10) <= 84)) {
+                    return 'INTENTO DE SUICIDIO Y SUICIDIO Y LESIÓN INTENCIONALMENTE AUTO INFRINGIDA POR DIFERENTES MEDIOS.';
+                }
+                if (/^(X60-X84|X60-X69|X6)$/i.test(codeNorm) || /^X6[0-9](\.[0-9]+)?$/i.test(codeNorm)) {
+                    return 'LESIONES AUTOINFLIGIDAS INTENCIONALMENTE';
+                }
+
+                // 20. X85-Y09 (Homicidio y agresiones - excluye Y07)
+                if (/^(X85-Y09)$/i.test(codeNorm) || /^X(8[5-9]|9[0-9])(\.[0-9]+)?$/i.test(codeNorm) || (/^Y0[0-689](\.[0-9]+)?$/i.test(codeNorm)) || codeNorm === 'Y0') {
+                    return 'INCLUYE: HOMICIDIO LESIONES OCASIONADAS POR OTRA PERSONA CON INTENTO DE LESIONAR O MATAR, POR CUALQUIER MEDIO (AGRESION POR GOLPE, PUÑETAZO O MORDEDURA, AGRESIÓN POR EMPUJÓN DESDE UN LUGAR ELEVADO, AGRESIÓN POR EMPUJÓN O COLOCACIÓN DELANTE DE UN OBJETO EN MOVIMIENTO, AGRESIÓN POR COLISIÓN DE UN VEHÍCULO DE MOTOR)';
+                }
+
+                // 21. Y07 (Maltrato pareja)
+                if (/^Y07(\.[0-9]+)?$/i.test(codeNorm) || codeNorm === 'Y070') {
+                    return 'SINDROME DE MALTRATO POR ESPOSO O PAREJA (QUIEN EJERCE ABUSO FISICO, SEXUAL, CRUELDAD MENTAL Y TORTURA)';
+                }
+
+                // 22. T74.0 (Negligencia / Abandono)
+                if (/^T74[\.\s]?0$/i.test(codeNorm)) {
+                    return 'NEGLIGENCIA O ABANDONO (NIÑOS Y NIÑAS)';
+                }
+
+                // 23. T74.1 (Abuso Físico)
+                if (/^T74[\.\s]?1$/i.test(codeNorm)) {
+                    return 'ABUSO FÍSICO';
+                }
+
+                // 24. T74.2 (Abuso Sexual)
+                if (/^T74[\.\s]?2$/i.test(codeNorm)) {
+                    return 'ABUSO SEXUAL';
+                }
+
+                // 25. T74.3 (Abuso Psicológico)
+                if (/^T74[\.\s]?3$/i.test(codeNorm) || /^T74$/i.test(codeNorm)) {
+                    return 'ABUSO PSICOLÓGICO';
+                }
+
+                // 26. AA 207 (Violencia Física)
+                if (/^(AA[\s\-\.]?207|207)$/i.test(codeNorm)) {
+                    return 'VIOLENCIA FÍSICA';
+                }
+
+                // 27. AA 208 (Violencia Sexual)
+                if (/^(AA[\s\-\.]?208|208)$/i.test(codeNorm)) {
+                    return 'VIOLENCIA SEXUAL';
+                }
+
+                // 28. AA 175 (Violencia Psicológica)
+                if (/^(AA[\s\-\.]?175|175)$/i.test(codeNorm)) {
+                    return 'VIOLENCIA PSICOLÓGICA';
+                }
+
+                // 29. AA 210 (Violencia Patrimonial / Económica)
+                if (/^(AA[\s\-\.]?210|210)$/i.test(codeNorm)) {
+                    return 'VIOLENCIA PATRIMONIAL / ECONOMICA.';
+                }
+
+                // 30. Z20 (Contacto enfermedades transmisibles)
+                if (/^(Z20|Z20-Z20\.9|Z2)$/i.test(codeNorm) || /^Z20(\.[0-9]+)?$/i.test(codeNorm)) {
+                    return 'CONTACTO CON Y EXPOSICION A ENFERMEDADES TRANSMISIBLES (RELACIONADO A VIH, TB Y OTRAS TRANSMISIBLES )';
+                }
+
+                // 31. Z63.0-Z63.9 / Z63 (Problemas grupo primario apoyo)
+                if (/^(Z63|Z63-Z63\.9|Z63\.0-Z63\.9)$/i.test(codeNorm) || /^Z63(\.[0-9]+)?$/i.test(codeNorm)) {
+                    return 'OTROS PROBLEMAS RELACIONADOS CON EL GRUPO PRIMARIO DE APOYO (EXCLUYE PROBLEMAS RELACIONADO CON LA CRIANZA DEL NIÑO, HECHOS NEGATIVOS EN LA INFANCIA Y SINDROME DEL MALTRATO)';
+                }
+
+                // 32. Z70.0-Z70.9 / Z70 (Orientación sexual)
+                if (/^(Z70|Z70-Z70\.9|Z70\.0-Z70\.9)$/i.test(codeNorm) || /^Z70(\.[0-9]+)?$/i.test(codeNorm)) {
+                    return 'CONSULTA RELACIONADA CON ACTITUD, CONDUCTA U ORIENTACION SEXUAL';
+                }
+
+                // 33. Z55-Z65 (Riesgo potencial circunstancias socioeconómicas y psicosociales)
+                if (/^(Z55-Z65|Z5)$/i.test(codeNorm) || /^Z(5[5-9]|6[0-245])(\.[0-9]+)?$/i.test(codeNorm)) {
+                    return 'PERSONAS CON RIESGO POTENCIALES PARA SU SALUD RELACIONADO CON CIRCUNSTANCIAS SOCIOECONOMICAS Y PSICOSOCIALES';
+                }
+
+                return null;
+            };
+
+            // Resolver general: busca en reglas de Salud Mental primero; si no, en el catálogo de BD
+            $scope.resolverTextoDiagnostico = function (codigoRaw) {
+                if (!codigoRaw) return null;
+                var codigo = codigoRaw.toString().trim();
+                if (!codigo) return null;
+
+                // 1. Revisar si coincide con el programa de Salud Mental (rangos / códigos especiales)
+                var diagSM = $scope.resolverDiagnosticoSaludMental(codigo);
+                if (diagSM) return diagSM;
+
+                // 2. Buscar en la lista general de diagnósticos por código exacto o normalizado
+                var codeUpper = codigo.toUpperCase();
+                var diagEncontrado = ($scope.diagnosticosList || []).find(function (d) {
+                    return (d.codigo && d.codigo.toString().trim().toUpperCase() === codeUpper);
+                });
+
+                if (diagEncontrado && diagEncontrado.patologia) {
+                    return diagEncontrado.patologia;
+                }
+
+                return null;
+            };
+
             // Datos del modal (Base)
             var defaultModalData = {
                 cantidad: 1,
                 fecha: '', cm: '', medico: '',
                 identidad: '', nombre_paciente: '', fecha_nacimiento: '',
+                telefono: '', etnia: 'MESTIZO',
                 sexo: '', edad: '', tipo: '', cond: '',
                 cod_col: '', colonia: '',
                 referido_a: '', referido_de: '', pg_emb: ''
@@ -1798,11 +2035,9 @@
                                 var numero = key.split('_')[1];
                                 var diagKey = 'diagnostico_' + numero;
                                 if (val) {
-                                    var diagEncontrado = ($scope.diagnosticosList || []).find(function (d) {
-                                        return d.codigo == val;
-                                    });
-                                    if (diagEncontrado) {
-                                        newVal[diagKey] = diagEncontrado.patologia;
+                                    var textoPatologia = $scope.resolverTextoDiagnostico(val);
+                                    if (textoPatologia) {
+                                        newVal[diagKey] = textoPatologia;
                                     } else {
                                         newVal[diagKey] = 'DIAGNOSTICO NO EXISTE';
                                     }
@@ -1897,6 +2132,12 @@
                     var textodiag = (obj[diagKey] || '').toUpperCase();
 
                     if (codigo) {
+                        // Verificar si coincide con código/rango de Salud Mental
+                        if ($scope.resolverDiagnosticoSaludMental && $scope.resolverDiagnosticoSaludMental(codigo)) {
+                            categoriaSM = 'SM1';
+                            console.log('✅ SM detectado por regla/rango en:', codigo);
+                        }
+
                         var diagEncontrado = ($scope.diagnosticosList || []).find(function (d) {
                             return d.codigo == codigo;
                         });
@@ -2003,6 +2244,8 @@
                 var row = {};
                 columns.forEach(function (col) { row[col] = ''; });
 
+                row['etnia'] = 'MESTIZO';
+
                 // Si viene data del modal, sobreescribir
                 if (data) {
                     for (var key in data) {
@@ -2010,6 +2253,10 @@
                             row[key] = data[key];
                         }
                     }
+                }
+
+                if (!row['etnia'] || row['etnia'].trim() === '') {
+                    row['etnia'] = 'MESTIZO';
                 }
 
                 // Asignar número consecutivo automáticamente
@@ -2023,29 +2270,43 @@
             // Iniciar con 1 fila vacía o recuperar de LocalStorage
             var savedTableData = localStorage.getItem('tablaIngresoData');
             if (savedTableData) {
-                $scope.lista = JSON.parse(savedTableData);
+                try {
+                    $scope.lista = JSON.parse(savedTableData);
+                    if (Array.isArray($scope.lista)) {
+                        $scope.lista.forEach(function(row) {
+                            if (!row.etnia || row.etnia.trim() === '') {
+                                row.etnia = 'MESTIZO';
+                            }
+                        });
+                    }
+                } catch(e) {
+                    $scope.lista = [];
+                }
             } else {
                 $scope.lista = []; // Iniciar completamente vacía
             }
 
             // Inyectar registros importados de Excel a la tabla principal
-            $scope.cargarRegistrosImportados = function(filas, yaGuardado) {
+            $scope.currentImportacionId = null;
+            $scope.cargarRegistrosImportados = function(filas, yaGuardado, importacionId) {
                 if (!filas || !filas.length) return;
                 
+                $scope.currentImportacionId = importacionId || null;
+
                 // Reemplazar la lista con las nuevas filas para evitar duplicación con datos previos
                 $scope.lista = angular.copy(filas);
 
-                // Recalcular PG_EMB, SM, rangos y forzar actualización
+                // Recalcular PG_EMB, SM, rangos, asegurar etnia MESTIZO por defecto y forzar actualización
                 $scope.lista.forEach(function(row) {
+                    if (!row.etnia || row.etnia.trim() === '') {
+                        row.etnia = 'MESTIZO';
+                    }
                     $scope.calcularRangos(row);
                     $scope.calcularPgEmbYSm(row);
                 });
 
-                if (yaGuardado) {
-                    $scope.tablaGuardada = true;
-                } else {
-                    $scope.marcarModificado();
-                }
+                $scope.tablaGuardada = false;
+                $scope.marcarModificado();
                 localStorage.setItem('tablaIngresoData', JSON.stringify($scope.lista));
             };
 
@@ -2144,11 +2405,11 @@
                 };
             };
 
-            window.cargarRegistrosImportadosATabla = function(filas, yaGuardado) {
+            window.cargarRegistrosImportadosATabla = function(filas, yaGuardado, importacionId) {
                 var scope = angular.element(document.querySelector('[ng-controller="TablaCtrl"]')).scope();
                 if (scope) {
                     scope.$apply(function() {
-                        scope.cargarRegistrosImportados(filas, yaGuardado);
+                        scope.cargarRegistrosImportados(filas, yaGuardado, importacionId);
                     });
                 }
             };
@@ -2210,16 +2471,6 @@
 
             $scope.ingresarMasivo = function () {
                 var qty = parseInt($scope.modalData.cantidad) || 1;
-
-                // Helper para verificar si una fila está vacía
-                function isRowEmpty(row) {
-                    for (var i = 0; i < columns.length; i++) {
-                        var val = row[columns[i]];
-                        // Verificar si tiene valor y no es solo espacios
-                        if (val && val.toString().trim() !== '') return false;
-                    }
-                    return true;
-                }
 
                 // 1. Limpiar la tabla completamente antes de agregar las nuevas filas
                 $scope.lista = [];
@@ -2352,6 +2603,13 @@
             };
 
             $scope.seleccionarDiagnostico = function (diagnostico) {
+                if (typeof window.onDiagnosticoSeleccionadoCallback === 'function') {
+                    var cb = window.onDiagnosticoSeleccionadoCallback;
+                    window.onDiagnosticoSeleccionadoCallback = null;
+                    cb(diagnostico);
+                    $('#modalBuscadorDiagnosticos').modal('hide');
+                    return;
+                }
                 if ($scope.currentFieldForModal) {
                     var row = $scope.currentFieldForModal.row;
                     var field = $scope.currentFieldForModal.field;
@@ -2407,6 +2665,8 @@
                     $scope.modalData.identidad = '';
                     $scope.modalData.nombre_paciente = '';
                     $scope.modalData.fecha_nacimiento = '';
+                    $scope.modalData.telefono = '';
+                    $scope.modalData.etnia = '';
                     $scope.modalData.sexo = '';
                     $scope.modalData.edad = '';
                     $scope.modalData.tipo = '';
@@ -2440,6 +2700,8 @@
                                     }
                                     $scope.modalData.fecha_nacimiento = fn;
                                 }
+                                if (res.telefono) $scope.modalData.telefono = res.telefono;
+                                if (res.etnia) $scope.modalData.etnia = res.etnia.toUpperCase();
                                 if (res.sexo) {
                                     var sx = res.sexo.toUpperCase();
                                     if (sx === 'FEMENINO' || sx === 'MUJER' || sx === 'F' || sx === 'M') sx = 'M';
@@ -2454,6 +2716,12 @@
                                 $scope.calcularRangos($scope.modalData);
                             });
 
+                            var badgeTitle = '✅ Paciente encontrado';
+                            if (res.origen === 'snvs') badgeTitle = '⚡ SNVS: ' + (res.nombre_paciente || 'Paciente');
+                            else if (res.origen === 'pacientes') badgeTitle = '👤 BD Paciente: ' + (res.nombre_paciente || 'Paciente');
+                            else if (res.origen === 'notificaciones_svs') badgeTitle = '📋 SVS: ' + (res.nombre_paciente || 'Paciente');
+                            else if (res.origen === 'registros_globales') badgeTitle = '📁 Histórico: ' + (res.nombre_paciente || 'Paciente');
+
                             const Toast = Swal.mixin({
                                 toast: true,
                                 position: 'top-end',
@@ -2462,7 +2730,7 @@
                             });
                             Toast.fire({
                                 icon: 'success',
-                                title: (res.origen === 'snvs' ? '⚡ SNVS: ' : '✅ ') + (res.nombre_paciente || 'Paciente encontrado')
+                                title: badgeTitle
                             });
                         }
                     }
@@ -2542,11 +2810,33 @@
             });
             // Función para enviar datos al servidor
             function enviarDatosServidor(datos) {
+                // Obtener valores por defecto de la primera fila no vacía para heredar
+                var defaultFecha = '';
+                var defaultMedico = '';
+                var defaultCm = '';
+                var defaultProf = '';
+
+                for (var d = 0; d < datos.length; d++) {
+                    if (!defaultFecha && datos[d].fecha) defaultFecha = datos[d].fecha;
+                    if (!defaultMedico && datos[d].medico) defaultMedico = datos[d].medico;
+                    if (!defaultCm && datos[d].cm) defaultCm = datos[d].cm;
+                    if (!defaultProf && datos[d].prof) defaultProf = datos[d].prof;
+                }
+
                 // CONVERSIÓN DE FECHAS FINAL: Asegurar YYYY-MM-DD
                 // Esto protege contra caché o llamadas desde otros puntos
                 var datosParaEnviar = datos.map(function (item) {
                     var fila = angular.copy(item);
                     
+                    if (!fila.fecha && defaultFecha) fila.fecha = defaultFecha;
+                    if (!fila.medico && defaultMedico) fila.medico = defaultMedico;
+                    if (!fila.cm && defaultCm) fila.cm = defaultCm;
+                    if (!fila.prof && defaultProf) fila.prof = defaultProf;
+
+                    if (!fila.etnia || fila.etnia.trim() === '') {
+                        fila.etnia = 'MESTIZO';
+                    }
+
                     // Recalcular rangos para estandarizar (asegurar formato sin prefijos y corregir discrepancias)
                     $scope.calcularRangos(fila);
 
@@ -2592,13 +2882,17 @@
                         'Accept': 'application/json'
                     },
                     credentials: 'same-origin',
-                    body: JSON.stringify({ rows: datosParaEnviar })
+                    body: JSON.stringify({
+                        rows: datosParaEnviar,
+                        importacion_id: $scope.currentImportacionId
+                    })
                 })
                     .then(function (response) { return response.json(); })
                     .then(function (data) {
                         if (data.success) {
                             $scope.$apply(function () {
                                 $scope.tablaGuardada = true;
+                                $scope.currentImportacionId = null;
                                 localStorage.setItem('tablaIngresoData', JSON.stringify($scope.lista));
                             });
                             Swal.fire({
@@ -2808,78 +3102,90 @@
                             pendientes.forEach(function (a) { a.guardado_ok = true; });
 
                             if (soloAdol) {
-                                $scope.adolescentesProcesados = true;
-                                $('#modalAdolescentes').modal('hide');
-                                $scope.$apply();
-                                Swal.fire('Sincronización Exitosa', 'Se han sincronizado los datos de los adolescentes.', 'success');
+                                Swal.fire({
+                                    title: '¡Guardado Exitoso!',
+                                    text: 'Todos los adolescentes han sido registrados o actualizados correctamente.',
+                                    icon: 'success',
+                                    confirmButtonText: 'ENTENDIDO'
+                                });
                             } else {
-                                $scope.adolescentesProcesados = true;
-                                $('#modalAdolescentes').modal('hide');
-
-                                // Una vez guardados los adolescentes, guardamos la tabla de ingresos
-                                setTimeout(function () {
-                                    $scope.$apply(function () {
-                                        $scope.guardarDatos(soloValidar);
-                                    });
-                                }, 300);
+                                $scope.guardarDatos(soloValidar);
                             }
                         } else {
-                            Swal.fire('Error', 'No se pudieron sincronizar los datos: ' + data.error, 'error');
+                            Swal.fire('Error al guardar', data.message || 'Ocurrió un error al procesar los adolescentes.', 'error');
                         }
                     })
                     .catch(function (err) {
-                        Swal.fire('Error de Conexión', 'No se pudo comunicar con el servidor de adolescentes.', 'error');
+                        Swal.fire('Error de red', 'No se pudo completar el guardado masivo.', 'error');
                     });
             };
 
-            $scope.guardarAdolescentes = function (soloValidar, soloAdol) {
-                // Filtrar solo los que NO han sido guardados individualmente
+            // Guardar Todos los Adolescentes y continuar
+            $scope.guardarTodosAdolescentes = function (soloValidar, soloAdol) {
+                // Forzar blur de cualquier campo activo para que tome los últimos datos editados
+                if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                    document.activeElement.blur();
+                }
+
+                // Sincronizar inmediatamente el campo COND del modal a la fila original del AT-1
+                $scope.listadoAdolescentes.forEach(function(adol) {
+                    if (adol._original && adol.cond) {
+                        adol._original.cond = adol.cond;
+                    }
+                });
+
                 var pendientes = $scope.listadoAdolescentes.filter(function (a) { return !a.guardado_ok; });
 
                 if (pendientes.length === 0) {
+                    $('#modalAdolescentes').modal('hide');
+                    $scope.adolescentesProcesados = true;
                     if (!soloAdol) {
-                        $('#modalAdolescentes').modal('hide');
-                        $scope.adolescentesProcesados = true;
                         $scope.guardarDatos(soloValidar);
-                    } else {
-                        Swal.fire('Información', 'No hay registros pendientes de sincronizar.', 'info');
                     }
                     return;
                 }
 
-                // Validación de campos obligatorios removida para permitir guardado flexible
+                // Validar que todos tengan Nombre Completo
+                var incompletos = pendientes.filter(function (a) { return !a.nombre_completo || a.nombre_completo.trim() === ''; });
+                if (incompletos.length > 0) {
+                    Swal.fire('Atención', 'Hay ' + incompletos.length + ' adolescente(s) sin Nombre Completo. Por favor complete los datos obligatorios.', 'warning');
+                    return;
+                }
 
-                // --- VALIDACIÓN DE DUPLICADOS (NUEVOS QUE YA EXISTEN) ---
-                var duplicados = pendientes.filter(function (a) { return a.cond === 'N' && a.cargado; });
+                // --- VALIDACIÓN DE DUPLICADOS EN LA TABLA ADOLESCENTES ---
+                var expedientesMap = {};
+                var duplicados = [];
+
+                pendientes.forEach(function (a) {
+                    var exp = (a.no_expediente || '').trim().toUpperCase();
+                    if (exp) {
+                        if (expedientesMap[exp]) {
+                            duplicados.push(exp);
+                        } else {
+                            expedientesMap[exp] = true;
+                        }
+                    }
+                });
+
                 if (duplicados.length > 0) {
-                    var nombresLote = duplicados.map(function (a) {
-                        return '<li class="text-left">' + a.nombre_completo + ' (' + a.numero_identidad + ')</li>';
-                    }).join('');
-
+                    var listaDuplicados = Array.from(new Set(duplicados)).join(', ');
                     Swal.fire({
-                        title: 'Pacientes ya registrados',
-                        html: '<div class="alert alert-warning text-xs p-2 mb-3">Se detectaron pacientes marcados como <b>NUEVOS</b> que ya tienen una ficha técnica en el sistema:</div>' +
-                            '<ul class="text-xs font-bold mb-3">' + nombresLote + '</ul>' +
-                            '<p class="text-sm">¿Cómo desea proceder con estos registros?</p>',
-                        icon: 'question',
-                        showDenyButton: true,
+                        title: '⚠️ Expedientes Duplicados en Adolescentes',
+                        html: '<p style="font-size:0.9rem; color:var(--text-muted);">' +
+                            'Se detectaron los siguientes expedientes repetidos en la lista de adolescentes:</p>' +
+                            '<div class="p-2 mb-2 rounded font-weight-bold text-danger text-center" style="background:rgba(239,68,68,0.1); border:1px solid #ef4444;">' +
+                            listaDuplicados +
+                            '</div>' +
+                            '<p style="font-size:0.8rem; color:var(--text-muted);">' +
+                            '¿Desea continuar guardando a pesar de los expedientes repetidos?</p>',
+                        icon: 'warning',
                         showCancelButton: true,
-                        confirmButtonText: '<i class="fas fa-sync-alt mr-2"></i> CAMBIAR A SEGUIMIENTO (S)',
-                        denyButtonText: '<i class="fas fa-edit mr-2"></i> GUARDAR COMO NUEVOS (ACTUALIZAR)',
-                        cancelButtonText: 'CANCELAR Y REVISAR',
-                        confirmButtonColor: '#0891b2',
-                        denyButtonColor: '#f59e0b',
-                        width: '600px'
+                        confirmButtonText: 'Sí, continuar guardando',
+                        cancelButtonText: 'Cancelar y revisar',
+                        confirmButtonColor: '#f59e0b',
+                        cancelButtonColor: '#64748b'
                     }).then(function (result) {
                         if (result.isConfirmed) {
-                            // Cambiar a Seguimiento (Solo para registro de adolescente) y continuar
-                            duplicados.forEach(function (a) {
-                                a.cond = 'S';
-                            });
-                            $scope.$apply();
-                            $scope.ejecutarGuardadoAdolescentes(pendientes, soloValidar, soloAdol);
-                        } else if (result.isDenied) {
-                            // Continuar como nuevos (El backend actualizará la ficha existente)
                             $scope.ejecutarGuardadoAdolescentes(pendientes, soloValidar, soloAdol);
                         }
                     });
@@ -2892,8 +3198,49 @@
 
             // Función Principal de Guardado con Validaciones
             $scope.guardarDatos = function (soloValidar) {
+                // Función local autónoma para validar filas con datos
+                var filaNoVacia = function (f) {
+                    if (!f) return false;
+                    if (typeof isRowNotEmpty === 'function') return isRowNotEmpty(f);
+                    if (typeof $scope.isRowNotEmpty === 'function') return $scope.isRowNotEmpty(f);
+                    if (typeof window.isRowNotEmpty === 'function') return window.isRowNotEmpty(f);
+                    for (var i = 0; i < (columns || []).length; i++) {
+                        var v = f[columns[i]];
+                        if (v !== undefined && v !== null && v.toString().trim() !== '') return true;
+                    }
+                    return false;
+                };
+
+                // Forzar blur de cualquier campo activo para que tome los últimos datos editados
+                if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                    document.activeElement.blur();
+                }
+
+                // Encontrar valores globales por defecto en la tabla para auto-completar filas que no los tengan
+                var globalFecha = '';
+                var globalMedico = '';
+                var globalCm = '';
+                var globalProf = '';
+
+                ($scope.lista || []).forEach(function (f) {
+                    if (!globalFecha && f.fecha && f.fecha.trim() !== '') globalFecha = f.fecha.trim();
+                    if (!globalMedico && f.medico && f.medico.trim() !== '') globalMedico = f.medico.trim();
+                    if (!globalCm && f.cm && f.cm.toString().trim() !== '') globalCm = f.cm.toString().trim();
+                    if (!globalProf && f.prof && f.prof.trim() !== '') globalProf = f.prof.trim();
+                });
+
+                // Auto-heredar fecha y médico/cm a las filas activas que no los tengan
+                ($scope.lista || []).forEach(function (fila) {
+                    if (filaNoVacia(fila)) {
+                        if (!fila.fecha && globalFecha) fila.fecha = globalFecha;
+                        if (!fila.medico && globalMedico) fila.medico = globalMedico;
+                        if (!fila.cm && globalCm) fila.cm = globalCm;
+                        if (!fila.prof && globalProf) fila.prof = globalProf;
+                    }
+                });
+
                 var filasAProcesar = $scope.lista.filter(function (fila) {
-                    return fila.fecha || fila.medico || fila.cm || fila.cod_1;
+                    return filaNoVacia(fila);
                 });
 
                 if (filasAProcesar.length === 0) {
@@ -2965,7 +3312,7 @@
 
                 $scope.lista.forEach(function (fila, index) {
                     // Verificar si está vacía
-                    if (!(fila.fecha || fila.medico || fila.cm || fila.cod_1)) return;
+                    if (!filaNoVacia(fila)) return;
 
                     var numeroFila = fila.numero || (index + 1);
                     var erroresFila = [];
@@ -3373,39 +3720,62 @@
                     // Fecha: Configurar Flatpickr si es la columna de fecha
                     var fp = null;
                     if (attrs.field === 'fecha') {
-                        fp = flatpickr(element[0], {
-                            dateFormat: "d/m/Y",
-                            allowInput: true,
-                            disableMobile: "true",
-                            clickOpens: false,
-                            onClose: function (selectedDates, dateStr, instance) {
-                                if (!dateStr) return;
-                                
-                                scope.$apply(function () {
-                                    scope.lista[attrs.row][attrs.field] = dateStr;
+                        if (element[0].value === undefined) {
+                            element[0].value = (element.text() ? element.text().trim() : '') || '';
+                        }
+                        try {
+                            fp = flatpickr(element[0], {
+                                dateFormat: "d/m/Y",
+                                allowInput: true,
+                                disableMobile: "true",
+                                clickOpens: false,
+                                defaultDate: (element[0].value && element[0].value.trim() !== '') ? element[0].value : undefined,
+                                onClose: function (selectedDates, dateStr, instance) {
+                                    if (!dateStr) return;
+                                    
+                                    scope.$apply(function () {
+                                        scope.lista[attrs.row][attrs.field] = dateStr;
 
-                                    if (dateStr.length >= 6) {
-                                        var parts = dateStr.split(/[\/\-\.]/);
-                                        if (parts.length === 3) {
-                                            var day = parseInt(parts[0], 10);
-                                            var month = parseInt(parts[1], 10) - 1;
-                                            var year = parseInt(parts[2], 10);
-                                            if (year < 100) year += 2000;
+                                        if (dateStr.length >= 6) {
+                                            var parts = dateStr.split(/[\/\-\.]/);
+                                            if (parts.length === 3) {
+                                                var day = parseInt(parts[0], 10);
+                                                var month = parseInt(parts[1], 10) - 1;
+                                                var year = parseInt(parts[2], 10);
+                                                if (year < 100) year += 2000;
 
-                                            var finalStr = ('0' + day).slice(-2) + '/' + ('0' + (month + 1)).slice(-2) + '/' + year;
-                                            scope.lista[attrs.row][attrs.field] = finalStr;
+                                                var finalStr = ('0' + day).slice(-2) + '/' + ('0' + (month + 1)).slice(-2) + '/' + year;
+                                                scope.lista[attrs.row][attrs.field] = finalStr;
 
-                                            var monthNames = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
-                                            scope.lista[attrs.row]['ano'] = year;
-                                            scope.lista[attrs.row]['mes'] = monthNames[month] || parts[1];
+                                                var monthNames = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+                                                scope.lista[attrs.row]['ano'] = year;
+                                                scope.lista[attrs.row]['mes'] = monthNames[month] || parts[1];
 
-                                            var dateObj = new Date(year, month, day, 12, 0, 0);
-                                            if (typeof getEpidemiologicalWeek === 'function') {
-                                                scope.lista[attrs.row]['se'] = getEpidemiologicalWeek(dateObj);
+                                                var dateObj = new Date(year, month, day, 12, 0, 0);
+                                                if (typeof getEpidemiologicalWeek === 'function') {
+                                                    scope.lista[attrs.row]['se'] = getEpidemiologicalWeek(dateObj);
+                                                }
                                             }
                                         }
-                                    }
-                                });
+                                    });
+                                }
+                            });
+                        } catch (e) {
+                            console.warn("Flatpickr init warning:", e);
+                        }
+                    }
+
+                    // Identidad (DNI): Auto-disparar consulta al completar o pegar los 13 dígitos
+                    if (attrs.field === 'identidad') {
+                        var _identidadInputTimer = null;
+                        element.bind('input paste', function () {
+                            var val = element.text().trim();
+                            var clean = val.replace(/\D/g, '');
+                            if (clean.length === 13) {
+                                clearTimeout(_identidadInputTimer);
+                                _identidadInputTimer = setTimeout(function () {
+                                    element.trigger('blur');
+                                }, 120);
                             }
                         });
                     }
@@ -3559,6 +3929,8 @@
                                         scope.lista[attrs.row]['identidad'] = '';
                                         scope.lista[attrs.row]['nombre_paciente'] = '';
                                         scope.lista[attrs.row]['fecha_nacimiento'] = '';
+                                        scope.lista[attrs.row]['telefono'] = '';
+                                        scope.lista[attrs.row]['etnia'] = 'MESTIZO';
                                         scope.lista[attrs.row]['sexo'] = '';
                                         scope.lista[attrs.row]['edad'] = '';
                                         scope.lista[attrs.row]['tipo'] = '';
@@ -3595,6 +3967,14 @@
                                                             }
                                                             scope.lista[attrs.row]['fecha_nacimiento'] = fn;
                                                         }
+                                                        if (res.telefono) {
+                                                            scope.lista[attrs.row]['telefono'] = res.telefono;
+                                                        }
+                                                        if (res.etnia) {
+                                                            scope.lista[attrs.row]['etnia'] = res.etnia.toUpperCase();
+                                                        } else if (!scope.lista[attrs.row]['etnia']) {
+                                                            scope.lista[attrs.row]['etnia'] = 'MESTIZO';
+                                                        }
                                                         if (res.sexo) {
                                                             var sx = res.sexo.toUpperCase();
                                                             if (sx === 'FEMENINO' || sx === 'MUJER' || sx === 'F' || sx === 'M') sx = 'M';
@@ -3617,6 +3997,12 @@
                                                         scope.marcarModificado();
                                                     });
 
+                                                    var badgeTitle = '✅ Paciente encontrado';
+                                                    if (res.origen === 'snvs') badgeTitle = '⚡ SNVS: ' + (res.nombre_paciente || 'Paciente');
+                                                    else if (res.origen === 'pacientes') badgeTitle = '👤 BD Paciente: ' + (res.nombre_paciente || 'Paciente');
+                                                    else if (res.origen === 'notificaciones_svs') badgeTitle = '📋 SVS: ' + (res.nombre_paciente || 'Paciente');
+                                                    else if (res.origen === 'registros_globales') badgeTitle = '📁 Histórico: ' + (res.nombre_paciente || 'Paciente');
+
                                                     const Toast = Swal.mixin({
                                                         toast: true,
                                                         position: 'top-end',
@@ -3625,7 +4011,7 @@
                                                     });
                                                     Toast.fire({
                                                         icon: 'success',
-                                                        title: (res.origen === 'snvs' ? '⚡ SNVS: ' : '✅ ') + (res.nombre_paciente || 'Paciente encontrado')
+                                                        title: badgeTitle
                                                     });
                                                 }
                                             }
@@ -3785,12 +4171,10 @@
                                     var diagKey = 'diagnostico_' + numero;
                                     var codigo = text.trim();
                                     if (codigo) {
-                                        var diagEncontrado = (scope.diagnosticosList || []).find(function (d) {
-                                            return d.codigo == codigo;
-                                        });
+                                        var textoPatologia = scope.resolverTextoDiagnostico ? scope.resolverTextoDiagnostico(codigo) : null;
 
-                                        if (diagEncontrado) {
-                                            scope.lista[attrs.row][diagKey] = diagEncontrado.patologia;
+                                        if (textoPatologia) {
+                                            scope.lista[attrs.row][diagKey] = textoPatologia;
                                         } else {
                                             // Diagnóstico no encontrado - Mostrar alerta
                                             scope.lista[attrs.row][diagKey] = 'DIAGNOSTICO NO EXISTE';

@@ -82,9 +82,49 @@ class RegistroGlobal extends Model
         return $date->format('d-m-Y');
     }
 
+    public function setFechaAttribute($value)
+    {
+        if (empty($value)) {
+            $this->attributes['fecha'] = null;
+            return;
+        }
+        try {
+            if (is_string($value) && str_contains($value, '/')) {
+                $p = explode('/', $value);
+                if (count($p) === 3) {
+                    $this->attributes['fecha'] = sprintf('%04d-%02d-%02d', (int)$p[2], (int)$p[1], (int)$p[0]);
+                    return;
+                }
+            }
+            $this->attributes['fecha'] = \Carbon\Carbon::parse($value)->format('Y-m-d');
+        } catch (\Throwable $e) {
+            $this->attributes['fecha'] = null;
+        }
+    }
+
+    public function setFechaNacimientoAttribute($value)
+    {
+        if (empty($value)) {
+            $this->attributes['fecha_nacimiento'] = null;
+            return;
+        }
+        try {
+            if (is_string($value) && str_contains($value, '/')) {
+                $p = explode('/', $value);
+                if (count($p) === 3) {
+                    $this->attributes['fecha_nacimiento'] = sprintf('%04d-%02d-%02d', (int)$p[2], (int)$p[1], (int)$p[0]);
+                    return;
+                }
+            }
+            $this->attributes['fecha_nacimiento'] = \Carbon\Carbon::parse($value)->format('Y-m-d');
+        } catch (\Throwable $e) {
+            $this->attributes['fecha_nacimiento'] = null;
+        }
+    }
+
     public function setAttribute($key, $value)
     {
-        $excludedFields = ['fecha', 'created_at', 'updated_at', 'id', 'ano', 'edad', 'numero', 'se'];
+        $excludedFields = ['fecha', 'fecha_nacimiento', 'created_at', 'updated_at', 'id', 'ano', 'edad', 'numero', 'se'];
 
         if (is_string($value) && !in_array($key, $excludedFields) && $value !== null) {
             $value = mb_strtoupper($value, 'UTF-8');

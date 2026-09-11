@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Informes;
 
+use App\Exports\MorbilidadExport;
 use App\Http\Controllers\Controller;
 use App\Models\RegistroGlobal;
 use App\Traits\InformesHelperTrait;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 
 class MorbilidadController extends Controller
 {
@@ -33,6 +35,37 @@ class MorbilidadController extends Controller
         $jornada = $request->input('jornada', 'TODAS') ?: 'TODAS';
         $jornadas = RegistroGlobal::distinct()->whereNotNull('jornada')->where('jornada', '!=', '')->pluck('jornada');
 
+        $data = $this->calculateMorbilidadData($ano, $mes, $jornada);
+        $finalData = $data['finalData'];
+        $totalGeneral = $data['totalGeneral'];
+
+        if ($request->ajax()) {
+            return view('informes.morbilidad_content', compact('anos', 'meses', 'jornadas', 'ano', 'mes', 'jornada', 'finalData', 'totalGeneral'));
+        }
+        return view('informes.morbilidad', compact('anos', 'meses', 'jornadas', 'ano', 'mes', 'jornada', 'finalData', 'totalGeneral'));
+    }
+
+    public function export(Request $request)
+    {
+        $helperData = $this->getAnosMesesDisponiblesInformes();
+        $ano = $request->input('ano', $helperData['anoDefault']);
+        $mes = $request->input('mes', '');
+        if (empty($mes)) {
+            $mes = $this->resolverMesPorDefecto($ano);
+        }
+        $jornada = $request->input('jornada', 'TODAS') ?: 'TODAS';
+
+        $data = $this->calculateMorbilidadData($ano, $mes, $jornada);
+
+        $mesClean = str_replace(['/', '\\', ' '], '_', $mes);
+        $jornadaClean = ($jornada !== 'TODAS') ? '_' . str_replace(['/', '\\', ' '], '_', $jornada) : '';
+        $filename = 'Reporte_Morbilidad_' . ($mesClean ?: 'ANUAL') . '_' . $ano . $jornadaClean . '.xlsx';
+
+        return Excel::download(new MorbilidadExport($data['finalData'], $data['totalGeneral'], $ano, $mes, $jornada), $filename);
+    }
+
+    public function calculateMorbilidadData($ano, $mes, $jornada): array
+    {
         $rowsDef = $this->getRowsDefinition();
 
         // Consulta base directamente desde RegistroGlobal
@@ -196,10 +229,10 @@ class MorbilidadController extends Controller
             ];
         }
 
-        if ($request->ajax()) {
-            return view('informes.morbilidad_content', compact('anos', 'meses', 'jornadas', 'ano', 'mes', 'jornada', 'finalData', 'totalGeneral'));
-        }
-        return view('informes.morbilidad', compact('anos', 'meses', 'jornadas', 'ano', 'mes', 'jornada', 'finalData', 'totalGeneral'));
+        return [
+            'finalData' => $finalData,
+            'totalGeneral' => $totalGeneral,
+        ];
     }
 
     /**

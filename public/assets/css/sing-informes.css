@@ -214,17 +214,17 @@ header p {
   background: var(--bg-subtle) !important;
   border-bottom: 1px solid var(--border-color) !important;
   flex-shrink: 0 !important;
-  padding: 0.5rem 0.75rem !important;
+  padding: 0.55rem 0.9rem !important;
   display: flex !important;
   align-items: center !important;
   flex-wrap: wrap !important;
-  gap: 0.5rem !important;
+  gap: 0.65rem !important;
 }
 
 .filter-select {
-  height: 32px !important;
-  padding: 0 26px 0 10px !important;
-  font-size: 0.75rem !important;
+  height: 36px !important;
+  padding: 0 28px 0 12px !important;
+  font-size: 0.84rem !important;
   font-weight: 600 !important;
   text-transform: uppercase !important;
   border: 1px solid var(--border-color) !important;
@@ -271,8 +271,8 @@ select option {
 
 /* Botones de Acción de Filtros (Fullscreen, Imprimir, Auditar, Excel) */
 .btn-action-fullscreen {
-  width: 32px !important;
-  height: 32px !important;
+  width: 36px !important;
+  height: 36px !important;
   border-radius: 8px !important;
   border: 1px solid var(--border-color) !important;
   background: var(--bg-surface) !important;
@@ -280,7 +280,7 @@ select option {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  font-size: 0.88rem !important;
+  font-size: 0.98rem !important;
   cursor: pointer !important;
   transition: all var(--transition-fast) !important;
   box-shadow: 0 1px 2px rgba(0,0,0,0.06) !important;
@@ -293,8 +293,8 @@ select option {
 }
 
 .btn-action-print {
-  width: 32px !important;
-  height: 32px !important;
+  width: 36px !important;
+  height: 36px !important;
   border-radius: 8px !important;
   border: 1px solid rgba(71, 85, 105, 0.3) !important;
   background: #475569 !important;
@@ -302,7 +302,7 @@ select option {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  font-size: 0.88rem !important;
+  font-size: 0.98rem !important;
   cursor: pointer !important;
   transition: all var(--transition-fast) !important;
   box-shadow: 0 1px 3px rgba(71, 85, 105, 0.2) !important;
@@ -324,8 +324,8 @@ select option {
 }
 
 .btn-action-audit {
-  width: 32px !important;
-  height: 32px !important;
+  width: 36px !important;
+  height: 36px !important;
   border-radius: 8px !important;
   border: none !important;
   background: #f59e0b !important;
@@ -333,7 +333,7 @@ select option {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  font-size: 0.88rem !important;
+  font-size: 0.98rem !important;
   text-decoration: none !important;
   cursor: pointer !important;
   transition: all var(--transition-fast) !important;
@@ -347,26 +347,69 @@ select option {
 }
 
 .btn-action-excel {
-  width: 32px !important;
-  height: 32px !important;
+  width: 36px !important;
+  height: 36px !important;
   border-radius: 8px !important;
-  border: none !important;
-  background: #10b981 !important;
+  border: 1px solid #059669 !important;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
   color: #ffffff !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  font-size: 0.88rem !important;
+  font-size: 1.05rem !important;
   text-decoration: none !important;
   cursor: pointer !important;
-  transition: all var(--transition-fast) !important;
-  box-shadow: 0 2px 4px rgba(16, 185, 129, 0.25) !important;
+  transition: all var(--transition-fast, 0.15s ease) !important;
+  box-shadow: 0 2px 5px rgba(5, 150, 105, 0.35) !important;
+  flex-shrink: 0 !important;
 }
 
 .btn-action-excel:hover {
-  background: #059669 !important;
+  background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
   color: #ffffff !important;
-  transform: translateY(-1px) !important;
+  border-color: #047857 !important;
+  transform: translateY(-1px) scale(1.04) !important;
+  box-shadow: 0 4px 10px rgba(5, 150, 105, 0.45) !important;
+}
+
+.btn-action-excel i {
+  color: #ffffff !important;
+  font-size: 1.08rem !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+[data-theme="dark"] .btn-action-excel {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+  border-color: #10b981 !important;
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.4) !important;
+}
+
+[data-theme="dark"] .btn-action-excel:hover {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.5) !important;
+}
+
+@media (max-width: 1400px) {
+  .filter-container {
+    padding: 0.45rem 0.75rem !important;
+    gap: 0.5rem !important;
+  }
+  .filter-select {
+    height: 32px !important;
+    padding: 0 26px 0 10px !important;
+    font-size: 0.75rem !important;
+  }
+  .btn-action-fullscreen,
+  .btn-action-print,
+  .btn-action-excel,
+  .btn-action-audit {
+    width: 32px !important;
+    height: 32px !important;
+    font-size: 0.88rem !important;
+    border-radius: 8px !important;
+  }
 }
 
 /* ─── TABLA MATRICIAL DE INFORMES (ATENCIONES, TB9, IMPLANTES, ETC.) ────── */
@@ -391,24 +434,24 @@ select option {
   margin-bottom: 0 !important;
 }
 
-.table-container .table th,
-.table-container .table td,
-:is(.informe-page-wrapper, .informe-container-centered, .informe-card-centered, #report-content-container, .filter-container) table.table th,
-:is(.informe-page-wrapper, .informe-container-centered, .informe-card-centered, #report-content-container, .filter-container) table.table td {
+.table-container .table:not(.table-trans2):not(#tb9Table):not(#morbilidadTable):not(#itsTable) th,
+.table-container .table:not(.table-trans2):not(#tb9Table):not(#morbilidadTable):not(#modalMorbilidadTable):not(#itsTable):not(#itsDetailsModal table) td,
+:is(.informe-page-wrapper, .informe-container-centered, .informe-card-centered, #report-content-container, .filter-container) table.table:not(.table-trans2):not(#tb9Table):not(#morbilidadTable):not(#modalMorbilidadTable):not(#itsTable):not(#itsDetailsModal table) th,
+:is(.informe-page-wrapper, .informe-container-centered, .informe-card-centered, #report-content-container, .filter-container) table.table:not(.table-trans2):not(#tb9Table):not(#morbilidadTable):not(#modalMorbilidadTable):not(#itsTable):not(#itsDetailsModal table) td {
   vertical-align: middle !important;
   text-align: center !important;
   border: 1px solid #374151 !important;
-  padding: 5px 8px !important;
-  font-size: 14px !important;
-  line-height: 1.4 !important;
+  padding: 8px 6px !important;
+  font-size: 0.96rem !important;
+  line-height: 1.3 !important;
   color: var(--text-primary) !important;
   background-color: var(--bg-surface) !important;
 }
 
-/* Solo los td de datos (números) en informes — más grandes que el texto de CONCEPTO */
-.table-container table.table tbody td:not(.sticky-col-first),
-:is(.informe-page-wrapper, .informe-container-centered, .informe-card-centered, #report-content-container, .filter-container) table.table tbody td:not(.sticky-col-first) {
-  font-size: 15px !important;
+/* Solo los td de datos (números) en informes — más grandes que el texto de CONCEPTO (excepto tb9, morbilidad, its y modales) */
+.table-container table.table:not(.table-trans2):not(#tb9Table):not(#morbilidadTable):not(#modalMorbilidadTable):not(#itsTable):not(#itsModalTable):not(#itsDetailsModal table) tbody td:not(.sticky-col-first),
+:is(.informe-page-wrapper, .informe-container-centered, .informe-card-centered, #report-content-container, .filter-container) table.table:not(.table-trans2):not(#tb9Table):not(#morbilidadTable):not(#modalMorbilidadTable):not(#itsTable):not(#itsModalTable):not(#itsDetailsModal table) tbody td:not(.sticky-col-first) {
+  font-size: 1.02rem !important;
   font-weight: 600 !important;
 }
 
@@ -422,7 +465,7 @@ thead.thead-premium {
 .thead-premium th {
   background-color: var(--bg-subtle) !important;
   color: var(--text-primary) !important;
-  font-size: 11px !important;
+  font-size: 0.80rem !important;
   font-weight: 700 !important;
   text-transform: uppercase !important;
   position: sticky !important;
@@ -430,6 +473,21 @@ thead.thead-premium {
   z-index: 20 !important;
   border: 1px solid var(--border-color) !important;
   white-space: nowrap !important;
+  user-select: none !important;
+  cursor: default !important;
+  padding: 6px 4px !important;
+}
+
+.cell-clickable {
+  cursor: pointer !important;
+  user-select: none !important;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cell-clickable:hover {
+  background-color: rgba(59, 130, 246, 0.18) !important;
+  color: #60a5fa !important;
+  font-weight: 700 !important;
 }
 
 .thead-premium tr:first-child th,
@@ -460,6 +518,7 @@ thead.thead-premium {
   border-right: 2px solid var(--border-color) !important;
   box-shadow: 2px 0 6px rgba(0, 0, 0, 0.08) !important;
   font-weight: 600 !important;
+  font-size: 0.92rem !important;
   padding-left: 12px !important;
 }
 
@@ -476,16 +535,46 @@ thead.thead-premium {
   background-color: var(--bg-subtle) !important;
   color: var(--color-primary) !important;
   font-weight: 800 !important;
+  font-size: 1.02rem !important;
   border-top: 2px solid var(--color-primary) !important;
   position: sticky !important;
   bottom: 0 !important;
   z-index: 18 !important;
+  padding: 9px 4px !important;
 }
 
 .total-row .sticky-col-first {
   background-color: var(--bg-subtle) !important;
   color: var(--color-primary) !important;
   z-index: 25 !important;
+}
+
+@media (max-width: 1400px) {
+  .table-container .table:not(.table-trans2):not(#tb9Table):not(#morbilidadTable) th,
+  .table-container .table:not(.table-trans2):not(#tb9Table):not(#morbilidadTable):not(#modalMorbilidadTable):not(#itsTable):not(#itsDetailsModal table) td,
+  :is(.informe-page-wrapper, .informe-container-centered, .informe-card-centered, #report-content-container, .filter-container) table.table:not(.table-trans2):not(#tb9Table):not(#morbilidadTable):not(#modalMorbilidadTable):not(#itsTable):not(#itsDetailsModal table) th,
+  :is(.informe-page-wrapper, .informe-container-centered, .informe-card-centered, #report-content-container, .filter-container) table.table:not(.table-trans2):not(#tb9Table):not(#morbilidadTable):not(#modalMorbilidadTable):not(#itsTable):not(#itsDetailsModal table) td {
+    padding: 4px 4px !important;
+    font-size: 0.80rem !important;
+    line-height: 1.2 !important;
+  }
+  .table-container table.table:not(.table-trans2):not(#tb9Table):not(#morbilidadTable):not(#modalMorbilidadTable):not(#itsTable):not(#itsModalTable):not(#itsDetailsModal table) tbody td:not(.sticky-col-first),
+  :is(.informe-page-wrapper, .informe-container-centered, .informe-card-centered, #report-content-container, .filter-container) table.table:not(.table-trans2):not(#tb9Table):not(#morbilidadTable):not(#modalMorbilidadTable):not(#itsTable):not(#itsModalTable):not(#itsDetailsModal table) tbody td:not(.sticky-col-first) {
+    font-size: 0.84rem !important;
+    font-weight: 600 !important;
+  }
+  .thead-premium th {
+    font-size: 0.70rem !important;
+    padding: 3px 2px !important;
+  }
+  .sticky-col-first {
+    font-size: 0.80rem !important;
+    padding-left: 8px !important;
+  }
+  .total-row td {
+    font-size: 0.84rem !important;
+    padding: 4px 2px !important;
+  }
 }
 
 /* ─── TIPOS DE FILA ESPECIALES (alta especificidad para sobrescribir table.table td) ── */
@@ -1615,6 +1704,7 @@ body:has(.atenciones-page-wrapper) .app-footer {
   border-collapse: separate !important;
   border-spacing: 0 !important;
   font-size: 0.86rem !important;
+  border: 1px solid var(--table-border, #7b8b9f) !important;
 }
 
 #atencionesTable thead th {
@@ -1622,7 +1712,10 @@ body:has(.atenciones-page-wrapper) .app-footer {
   color: var(--text-muted) !important;
   font-size: 0.74rem !important;
   font-weight: 700 !important;
-  border-color: var(--border-color) !important;
+  border-color: var(--table-border, #7b8b9f) !important;
+  border-right: 1px solid var(--table-border, #7b8b9f) !important;
+  border-bottom: 1px solid var(--table-border, #7b8b9f) !important;
+  border-top: 1px solid var(--table-border, #7b8b9f) !important;
   padding: 4px 2px !important;
   text-align: center !important;
   vertical-align: middle !important;
@@ -1636,7 +1729,7 @@ body:has(.atenciones-page-wrapper) .app-footer {
   left: 0 !important;
   z-index: 50 !important;
   background: var(--bg-surface) !important;
-  border-right: 2px solid var(--border-color) !important;
+  border-right: 2px solid var(--table-border, #7b8b9f) !important;
   box-shadow: 2px 0 6px rgba(0, 0, 0, 0.08) !important;
 }
 
@@ -1646,6 +1739,8 @@ body:has(.atenciones-page-wrapper) .app-footer {
   font-size: 0.86rem !important;
   font-weight: 400 !important;
   padding: 3px 2px !important;
+  border-right: 1px solid var(--table-border, #7b8b9f) !important;
+  border-bottom: 1px solid var(--table-border, #7b8b9f) !important;
 }
 
 #atencionesTable tbody td.sticky-col-first {
@@ -1653,7 +1748,7 @@ body:has(.atenciones-page-wrapper) .app-footer {
   position: sticky !important;
   z-index: 15 !important;
   background: var(--bg-surface) !important;
-  border-right: 2px solid var(--border-color) !important;
+  border-right: 2px solid var(--table-border, #7b8b9f) !important;
   box-shadow: 2px 0 6px rgba(0, 0, 0, 0.08) !important;
   text-align: left !important;
 }
@@ -1663,7 +1758,13 @@ body:has(.atenciones-page-wrapper) .app-footer {
   position: sticky !important;
   z-index: 35 !important;
   background: var(--bg-subtle) !important;
-  border-right: 2px solid var(--border-color) !important;
+  border-right: 2px solid var(--table-border, #7b8b9f) !important;
+}
+
+#atencionesTable tr.atenciones-total-row td {
+  border-top: 2px solid var(--table-border, #7b8b9f) !important;
+  border-bottom: 2px solid var(--table-border, #7b8b9f) !important;
+  border-right: 1px solid var(--table-border, #7b8b9f) !important;
 }
 
 /* Encabezado vertical de días */
@@ -1716,8 +1817,8 @@ body:has(.atenciones-page-wrapper) .app-footer {
 .bg-week-header {
   background: rgba(59, 130, 246, 0.12) !important;
   color: #60a5fa !important;
-  border-left: 2px solid var(--border-color) !important;
-  border-right: 2px solid var(--border-color) !important;
+  border-left: 2px solid var(--table-border, #7b8b9f) !important;
+  border-right: 2px solid var(--table-border, #7b8b9f) !important;
 }
 
 [data-theme="light"] .bg-week-header {
@@ -1732,8 +1833,8 @@ body:has(.atenciones-page-wrapper) .app-footer {
   font-size: 0.86rem !important;
   text-align: center !important;
   vertical-align: middle !important;
-  border-left: 2px solid var(--border-color) !important;
-  border-right: 2px solid var(--border-color) !important;
+  border-left: 2px solid var(--table-border, #7b8b9f) !important;
+  border-right: 2px solid var(--table-border, #7b8b9f) !important;
 }
 
 [data-theme="light"] .cell-week-subtotal {
@@ -1749,7 +1850,8 @@ body:has(.atenciones-page-wrapper) .app-footer {
   font-size: 0.88rem !important;
   text-align: center !important;
   vertical-align: middle !important;
-  border-left: 2px solid var(--border-color) !important;
+  border-left: 2px solid var(--table-border, #7b8b9f) !important;
+  border-right: 1px solid var(--table-border, #7b8b9f) !important;
 }
 
 [data-theme="light"] .col-mes-total {
@@ -1807,7 +1909,7 @@ tfoot.atenciones-tfoot td {
   position: sticky !important;
   bottom: 0 !important;
   z-index: 25 !important;
-  font-weight: 800 !important;
+  font-weight: 500 !important;
   font-size: 0.86rem !important;
   text-align: center !important;
   vertical-align: middle !important;
@@ -1870,7 +1972,7 @@ tfoot.atenciones-tfoot .col-mes-total {
   background: var(--color-primary, #3b82f6) !important;
   color: #ffffff !important;
   z-index: 26 !important;
-  font-weight: 800 !important;
+  font-weight: 500 !important;
   font-size: 0.92rem !important;
 }
 
@@ -2643,9 +2745,16 @@ html.dark .td-hatched,
   font-weight: 900;
 }
 
-/* Hover Crosshairs */
-#morbilidadTable tbody tr.hover-row > td {
+/* Hover Crosshairs - Excluyendo columna fija para que sea 100% sólida */
+#morbilidadTable tbody tr.hover-row > td:not(.sticky-col-first-v2) {
   background-color: rgba(77, 124, 254, 0.08) !important;
+}
+
+#morbilidadTable tbody tr.hover-row > td.sticky-col-first-v2 {
+  background-color: #e2e8f0 !important;
+}
+[data-theme="dark"] #morbilidadTable tbody tr.hover-row > td.sticky-col-first-v2 {
+  background-color: #17253b !important;
 }
 
 #morbilidadTable .hover-col {
@@ -2673,10 +2782,17 @@ html.dark .td-hatched,
 #sm307Table,
 #morbilidadTable,
 #tb9Table,
+#atencionesTable,
+#at2Table,
+#at2rTable,
+#at2rRsmTable,
+#mainTable,
+#implantesTable,
+#consolidadoTable,
 .sing-table-excel {
   border-collapse: separate !important;
   border-spacing: 0 !important;
-  border: 1px solid var(--border-color, #334155) !important;
+  border: 1px solid var(--table-border, #7b8b9f) !important;
 }
 
 .table th,
@@ -2697,19 +2813,325 @@ html.dark .td-hatched,
 #sm307Table td,
 #tb9Table th,
 #tb9Table td,
+#atencionesTable th,
+#atencionesTable td,
+#at2Table th,
+#at2Table td,
+#at2rTable th,
+#at2rTable td,
+#at2rRsmTable th,
+#at2rRsmTable td,
+#mainTable th,
+#mainTable td,
+#implantesTable th,
+#implantesTable td,
+#consolidadoTable th,
+#consolidadoTable td,
 .sing-table-excel th,
 .sing-table-excel td {
-  border-right: 1px solid var(--border-color, #334155) !important;
-  border-bottom: 1px solid var(--border-color, #334155) !important;
+  border-right: 1px solid var(--table-border, #7b8b9f) !important;
+  border-bottom: 1px solid var(--table-border, #7b8b9f) !important;
 }
 
-/* Modals High Elevation & Distinct Contrast across ALL reports */
+/* TB9 Fixed First Column Header & Content Non-Bold */
+#tb9Table thead th.sticky-col-first {
+  position: sticky !important;
+  left: 0 !important;
+  top: 0 !important;
+  z-index: 40 !important;
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  box-shadow: 2px 0 6px rgba(0, 0, 0, 0.12) !important;
+  width: 180px !important;
+  min-width: 170px !important;
+}
+
+#tb9Table tbody td.sticky-col-first {
+  position: sticky !important;
+  left: 0 !important;
+  z-index: 15 !important;
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  font-size: 0.92rem !important;
+  font-weight: 600 !important;
+  padding: 8px 12px !important;
+  width: 180px !important;
+  min-width: 170px !important;
+  box-shadow: 2px 0 6px rgba(0, 0, 0, 0.08) !important;
+}
+
+#tb9Table tbody td,
+#tb9Table tbody th {
+  font-size: 0.98rem !important;
+  font-weight: 500 !important;
+  padding: 8px 3px !important;
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+
+#tb9Table tbody tr.total-row td {
+  font-size: 1.02rem !important;
+  font-weight: 700 !important;
+  padding: 9px 3px !important;
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+
+@media (max-width: 1400px) {
+  #tb9Table thead th.sticky-col-first {
+    width: 140px !important;
+    min-width: 135px !important;
+  }
+  #tb9Table tbody td.sticky-col-first {
+    width: 140px !important;
+    min-width: 135px !important;
+    font-size: 0.81rem !important;
+    font-weight: 600 !important;
+    padding: 4px 8px !important;
+  }
+  #tb9Table tbody td,
+  #tb9Table tbody th {
+    font-size: 0.78rem !important;
+    font-weight: 400 !important;
+    padding: 4px 1px !important;
+  }
+  #tb9Table tbody tr.total-row td {
+    font-size: 0.78rem !important;
+    font-weight: 500 !important;
+    padding: 4px 1px !important;
+  }
+}
+
+/* ==========================================================================
+   MODAL ARCHITECTURE & DRILLDOWN TABLES (Dual 1920x1080 & 1366x768 Scaling)
+   ========================================================================== */
 .modal-content {
   background-color: var(--modal-bg, #1e293b) !important;
   color: var(--text-primary) !important;
   border: 1px solid var(--modal-border, rgba(255, 255, 255, 0.22)) !important;
   box-shadow: var(--modal-shadow, 0 30px 60px -12px rgba(0, 0, 0, 0.85)) !important;
   border-radius: var(--radius-md, 12px) !important;
+}
+
+.modal-dialog.modal-xl {
+  max-width: 95vw !important;
+  width: 1380px !important;
+}
+
+.modal-header {
+  padding: 0.65rem 1.25rem !important;
+  background-color: var(--bg-subtle) !important;
+  border-bottom: 1px solid var(--border-color) !important;
+}
+
+.modal-title {
+  font-size: 1.05rem !important;
+  font-weight: 700 !important;
+  color: var(--text-primary) !important;
+}
+
+.modal .badge {
+  font-size: 0.78rem !important;
+  padding: 3px 8px !important;
+}
+
+.modal .input-group-sm {
+  width: 280px !important;
+  height: 34px !important;
+}
+
+.modal .input-group-sm .input-group-text,
+.modal .input-group-sm .form-control {
+  height: 34px !important;
+  font-size: 0.84rem !important;
+}
+
+.modal .btn-close,
+.modal .btn-icon {
+  width: 32px !important;
+  height: 32px !important;
+}
+
+.modal-footer {
+  padding: 0.6rem 1.25rem !important;
+  background-color: var(--bg-subtle) !important;
+  border-top: 1px solid var(--border-color) !important;
+}
+
+.modal-footer .btn {
+  font-size: 0.84rem !important;
+  height: 32px !important;
+  padding: 0 16px !important;
+}
+
+/* Tablas dentro de Modales (Morbilidad, ITS, SM107, SM307, TRANS2, Alerta, etc.) */
+:is(.modal, .modal-body) table.table,
+#modalMorbilidadTable,
+#itsModalTable,
+#modalSm307Table,
+#modalTrans2Table,
+#modalAlertaTable,
+#detailsModal table {
+  font-size: 0.92rem !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  width: 100% !important;
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+}
+
+:is(.modal, .modal-body) table.table thead th,
+#modalMorbilidadTable thead th,
+#itsModalTable thead th,
+#modalSm307Table thead th,
+#modalTrans2Table thead th,
+#modalAlertaTable thead th,
+#detailsModal table thead th {
+  padding: 7px 8px !important;
+  font-size: 0.80rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  background-color: var(--bg-subtle) !important;
+  color: var(--text-muted) !important;
+  border-bottom: 2px solid var(--border-color) !important;
+  border-right: 1px solid var(--border-color) !important;
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 10 !important;
+}
+
+:is(.modal, .modal-body) table.table tbody tr,
+#modalMorbilidadTable tbody tr,
+#itsModalTable tbody tr,
+#modalSm307Table tbody tr,
+#modalTrans2Table tbody tr,
+#modalAlertaTable tbody tr,
+#detailsModal table tbody tr {
+  height: 28px !important;
+  border-bottom: 1px solid var(--border-color) !important;
+}
+
+:is(.modal, .modal-body) table.table tbody td,
+#modalMorbilidadTable tbody td,
+#itsModalTable tbody td,
+#modalSm307Table tbody td,
+#modalTrans2Table tbody td,
+#modalAlertaTable tbody td,
+#detailsModal table tbody td {
+  padding: 6px 8px !important;
+  font-size: 0.90rem !important;
+  font-weight: 500 !important;
+  vertical-align: middle !important;
+  border-right: 1px solid var(--border-color) !important;
+  border-bottom: 1px solid var(--border-color) !important;
+  color: var(--text-primary) !important;
+  line-height: 1.35 !important;
+}
+
+:is(.modal, .modal-body) table.table .badge,
+#modalMorbilidadTable .badge,
+#itsModalTable .badge,
+#modalSm307Table .badge,
+#modalTrans2Table .badge,
+#modalAlertaTable .badge,
+#detailsModal table .badge {
+  font-size: 0.74rem !important;
+  padding: 2px 6px !important;
+}
+
+#tb9Table tbody tr.total-row td.sticky-col-first {
+  font-weight: 600 !important;
+  text-align: left !important;
+}
+
+@media (max-width: 1400px) {
+  .modal-dialog.modal-xl {
+    width: 1150px !important;
+    max-width: 96vw !important;
+  }
+  .modal-header {
+    padding: 0.4rem 0.85rem !important;
+  }
+  .modal-title {
+    font-size: 0.88rem !important;
+  }
+  .modal .badge {
+    font-size: 0.68rem !important;
+    padding: 2px 6px !important;
+  }
+  .modal .input-group-sm {
+    width: 220px !important;
+    height: 28px !important;
+  }
+  .modal .input-group-sm .input-group-text,
+  .modal .input-group-sm .form-control {
+    height: 28px !important;
+    font-size: 0.75rem !important;
+  }
+  .modal .btn-close,
+  .modal .btn-icon {
+    width: 28px !important;
+    height: 28px !important;
+  }
+  .modal-footer {
+    padding: 0.35rem 0.85rem !important;
+    font-size: 0.72rem !important;
+  }
+  .modal-footer .btn {
+    font-size: 0.74rem !important;
+    height: 26px !important;
+    padding: 0 12px !important;
+  }
+  :is(.modal, .modal-body) table.table,
+  #modalMorbilidadTable,
+  #itsModalTable,
+  #modalSm307Table,
+  #modalTrans2Table,
+  #modalAlertaTable,
+  #detailsModal table {
+    font-size: 0.74rem !important;
+  }
+  :is(.modal, .modal-body) table.table thead th,
+  #modalMorbilidadTable thead th,
+  #itsModalTable thead th,
+  #modalSm307Table thead th,
+  #modalTrans2Table thead th,
+  #modalAlertaTable thead th,
+  #detailsModal table thead th {
+    padding: 3px 4px !important;
+    font-size: 0.67rem !important;
+  }
+  :is(.modal, .modal-body) table.table tbody tr,
+  #modalMorbilidadTable tbody tr,
+  #itsModalTable tbody tr,
+  #modalSm307Table tbody tr,
+  #modalTrans2Table tbody tr,
+  #modalAlertaTable tbody tr,
+  #detailsModal table tbody tr {
+    height: 23px !important;
+    line-height: 23px !important;
+  }
+  :is(.modal, .modal-body) table.table tbody td,
+  #modalMorbilidadTable tbody td,
+  #itsModalTable tbody td,
+  #modalSm307Table tbody td,
+  #modalTrans2Table tbody td,
+  #modalAlertaTable tbody td,
+  #detailsModal table tbody td {
+    padding: 3px 4px !important;
+    font-size: 0.72rem !important;
+    line-height: 1.2 !important;
+  }
+  :is(.modal, .modal-body) table.table .badge,
+  #modalMorbilidadTable .badge,
+  #itsModalTable .badge,
+  #modalSm307Table .badge,
+  #modalTrans2Table .badge,
+  #modalAlertaTable .badge,
+  #detailsModal table .badge {
+    font-size: 0.65rem !important;
+    padding: 1px 4px !important;
+  }
 }
 
 /* ==========================================================================
@@ -2761,17 +3183,19 @@ html.dark .td-hatched,
 }
 
 #morbilidadTable thead tr:first-child th.th-rango-box {
-  border: 1.5px solid var(--morb-rango-border) !important;
-  box-shadow: inset 0 0 0 0.5px var(--morb-rango-border) !important;
+  border: 1px solid var(--morb-rango-border) !important;
+  box-shadow: none !important;
   background-color: var(--morb-rango-hdr-bg) !important;
   color: var(--morb-rango-border) !important;
   font-weight: 800 !important;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.3px;
 }
 
 #morbilidadTable .th-hom {
   background-color: var(--morb-hom-bg) !important;
   color: #2563eb !important;
+  font-size: 0.78rem !important;
+  padding: 3px 2px !important;
 }
 [data-theme="dark"] #morbilidadTable .th-hom {
   color: #60a5fa !important;
@@ -2780,6 +3204,8 @@ html.dark .td-hatched,
 #morbilidadTable .th-muj {
   background-color: var(--morb-muj-bg) !important;
   color: #e11d48 !important;
+  font-size: 0.78rem !important;
+  padding: 3px 2px !important;
 }
 [data-theme="dark"] #morbilidadTable .th-muj {
   color: #fb7185 !important;
@@ -2788,6 +3214,8 @@ html.dark .td-hatched,
 #morbilidadTable thead tr:nth-child(3) th {
   background-color: var(--morb-ns-bg) !important;
   color: var(--text-muted, #64748b) !important;
+  font-size: 0.78rem !important;
+  padding: 2px 2px !important;
 }
 [data-theme="dark"] #morbilidadTable thead tr:nth-child(3) th {
   color: #94a3b8 !important;
@@ -2795,25 +3223,52 @@ html.dark .td-hatched,
 
 #morbilidadTable thead tr:last-child th {
   border-bottom: 2px solid var(--morb-rango-border) !important;
-  box-shadow: inset 0 -2px 0 var(--morb-rango-border) !important;
+  box-shadow: none !important;
 }
 
-#morbilidadTable .th-rango-start,
-#morbilidadTable .td-rango-start {
-  border-left: 1.5px solid var(--morb-rango-border) !important;
-  box-shadow: inset 1.5px 0 0 var(--morb-rango-border) !important;
+#morbilidadTable tbody tr:first-child td {
+  border-top: none !important;
 }
 
-#morbilidadTable .th-rango-end,
-#morbilidadTable .td-rango-end {
-  border-right: 1.5px solid var(--morb-rango-border) !important;
-  box-shadow: inset -1.5px 0 0 var(--morb-rango-border) !important;
+#morbilidadTable th.th-rango-end,
+#morbilidadTable td.td-rango-end,
+[data-theme="dark"] #morbilidadTable th.th-rango-end,
+[data-theme="dark"] #morbilidadTable td.td-rango-end,
+[data-theme="light"] #morbilidadTable th.th-rango-end,
+[data-theme="light"] #morbilidadTable td.td-rango-end {
+  border-right: 2px solid var(--morb-rango-border) !important;
+}
+
+#morbilidadTable th.th-rango-start,
+#morbilidadTable td.td-rango-start,
+[data-theme="dark"] #morbilidadTable th.th-rango-start,
+[data-theme="dark"] #morbilidadTable td.td-rango-start,
+[data-theme="light"] #morbilidadTable th.th-rango-start,
+[data-theme="light"] #morbilidadTable td.td-rango-start {
+  border-left: none !important;
 }
 
 #morbilidadTable th.sticky-col-first-v2,
 #morbilidadTable td.sticky-col-first-v2 {
   border-right: 2px solid var(--morb-rango-border) !important;
-  box-shadow: inset -2px 0 0 var(--morb-rango-border), 3px 0 6px rgba(0, 0, 0, 0.15) !important;
+  box-shadow: 2px 0 5px rgba(0, 0, 0, 0.12) !important;
+  width: 210px !important;
+  min-width: 195px !important;
+  max-width: 230px !important;
+  font-size: 0.86rem !important;
+  padding: 0 8px !important;
+  line-height: 1.3 !important;
+}
+
+#morbilidadTable tbody td {
+  font-size: 0.88rem !important;
+  font-weight: 500 !important;
+  padding: 0 !important;
+  height: 25px !important;
+  line-height: 25px !important;
+  font-variant-numeric: tabular-nums;
+  text-align: center !important;
+  vertical-align: middle !important;
 }
 
 #morbilidadTable .th-suma,
@@ -2822,16 +3277,101 @@ html.dark .td-hatched,
   color: #fff !important;
   border-left: 2px solid var(--morb-rango-border) !important;
   border-right: 2px solid var(--morb-rango-border) !important;
-  box-shadow: inset 2px 0 0 var(--morb-rango-border), inset -2px 0 0 var(--morb-rango-border) !important;
+  width: 65px !important;
+  min-width: 60px !important;
+  font-size: 0.88rem !important;
+  font-weight: 600 !important;
+  padding: 0 3px !important;
+  height: 25px !important;
+  line-height: 25px !important;
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+
+#morbilidadTable tfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 60;
+}
+
+#morbilidadTable tfoot .sticky-col-first-v2 {
+  background-color: #1e1b4b !important;
+  color: #fff !important;
+  font-size: 0.88rem !important;
+  font-weight: 700 !important;
+  height: 27px !important;
+  line-height: 27px !important;
+  border-top: 2px solid var(--morb-rango-border) !important;
+  border-bottom: 2.5px solid var(--morb-rango-border) !important;
+  border-right: 2px solid var(--morb-rango-border) !important;
+  box-shadow: inset 0 -2px 0 var(--morb-rango-border), 2px 0 5px rgba(0, 0, 0, 0.2) !important;
+}
+[data-theme="dark"] #morbilidadTable tfoot .sticky-col-first-v2 {
+  background-color: #0f172a !important;
+  color: #fff !important;
 }
 
 #morbilidadTable tfoot td {
   border-top: 2px solid var(--morb-rango-border) !important;
+  border-bottom: 2.5px solid var(--morb-rango-border) !important;
+  box-shadow: inset 0 -2px 0 var(--morb-rango-border) !important;
   background-color: #0f172a !important;
   color: #fff !important;
+  font-size: 0.88rem !important;
+  font-weight: 700 !important;
+  padding: 0 !important;
+  height: 27px !important;
+  line-height: 27px !important;
+  font-variant-numeric: tabular-nums;
+  text-align: center !important;
+  vertical-align: middle !important;
 }
 [data-theme="dark"] #morbilidadTable tfoot td {
   background-color: #030712 !important;
+}
+
+#morbilidadTable tfoot td.td-rango-end {
+  border-right: 2px solid var(--morb-rango-border) !important;
+}
+
+@media (max-width: 1400px) {
+  #morbilidadTable .th-hom,
+  #morbilidadTable .th-muj,
+  #morbilidadTable thead tr:nth-child(3) th {
+    font-size: 0.68rem !important;
+    padding: 1px 1px !important;
+  }
+  #morbilidadTable th.sticky-col-first-v2,
+  #morbilidadTable td.sticky-col-first-v2 {
+    width: 175px !important;
+    min-width: 160px !important;
+    font-size: 0.78rem !important;
+    padding: 0 6px !important;
+  }
+  #morbilidadTable tbody td {
+    font-size: 0.82rem !important;
+    font-weight: 400 !important;
+    height: 22px !important;
+    line-height: 22px !important;
+  }
+  #morbilidadTable .th-suma,
+  #morbilidadTable .td-suma {
+    width: 58px !important;
+    min-width: 52px !important;
+    font-size: 0.84rem !important;
+    height: 22px !important;
+    line-height: 22px !important;
+  }
+  #morbilidadTable tfoot .sticky-col-first-v2 {
+    font-size: 0.78rem !important;
+    height: 23px !important;
+    line-height: 23px !important;
+  }
+  #morbilidadTable tfoot td {
+    font-size: 0.84rem !important;
+    height: 23px !important;
+    line-height: 23px !important;
+  }
 }
 
 #morbilidadTable tbody td.col-rango-alt {
@@ -2854,175 +3394,6 @@ html.dark .td-hatched,
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25) !important;
 }
 
-
-/* ==========================================================================
-   ITS REPORT AGE & POPULATION GROUP BOXES & SEPARATORS (100% OPAQUE)
-   ========================================================================== */
-:root {
-  --its-border-internal: #cbd5e1;
-  --its-group-border: #0284c7;
-  --its-hdr-edad-bg: #e0f2fe;
-  --its-hdr-pop-bg: #f3e8ff;
-  --its-hdr-diag-bg: #e0f7fa;
-  --its-hdr-sex-bg: #ecfdf5;
-  --its-diag-col-bg: #f1f5f9;
-  --its-alt-bg: #f8fafc;
-  --its-alt-hover: #f1f5f9;
-}
-
-[data-theme="dark"] {
-  --its-border-internal: rgba(255, 255, 255, 0.12);
-  --its-group-border: #38bdf8;
-  --its-hdr-edad-bg: #0f2b48;
-  --its-hdr-pop-bg: #281b3d;
-  --its-hdr-diag-bg: #0d2830;
-  --its-hdr-sex-bg: #0d2d22;
-  --its-diag-col-bg: #172338;
-  --its-alt-bg: #0c1524;
-  --its-alt-hover: #121e33;
-}
-
-#itsTable {
-  border-collapse: separate !important;
-  border-spacing: 0 !important;
-  background-color: var(--bg-surface, #ffffff);
-}
-
-#itsTable th,
-#itsTable td {
-  border: 1px solid var(--its-border-internal) !important;
-  background-clip: padding-box !important;
-  box-sizing: border-box;
-}
-
-#itsTable thead {
-  position: sticky;
-  top: 0;
-  z-index: 50;
-}
-
-#itsTable thead tr:first-child th.th-section-diag {
-  border: 1.5px solid var(--its-group-border) !important;
-  box-shadow: inset 0 0 0 0.5px var(--its-group-border) !important;
-  background-color: var(--its-hdr-diag-bg) !important;
-  color: var(--text-primary) !important;
-  font-weight: 800 !important;
-}
-
-#itsTable thead tr:first-child th.th-section-sex {
-  border: 1.5px solid var(--its-group-border) !important;
-  box-shadow: inset 0 0 0 0.5px var(--its-group-border) !important;
-  background-color: var(--its-hdr-sex-bg) !important;
-  color: var(--text-primary) !important;
-  font-weight: 800 !important;
-}
-
-#itsTable thead tr:first-child th.th-section-edad {
-  border: 1.5px solid var(--its-group-border) !important;
-  box-shadow: inset 0 0 0 0.5px var(--its-group-border) !important;
-  background-color: var(--its-hdr-edad-bg) !important;
-  color: var(--its-group-border) !important;
-  font-weight: 800 !important;
-  letter-spacing: 0.5px;
-}
-
-#itsTable thead tr:first-child th.th-section-pop {
-  border: 1.5px solid var(--its-group-border) !important;
-  box-shadow: inset 0 0 0 0.5px var(--its-group-border) !important;
-  background-color: var(--its-hdr-pop-bg) !important;
-  color: var(--text-primary) !important;
-  font-weight: 800 !important;
-}
-
-#itsTable thead tr:nth-child(2) th.th-age-group {
-  border-top: 1.5px solid var(--its-group-border) !important;
-  border-left: 1.5px solid var(--its-group-border) !important;
-  border-right: 1.5px solid var(--its-group-border) !important;
-  background-color: var(--its-hdr-edad-bg) !important;
-  color: var(--its-group-border) !important;
-  font-weight: 800 !important;
-}
-
-#itsTable thead tr:nth-child(2) th.th-pop-group {
-  border-top: 1.5px solid var(--its-group-border) !important;
-  border-left: 1.5px solid var(--its-group-border) !important;
-  border-right: 1.5px solid var(--its-group-border) !important;
-  background-color: var(--its-hdr-pop-bg) !important;
-  color: var(--text-primary) !important;
-  font-weight: 700 !important;
-}
-
-#itsTable thead tr:last-child th {
-  border-bottom: 2px solid var(--its-group-border) !important;
-  box-shadow: inset 0 -2px 0 var(--its-group-border) !important;
-  background-color: var(--bg-surface, #ffffff) !important;
-  color: var(--text-muted, #64748b) !important;
-}
-[data-theme="dark"] #itsTable thead tr:last-child th {
-  background-color: #0b1320 !important;
-  color: #94a3b8 !important;
-}
-
-#itsTable .th-group-start,
-#itsTable .td-group-start {
-  border-left: 1.5px solid var(--its-group-border) !important;
-  box-shadow: inset 1.5px 0 0 var(--its-group-border) !important;
-}
-
-#itsTable .th-group-end,
-#itsTable .td-group-end {
-  border-right: 1.5px solid var(--its-group-border) !important;
-  box-shadow: inset -1.5px 0 0 var(--its-group-border) !important;
-}
-
-#itsTable .sticky-col-first {
-  position: sticky;
-  left: 0;
-  z-index: 30 !important;
-  background-color: var(--its-diag-col-bg) !important;
-  color: var(--text-primary, #1e293b) !important;
-  border-right: 2px solid var(--its-group-border) !important;
-  box-shadow: inset -2px 0 0 var(--its-group-border), 3px 0 6px rgba(0, 0, 0, 0.15) !important;
-}
-[data-theme="dark"] #itsTable .sticky-col-first {
-  color: #f8fafc !important;
-}
-
-#itsTable tbody .sticky-col-first {
-  background-color: var(--bg-surface, #fff) !important;
-  color: var(--text-primary, #1e293b) !important;
-}
-[data-theme="dark"] #itsTable tbody .sticky-col-first {
-  background-color: #0b1120 !important;
-  color: #e2e8f0 !important;
-}
-
-#itsTable tbody td {
-  background-color: var(--bg-surface, #ffffff);
-  color: var(--text-primary, #1e293b);
-}
-[data-theme="dark"] #itsTable tbody td {
-  background-color: #0b1120;
-  color: #f8fafc;
-}
-
-#itsTable tfoot td {
-  border-top: 2px solid var(--its-group-border) !important;
-  box-shadow: inset 0 2px 0 var(--its-group-border) !important;
-  background-color: #0f172a !important;
-  color: #fff !important;
-  font-weight: 700;
-}
-[data-theme="dark"] #itsTable tfoot td {
-  background-color: #030712 !important;
-}
-
-#itsTable tbody td.col-group-alt {
-  background-color: var(--its-alt-bg) !important;
-}
-#itsTable tbody tr:hover td.col-group-alt {
-  background-color: var(--its-alt-hover) !important;
-}
 
 /* ==========================================================================
    TRANS-2 EPIDEMIOLOGICAL REPORT WEEK BOXES & SEPARATORS
@@ -3057,66 +3428,73 @@ html.dark .td-hatched,
 
 /* MARCO EXTERIOR DEL CONJUNTO DE CADA SEMANA (RECUADRO 1.5px) */
 .table-trans2 thead tr.tr-semanas th.th-semana {
-  border: 1.5px solid var(--trans2-semana-border) !important;
-  box-shadow: inset 0 0 0 0.5px var(--trans2-semana-border) !important;
-  background: var(--trans2-semana-hdr-bg) !important;
+  border-top: 1px solid var(--trans2-semana-border) !important;
+  border-right: 1px solid var(--trans2-semana-border) !important;
+  border-bottom: 1px solid var(--trans2-semana-border) !important;
+  border-left: none !important;
+  box-shadow: none !important;
+  background-color: var(--trans2-semana-hdr-bg) !important;
   color: var(--trans2-semana-border) !important;
   font-weight: 800 !important;
-  font-size: 0.82rem !important;
-  letter-spacing: 0.5px;
+  font-size: 0.80rem !important;
+  letter-spacing: 0.2px;
+  padding: 4px 2px !important;
 }
 
 .table-trans2 thead tr.tr-rangos th {
-  border-bottom: 1.5px solid var(--trans2-semana-border) !important;
-  box-shadow: inset 0 -1.5px 0 var(--trans2-semana-border) !important;
+  border-top: none !important;
+  border-bottom: 1px solid var(--trans2-semana-border) !important;
+  box-shadow: none !important;
   color: var(--text-primary) !important;
+  font-size: 0.74rem !important;
+  padding: 3px 1px !important;
 }
 
-/* Borde izquierdo del conjunto (columna <1) */
-.table-trans2 thead tr.tr-rangos th.th-semana-start,
-.table-trans2 tbody td.td-semana-start {
-  border-left: 1.5px solid var(--trans2-semana-border) !important;
-  box-shadow: inset 1.5px 0 0 var(--trans2-semana-border) !important;
+.table-trans2 tbody td.td-semana-cell {
+  font-size: 0.88rem !important;
+  padding: 6px 3px !important;
 }
 
-/* Borde derecho del conjunto (columna 15+) */
-.table-trans2 thead tr.tr-rangos th.th-semana-end,
-.table-trans2 tbody td.td-semana-end {
-  border-right: 1.5px solid var(--trans2-semana-border) !important;
-  box-shadow: inset -1.5px 0 0 var(--trans2-semana-border) !important;
-}
-
-/* Borde superior del bloque de datos */
-.table-trans2 tbody tr.row-semana-top td.td-semana-cell {
-  border-top: 1.5px solid var(--trans2-semana-border) !important;
-  box-shadow: inset 0 1.5px 0 var(--trans2-semana-border) !important;
-}
-
-/* Borde inferior del bloque de datos */
-.table-trans2 tbody tr.row-semana-bottom td.td-semana-cell {
-  border-bottom: 1.5px solid var(--trans2-semana-border) !important;
-  box-shadow: inset 0 -1.5px 0 var(--trans2-semana-border) !important;
-}
-
-/* Esquinas compuestas */
-.table-trans2 tbody tr.row-semana-top td.td-semana-start {
-  box-shadow: inset 1.5px 1.5px 0 var(--trans2-semana-border) !important;
-}
-.table-trans2 tbody tr.row-semana-top td.td-semana-end {
-  box-shadow: inset -1.5px 1.5px 0 var(--trans2-semana-border) !important;
-}
-.table-trans2 tbody tr.row-semana-bottom td.td-semana-start {
-  box-shadow: inset 1.5px -1.5px 0 var(--trans2-semana-border) !important;
-}
-.table-trans2 tbody tr.row-semana-bottom td.td-semana-end {
-  box-shadow: inset -1.5px -1.5px 0 var(--trans2-semana-border) !important;
-}
-
-/* Separador grueso entre texto y cuadrícula de datos */
 .table-trans2 thead tr.tr-semanas th.th-sticky-enfermedad,
 .table-trans2 tbody td.td-sticky-enfermedad {
-  border-right: 1.5px solid var(--trans2-semana-border) !important;
-  box-shadow: inset -1.5px 0 0 var(--trans2-semana-border), 2px 0 4px rgba(0, 0, 0, 0.08) !important;
+  font-size: 0.88rem !important;
+  padding: 6px 8px !important;
+}
+
+@media (max-width: 1400px) {
+  .table-trans2 thead tr.tr-semanas th.th-semana {
+    font-size: 0.70rem !important;
+    padding: 2px 1px !important;
+  }
+  .table-trans2 thead tr.tr-rangos th {
+    font-size: 0.65rem !important;
+    padding: 2px 1px !important;
+  }
+  .table-trans2 tbody td.td-semana-cell {
+    font-size: 0.70rem !important;
+    padding: 2px 1px !important;
+  }
+  .table-trans2 thead tr.tr-semanas th.th-sticky-enfermedad,
+  .table-trans2 tbody td.td-sticky-enfermedad {
+    font-size: 0.72rem !important;
+    padding: 2px 4px !important;
+  }
+}
+
+.table-trans2 thead tr.tr-rangos th.th-semana-start,
+.table-trans2 tbody td.td-semana-start {
+  border-left: none !important;
+}
+
+.table-trans2 thead tr.tr-rangos th.th-semana-end,
+.table-trans2 tbody td.td-semana-end {
+  border-right: 1px solid var(--trans2-semana-border) !important;
+}
+
+/* Separador vertical azul entre texto y cuadrícula de datos (1px igual a ITS) */
+.table-trans2 thead tr.tr-semanas th.th-sticky-enfermedad,
+.table-trans2 tbody td.td-sticky-enfermedad {
+  border-right: 1px solid var(--trans2-semana-border) !important;
 }
 
 .table-trans2 th.col-semana-even,

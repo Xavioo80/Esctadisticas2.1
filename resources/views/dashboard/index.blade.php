@@ -236,6 +236,30 @@
     background-color: var(--border-color);
     border-radius: 4px;
   }
+
+  /* Asegurar legibilidad del texto en ApexCharts para Dark Mode & Light Mode */
+  [data-theme="dark"] .apexcharts-text.apexcharts-datalabel-value {
+    fill: #ffffff !important;
+  }
+  [data-theme="dark"] .apexcharts-text.apexcharts-datalabel-label {
+    fill: #94a3b8 !important;
+  }
+  [data-theme="dark"] .apexcharts-canvas text {
+    fill: #94a3b8;
+  }
+  [data-theme="dark"] .apexcharts-legend-text {
+    color: #e2e8f0 !important;
+  }
+
+  [data-theme="light"] .apexcharts-text.apexcharts-datalabel-value {
+    fill: #0f172a !important;
+  }
+  [data-theme="light"] .apexcharts-text.apexcharts-datalabel-label {
+    fill: #64748b !important;
+  }
+  [data-theme="light"] .apexcharts-canvas text {
+    fill: #64748b;
+  }
 </style>
 @endpush
 
@@ -518,7 +542,7 @@
 @push('scripts')
 <script>
   document.addEventListener('DOMContentLoaded', function() {
-    const isDark = document.body.getAttribute('data-theme') === 'dark';
+    const isDark = (document.documentElement.getAttribute('data-theme') || 'dark') === 'dark';
     const textColor = isDark ? '#94a3b8' : '#64748b';
     const gridColor = isDark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.06)';
 
@@ -701,10 +725,11 @@
     conditionChart.render();
 
     // Re-render charts on theme toggle
-    window.addEventListener('themeChanged', function(e) {
-      const dark = e.detail && e.detail.theme === 'dark';
+    function updateChartsTheme(dark) {
       const tc = dark ? '#94a3b8' : '#64748b';
       const gc = dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.06)';
+      const valColor = dark ? '#ffffff' : '#0f172a';
+      const donutStroke = dark ? '#1e293b' : '#ffffff';
 
       evolutionChart.updateOptions({
         xaxis: { labels: { style: { colors: tc } } },
@@ -714,10 +739,44 @@
       });
 
       conditionChart.updateOptions({
-        stroke: { colors: [dark ? '#1e293b' : '#ffffff'] },
-        tooltip: { theme: dark ? 'dark' : 'light' }
+        stroke: { colors: [donutStroke] },
+        tooltip: { theme: dark ? 'dark' : 'light' },
+        plotOptions: {
+          pie: {
+            donut: {
+              labels: {
+                total: { color: tc },
+                value: { color: valColor }
+              }
+            }
+          }
+        }
       });
+    }
+
+    // Escuchar eventos de cambio de tema de Sing App
+    window.addEventListener('sing:theme-change', function(e) {
+      const dark = e.detail && e.detail.theme === 'dark';
+      updateChartsTheme(dark);
     });
+
+    window.addEventListener('themeChanged', function(e) {
+      const dark = e.detail && e.detail.theme === 'dark';
+      updateChartsTheme(dark);
+    });
+
+    // Observar atributo data-theme en <html> para sincronización perfecta
+    try {
+      const themeObserver = new MutationObserver(function(mutations) {
+        mutations.forEach(function(mutation) {
+          if (mutation.type === 'attributes' && mutation.attributeName === 'data-theme') {
+            const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+            updateChartsTheme(dark);
+          }
+        });
+      });
+      themeObserver.observe(document.documentElement, { attributes: true });
+    } catch(e) {}
   });
 </script>
 @endpush

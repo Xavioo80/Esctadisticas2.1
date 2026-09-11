@@ -403,16 +403,19 @@ class ItsController extends Controller
 
             return [
                 'id' => $i->id,
+                'numero' => $i->numero ?: '-',
                 'fecha' => $fechaFormatted,
+                'exp' => $i->exp ?: '-',
+                'identidad' => $i->identidad ?: '-',
+                'paciente' => $i->nombre_paciente ?: 'Sin nombre registrado',
                 'medico' => $i->medico ?: 'No consignado',
                 'prof' => $i->prof ?: '',
                 'edad' => trim($i->edad . ' ' . $tipoStr),
-                'sexo' => strtoupper(trim($i->sexo)) == 'H' ? 'Hombre (H)' : 'Mujer (M)',
-                'exp' => $i->exp ?: '-',
-                'numero' => $i->numero ?: '-',
-                'cond' => strtoupper(trim($i->cond_diagnostico)) == 'N' ? 'Nueva (N)' : 'Subsecuente (S)',
+                'sexo' => strtoupper(trim($i->sexo)) == 'H' ? 'H' : 'M',
+                'cond' => strtoupper(trim($i->cond_diagnostico)) == 'N' ? 'N' : 'S',
                 'diagnostico' => $i->diagnostico ?: '-',
-                'cod' => $i->cod ?: '-'
+                'cod' => $i->cod ?: '-',
+                'jornada' => $i->jornada ?: '-'
             ];
         })->values();
 

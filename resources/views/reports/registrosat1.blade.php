@@ -724,28 +724,54 @@
     color: #ffffff !important;
   }
 
-  /* Actions Column & Sticky Cell */
-  .sing-table-excel thead th.th-actions,
+  /* ==========================================================================
+     ACTIONS COLUMN: DUAL STICKY (STATIC HORIZONTALLY & VERTICALLY)
+     ========================================================================== */
+  .sing-table-excel thead th.th-actions {
+    position: sticky !important;
+    top: 0 !important;
+    right: 0 !important;
+    z-index: 35 !important;
+    background-color: var(--table-header-bg) !important;
+    color: var(--text-primary) !important;
+    font-weight: 700 !important;
+    font-size: 0.74rem !important;
+    letter-spacing: 0.02em !important;
+    text-transform: uppercase !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+    padding: 0.35rem 0.5rem !important;
+    width: 96px !important;
+    min-width: 96px !important;
+    max-width: 96px !important;
+    border-left: 1px solid var(--border-color) !important;
+    border-bottom: 2px solid var(--border-color) !important;
+    box-shadow: -3px 0 8px rgba(0, 0, 0, 0.08) !important;
+  }
+
   .sing-table-excel tbody td.excel-actions-cell {
     position: sticky !important;
     right: 0 !important;
-    z-index: 15 !important;
-    background-color: var(--table-header-bg) !important;
+    z-index: 12 !important;
+    background-color: var(--bg-surface) !important;
+    color: var(--text-primary) !important;
     border-left: 1px solid var(--border-color) !important;
+    border-bottom: 1px solid var(--border-color) !important;
     text-align: center !important;
+    vertical-align: middle !important;
     padding: 0.2rem 0.35rem !important;
     width: 96px !important;
     min-width: 96px !important;
     max-width: 96px !important;
+    box-shadow: -3px 0 8px rgba(0, 0, 0, 0.08) !important;
   }
-  .sing-table-excel tbody td.excel-actions-cell {
-    background-color: var(--bg-surface) !important;
-  }
+
   .sing-table-excel tbody tr:hover td.excel-actions-cell {
     background-color: var(--bg-surface-hover) !important;
   }
+
   .sing-table-excel tbody tr.row-selected td.excel-actions-cell {
-    background-color: rgba(var(--color-primary-rgb, 77, 124, 254), 0.16) !important;
+    background-color: rgba(var(--color-primary-rgb, 77, 124, 254), 0.2) !important;
   }
 
   .btn-action-icon {
@@ -794,6 +820,52 @@
   .multiselect-active .row-select-checkbox,
   .multiselect-active .select-all-checkbox {
     display: inline-block !important;
+  }
+
+  /* ==========================================================================
+     MODAL EDITAR REGISTRO COMPLETO - ESTILOS PROFESIONALES DE FILAS Y COLUMNAS
+     ========================================================================== */
+  #modalEditarRegistroCompleto .modal-dialog {
+    max-width: 1040px !important;
+  }
+  
+  #modalEditarRegistroCompleto .form-label {
+    display: block;
+    margin-bottom: 0.2rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-muted, #94a3b8);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+
+  [data-theme="light"] #modalEditarRegistroCompleto .form-label {
+    color: #475569 !important;
+  }
+
+  #modalEditarRegistroCompleto .form-control,
+  #modalEditarRegistroCompleto .form-select {
+    font-size: 0.82rem;
+    padding: 0.4rem 0.65rem;
+    border-radius: var(--radius-xs, 4px);
+    border: 1px solid var(--border-color, #334155);
+    background-color: var(--bg-surface-hover, #0f172a);
+    color: var(--text-primary, #f8fafc);
+    transition: all var(--transition-fast);
+  }
+
+  [data-theme="light"] #modalEditarRegistroCompleto .form-control,
+  [data-theme="light"] #modalEditarRegistroCompleto .form-select {
+    background-color: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+  }
+
+  #modalEditarRegistroCompleto .form-control:focus,
+  #modalEditarRegistroCompleto .form-select:focus {
+    border-color: var(--color-primary, #38bdf8);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    background-color: var(--bg-surface);
   }
 </style>
 @endpush
@@ -1039,8 +1111,14 @@
             <div class="excel-th-content"><span class="excel-th-title">ID</span><button class="excel-filter-btn" title="Filtrar"><i class="bi bi-caret-down-fill"></i></button></div>
           </th>
 
-          <!-- Columna Fija de Acciones (CRUD) -->
-          <th class="th-actions text-center" style="position: sticky; right: 0; z-index: 20; min-width: 96px; width: 96px; background-color: var(--table-header-bg); border-left: 1px solid var(--border-color); color: var(--text-primary); font-weight: 700; font-size: 0.74rem;">ACCIONES</th>
+          <!-- Columna Fija de Acciones (CRUD) - Estática horizontal y verticalmente -->
+          <th class="th-actions text-center" style="position: sticky; top: 0; right: 0; z-index: 35; min-width: 96px; width: 96px; max-width: 96px; background-color: var(--table-header-bg); border-left: 1px solid var(--border-color); border-bottom: 2px solid var(--border-color); color: var(--text-primary); font-weight: 700; font-size: 0.74rem;">
+            <div class="excel-th-content" style="justify-content: center;">
+              <span class="excel-th-title" style="justify-content: center; width: 100%; color: var(--text-primary); user-select: none;">
+                <i class="bi bi-gear-fill mr-1" style="font-size: 0.72rem; opacity: 0.85;"></i> ACCIONES
+              </span>
+            </div>
+          </th>
         </tr>
       </thead>
       <tbody id="excelTableBody">
@@ -1186,73 +1264,81 @@
         @csrf
         <input type="hidden" id="edit_reg_id" name="id">
 
-        <div class="modal-body p-3" style="max-height: 75vh; overflow-y: auto;">
+        <div class="modal-body p-3" style="max-height: 80vh; overflow-y: auto;">
           <!-- Sección 1: Datos del Paciente -->
           <div class="card mb-3" style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 6px;">
-            <div class="card-header py-2 px-3" style="background: var(--bg-surface-hover); border-bottom: 1px solid var(--border-color);">
+            <div class="card-header py-2 px-3 d-flex align-items-center justify-content-between" style="background: var(--bg-surface-hover); border-bottom: 1px solid var(--border-color);">
               <span class="font-weight-bold" style="font-size: 0.82rem; color: #38bdf8;"><i class="bi bi-person-vcard mr-1"></i> 1. Información del Paciente</span>
+              <span class="badge badge-subtle-primary font-weight-bold text-xs" style="font-size: 0.7rem;">Datos Demográficos</span>
             </div>
             <div class="card-body p-3">
-              <div class="row g-2">
-                <div class="col-md-3 col-6">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Expediente</label>
+              <!-- Fila 1: Identificación y Nombre -->
+              <div class="row g-2 mb-2">
+                <div class="col-md-2 col-6">
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Expediente</label>
                   <input type="text" id="edit_reg_exp" name="exp" class="form-control form-control-sm" placeholder="Ej: 1234 / CHTA50">
                 </div>
                 <div class="col-md-3 col-6">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Identidad (DNI)</label>
-                  <input type="text" id="edit_reg_identidad" name="identidad" class="form-control form-control-sm" placeholder="0801-1990-12345">
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Identidad (DNI)</label>
+                  <input type="text" id="edit_reg_identidad" name="identidad" class="form-control form-control-sm font-weight-bold" placeholder="0801-1990-12345">
                 </div>
-                <div class="col-md-6 col-12">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Nombre Completo del Paciente</label>
-                  <input type="text" id="edit_reg_nombre_paciente" name="nombre_paciente" class="form-control form-control-sm" placeholder="Nombre y Apellidos">
+                <div class="col-md-5 col-8">
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Nombre Completo del Paciente</label>
+                  <input type="text" id="edit_reg_nombre_paciente" name="nombre_paciente" class="form-control form-control-sm text-uppercase" placeholder="Nombre y Apellidos">
                 </div>
-
                 <div class="col-md-2 col-4">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Sexo</label>
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Sexo</label>
                   <select id="edit_reg_sexo" name="sexo" class="form-select form-select-sm">
                     <option value="H">H - Hombre</option>
                     <option value="M">M - Mujer</option>
                   </select>
                 </div>
+              </div>
+
+              <!-- Fila 2: Edad, Nacimiento, Contacto y Etnia -->
+              <div class="row g-2 mb-2">
                 <div class="col-md-2 col-4">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Edad</label>
-                  <input type="number" id="edit_reg_edad" name="edad" min="0" max="150" class="form-control form-control-sm">
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Edad</label>
+                  <input type="number" id="edit_reg_edad" name="edad" min="0" max="150" class="form-control form-control-sm font-weight-bold text-center">
                 </div>
                 <div class="col-md-2 col-4">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Tipo Edad</label>
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Tipo Edad</label>
                   <select id="edit_reg_tipo" name="tipo" class="form-select form-select-sm">
                     <option value="A">A - Años</option>
                     <option value="M">M - Meses</option>
                     <option value="D">D - Días</option>
                   </select>
                 </div>
-                <div class="col-md-3 col-6">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">F. Nacimiento</label>
+                <div class="col-md-3 col-4">
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">F. Nacimiento</label>
                   <input type="date" id="edit_reg_fecha_nacimiento" name="fecha_nacimiento" class="form-control form-control-sm">
                 </div>
-                <div class="col-md-3 col-6">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Teléfono</label>
+                <div class="col-md-2 col-6">
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Teléfono</label>
                   <input type="text" id="edit_reg_telefono" name="telefono" class="form-control form-control-sm" placeholder="00000000">
                 </div>
-
                 <div class="col-md-3 col-6">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Etnia</label>
-                  <input type="text" id="edit_reg_etnia" name="etnia" class="form-control form-control-sm" placeholder="MESTIZO, etc.">
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Etnia</label>
+                  <input type="text" id="edit_reg_etnia" name="etnia" class="form-control form-control-sm text-uppercase" placeholder="MESTIZO, etc.">
                 </div>
+              </div>
+
+              <!-- Fila 3: Condición, Código y Colonia -->
+              <div class="row g-2">
                 <div class="col-md-3 col-6">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Condición General</label>
-                  <select id="edit_reg_cond" name="cond" class="form-select form-select-sm">
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Condición General</label>
+                  <select id="edit_reg_cond" name="cond" class="form-select form-select-sm font-weight-bold">
                     <option value="N">N - Nuevo</option>
                     <option value="S">S - Subsiguiente</option>
                   </select>
                 </div>
-                <div class="col-md-2 col-4">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Cód. Col</label>
-                  <input type="text" id="edit_reg_cod_col" name="cod_col" class="form-control form-control-sm">
+                <div class="col-md-2 col-6">
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Cód. Col</label>
+                  <input type="text" id="edit_reg_cod_col" name="cod_col" class="form-control form-control-sm font-weight-bold text-center">
                 </div>
-                <div class="col-md-4 col-8">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Colonia / Procedencia</label>
-                  <input type="text" id="edit_reg_colonia" name="colonia" class="form-control form-control-sm">
+                <div class="col-md-7 col-12">
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Colonia / Procedencia</label>
+                  <input type="text" id="edit_reg_colonia" name="colonia" class="form-control form-control-sm text-uppercase">
                 </div>
               </div>
             </div>
@@ -1260,47 +1346,52 @@
 
           <!-- Sección 2: Datos de la Atención / Consulta -->
           <div class="card mb-3" style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 6px;">
-            <div class="card-header py-2 px-3" style="background: var(--bg-surface-hover); border-bottom: 1px solid var(--border-color);">
+            <div class="card-header py-2 px-3 d-flex align-items-center justify-content-between" style="background: var(--bg-surface-hover); border-bottom: 1px solid var(--border-color);">
               <span class="font-weight-bold" style="font-size: 0.82rem; color: #38bdf8;"><i class="bi bi-hospital mr-1"></i> 2. Datos de la Consulta Médica</span>
+              <span class="badge badge-subtle-primary font-weight-bold text-xs" style="font-size: 0.7rem;">Atención Profesional</span>
             </div>
             <div class="card-body p-3">
-              <div class="row g-2">
+              <!-- Fila 1: Fecha, Semana Epidemiológica, Médico, Profesión -->
+              <div class="row g-2 mb-2">
                 <div class="col-md-3 col-6">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Fecha Consulta</label>
-                  <input type="date" id="edit_reg_fecha" name="fecha" class="form-control form-control-sm" required>
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Fecha Consulta</label>
+                  <input type="date" id="edit_reg_fecha" name="fecha" class="form-control form-control-sm font-weight-bold" required>
                 </div>
                 <div class="col-md-2 col-6">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Sem. Epi (SE)</label>
-                  <input type="number" id="edit_reg_se" name="se" min="1" max="53" class="form-control form-control-sm">
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Sem. Epi (SE)</label>
+                  <input type="number" id="edit_reg_se" name="se" min="1" max="53" class="form-control form-control-sm font-weight-bold text-center">
                 </div>
                 <div class="col-md-4 col-7">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Médico Responsable</label>
-                  <input type="text" id="edit_reg_medico" name="medico" class="form-control form-control-sm" required>
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Médico Responsable</label>
+                  <input type="text" id="edit_reg_medico" name="medico" class="form-control form-control-sm font-weight-bold text-uppercase" required>
                 </div>
                 <div class="col-md-3 col-5">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Profesión</label>
-                  <input type="text" id="edit_reg_prof" name="prof" class="form-control form-control-sm">
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Profesión</label>
+                  <input type="text" id="edit_reg_prof" name="prof" class="form-control form-control-sm text-uppercase">
                 </div>
+              </div>
 
+              <!-- Fila 2: Jornada, Remisiones y PG/EMB -->
+              <div class="row g-2">
                 <div class="col-md-3 col-6">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Jornada</label>
-                  <select id="edit_reg_jornada" name="jornada" class="form-select form-select-sm">
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Jornada</label>
+                  <select id="edit_reg_jornada" name="jornada" class="form-select form-select-sm font-weight-bold">
                     <option value="MATUTINA">MATUTINA</option>
                     <option value="VESPERTINA">VESPERTINA</option>
                     <option value="NOCTURNA">NOCTURNA</option>
                   </select>
                 </div>
                 <div class="col-md-3 col-6">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Referido A</label>
-                  <input type="text" id="edit_reg_referido_a" name="referido_a" class="form-control form-control-sm">
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Referido A</label>
+                  <input type="text" id="edit_reg_referido_a" name="referido_a" class="form-control form-control-sm text-uppercase">
                 </div>
                 <div class="col-md-3 col-6">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">Referido DE</label>
-                  <input type="text" id="edit_reg_referido_de" name="referido_de" class="form-control form-control-sm">
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">Referido DE</label>
+                  <input type="text" id="edit_reg_referido_de" name="referido_de" class="form-control form-control-sm text-uppercase">
                 </div>
                 <div class="col-md-3 col-6">
-                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.75rem;">PG / EMB</label>
-                  <input type="text" id="edit_reg_pg_emb" name="pg_emb" class="form-control form-control-sm">
+                  <label class="form-label font-weight-bold mb-1" style="font-size: 0.74rem;">PG / EMB</label>
+                  <input type="text" id="edit_reg_pg_emb" name="pg_emb" class="form-control form-control-sm font-weight-bold text-uppercase">
                 </div>
               </div>
             </div>
@@ -1313,20 +1404,27 @@
               <small class="text-muted" style="font-size: 0.7rem;">Autocompletado instantáneo por código CIE o nombre</small>
             </div>
             <div class="card-body p-3">
+              <!-- Encabezado de columnas para diagnósticos -->
+              <div class="row g-2 px-1 mb-1 d-none d-md-flex text-muted font-weight-bold" style="font-size: 0.70rem; text-transform: uppercase;">
+                <div class="col-auto" style="width: 38px; text-align: center;">Dx</div>
+                <div class="col-md-2 col-3">CIE-10</div>
+                <div class="col-md-7 col-6">Patología / Diagnóstico</div>
+                <div class="col-md-2 col-3">Condición</div>
+              </div>
               <div class="d-flex flex-column gap-2" id="editDiagsRowsContainer">
                 @for($i = 1; $i <= 7; $i++)
-                  <div class="row g-2 align-items-center p-1.5 rounded" style="background: var(--bg-surface-hover); border: 1px solid var(--border-color);">
-                    <div class="col-auto">
-                      <span class="badge badge-subtle-primary font-weight-bold" style="width: 28px; text-align: center;">D{{ $i }}</span>
+                  <div class="row g-2 align-items-center p-1.5 rounded" style="background: var(--bg-surface-hover); border: 1px solid var(--border-color); transition: border-color 0.15s ease;">
+                    <div class="col-auto" style="width: 38px; text-align: center;">
+                      <span class="badge badge-subtle-primary font-weight-bold" style="width: 28px;">D{{ $i }}</span>
                     </div>
-                    <div class="col-md-2 col-4">
-                      <input type="text" id="edit_reg_cod_{{ $i }}" name="cod_{{ $i }}" class="form-control form-control-sm edit-diag-code-input" data-index="{{ $i }}" list="codigosGlobalDatalist" placeholder="CIE-10 (ej: 102)" autocomplete="off" style="font-weight: 700;">
+                    <div class="col-md-2 col-3">
+                      <input type="text" id="edit_reg_cod_{{ $i }}" name="cod_{{ $i }}" class="form-control form-control-sm edit-diag-code-input font-weight-bold text-center" data-index="{{ $i }}" list="codigosGlobalDatalist" placeholder="CIE-10" autocomplete="off">
                     </div>
-                    <div class="col-md-6 col-8">
-                      <input type="text" id="edit_reg_diagnostico_{{ $i }}" name="diagnostico_{{ $i }}" class="form-control form-control-sm edit-diag-name-input" data-index="{{ $i }}" list="diagnosticosGlobalDatalist" placeholder="Escriba o busque diagnóstico..." autocomplete="off">
+                    <div class="col-md-7 col-6">
+                      <input type="text" id="edit_reg_diagnostico_{{ $i }}" name="diagnostico_{{ $i }}" class="form-control form-control-sm edit-diag-name-input text-uppercase" data-index="{{ $i }}" list="diagnosticosGlobalDatalist" placeholder="Escriba o busque diagnóstico..." autocomplete="off">
                     </div>
-                    <div class="col-md-3 col-12">
-                      <select id="edit_reg_cond_{{ $i }}" name="cond_{{ $i }}" class="form-select form-select-sm">
+                    <div class="col-md-2 col-3">
+                      <select id="edit_reg_cond_{{ $i }}" name="cond_{{ $i }}" class="form-select form-select-sm font-weight-bold">
                         <option value="">(Ninguna)</option>
                         <option value="N">N - Nuevo</option>
                         <option value="S">S - Subsiguiente</option>
@@ -1426,12 +1524,38 @@
     });
 
     $('#selectMonth').select2({
-      placeholder: 'Meses...',
+      placeholder: 'Todos los meses...',
       closeOnSelect: false,
-      allowClear: false,
+      allowClear: true,
       dropdownAutoWidth: false,
       dropdownParent: select2Parent,
       width: 'style'
+    });
+
+    // Actualizar meses disponibles dinámicamente al cambiar el año seleccionado
+    $('#selectYear').on('change', function () {
+      const selectedYears = $(this).val() || [];
+      const currentMonths = $('#selectMonth').val() || [];
+      
+      let url = "{{ route('registrosat1.meses') }}";
+      if (selectedYears.length > 0) {
+        url += '?' + selectedYears.map(y => 'years[]=' + encodeURIComponent(y)).join('&');
+      }
+
+      fetch(url)
+        .then(res => res.json())
+        .then(data => {
+          if (data.success && Array.isArray(data.meses)) {
+            const $monthSelect = $('#selectMonth');
+            $monthSelect.empty();
+            data.meses.forEach(m => {
+              const isSelected = currentMonths.includes(m);
+              $monthSelect.append(new Option(m, m, isSelected, isSelected));
+            });
+            $monthSelect.trigger('change.select2');
+          }
+        })
+        .catch(err => console.error('Error cargando meses del año:', err));
     });
 
     // Save period to localStorage on form submit or change

@@ -27,8 +27,9 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            'email'    => ['required', 'string'],
             'password' => ['required', 'string'],
+            'entorno'  => ['nullable', 'string'],
         ];
     }
 
@@ -41,11 +42,38 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        $loginInput = $this->input('email');
+        $fieldType  = filter_var($loginInput, FILTER_VALIDATE_EMAIL) ? 'email' : 'name';
+
+        $credentials = [
+            $fieldType => $loginInput,
+            'password' => $this->input('password'),
+        ];
+
+        if (! Auth::attempt($credentials, $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'email' => trans('auth.failed'),
+                'email' => 'Las credenciales proporcionadas no coinciden con nuestros registros.',
+            ]);
+        }
+
+        $user = Auth::user();
+        $targetEntorno = $this->input('entorno', 'estadisticas');
+
+        if ($user && ! $user->canAccessEntorno($targetEntorno)) {
+            Auth::logout();
+            RateLimiter::hit($this->throttleKey());
+
+            $nombreEntornoSolicitado = match(strtolower($targetEntorno)) {
+                'uta'    => 'UTA (GEOCIS)',
+                'esfam'  => 'ESFAM',
+                'clubdm' => 'Clubdm',
+                default  => 'Estadísticas y Epidemiología',
+            };
+
+            throw ValidationException::withMessages([
+                'email' => "Acceso restringido: Tu usuario no tiene permisos para el entorno '{$nombreEntornoSolicitado}'. Tu acceso asignado es: " . $user->getEntornoNombre() . ".",
             ]);
         }
 
@@ -68,10 +96,7 @@ class LoginRequest extends FormRequest
         $seconds = RateLimiter::availableIn($this->throttleKey());
 
         throw ValidationException::withMessages([
-            'email' => trans('auth.throttle', [
-                'seconds' => $seconds,
-                'minutes' => ceil($seconds / 60),
-            ]),
+            'email' => 'Demasiados intentos de acceso fallidos. Por favor intenta de nuevo en ' . ceil($seconds / 60) . ' minuto(s).',
         ]);
     }
 

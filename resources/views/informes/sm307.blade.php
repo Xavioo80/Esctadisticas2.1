@@ -23,23 +23,6 @@
 
 @section('content')
 <div class="informe-page-wrapper" id="report-wrapper" style="flex: 1 1 0%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; width: 100%;">
-    <!-- Header -->
-    <div class="informe-header no-print" style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-md, 10px); padding: 0.65rem 1rem; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-shrink: 0;">
-        <div>
-            <h2 style="font-size: 1.05rem; font-weight: 800; color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: 0.4rem;">
-                <i class="bi bi-file-medical text-primary"></i> Informe SM3-07: Salud Mental
-            </h2>
-            <p style="font-size: 0.72rem; color: var(--text-muted); margin: 0.15rem 0 0 0; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">
-                Informe Consolidado Mensual de Salud Mental
-            </p>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-            <button type="button" id="btn-refresh-report" class="btn btn-subtle btn-sm" style="font-weight: 600; font-size: 0.78rem; padding: 0.35rem 0.75rem; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-primary);">
-                <i class="bi bi-arrow-clockwise mr-1"></i> Actualizar
-            </button>
-        </div>
-    </div>
-
     <!-- Dynamic Content Area -->
     <div id="dynamic-content" style="flex: 1 1 0%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; width: 100%;">
         <!-- Loading Overlay -->
@@ -101,6 +84,74 @@
         } else {
             document.exitFullscreen();
         }
+    };
+
+    window.showSm307CellDetails = function(diagId, col) {
+        const form = document.getElementById('filter-form');
+        const ano = form ? (form.querySelector('[name="ano"]')?.value || '') : '';
+        const mes = form ? (form.querySelector('[name="mes"]')?.value || '') : '';
+        const jornada = form ? (form.querySelector('[name="jornada"]')?.value || 'TODAS') : 'TODAS';
+        const lado = form ? (form.querySelector('[name="lado"]')?.value || 'obverso') : 'obverso';
+
+        $('#modal-diag-label').text('Consultando...');
+        $('#modal-col-label').text('Columna ' + col);
+        $('#modal-total-count').text('...');
+        $('#sm307ModalTableBody').html('<tr><td colspan="8" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary mr-2" role="status"></div> Consultando registros y médicos...</td></tr>');
+        
+        $('#sm307CellModal').modal('show');
+
+        $.ajax({
+            url: "{{ route('informes.sm307.cell-details') }}",
+            method: 'GET',
+            data: {
+                ano: ano,
+                mes: mes,
+                jornada: jornada,
+                lado: lado,
+                diag_id: diagId,
+                col: col
+            },
+            success: function(res) {
+                $('#modal-diag-label').text(res.concepto || 'Diagnóstico');
+                $('#modal-col-label').text(res.columna_nombre || ('Columna ' + col));
+                $('#modal-total-count').text(res.total_registros || 0);
+
+                let rowsHtml = '';
+                let index = 1;
+
+                if (res.medicos && res.medicos.length > 0) {
+                    res.medicos.forEach(function(m) {
+                        if (m.atenciones && m.atenciones.length > 0) {
+                            m.atenciones.forEach(function(at) {
+                                rowsHtml += `
+                                    <tr>
+                                        <td>${index++}</td>
+                                        <td><span class="badge badge-subtle font-weight-bold">${at.fecha || '-'}</span></td>
+                                        <td class="font-weight-bold text-primary">${at.expediente || '-'}</td>
+                                        <td class="text-left font-weight-500">${at.diagnostico || '-'}</td>
+                                        <td>${at.edad || '-'}</td>
+                                        <td><span class="badge ${at.sexo === 'H' ? 'badge-primary' : 'badge-danger'}">${at.sexo || '-'}</span></td>
+                                        <td class="text-left font-weight-600">${at.medico || '-'}</td>
+                                        <td><span class="badge badge-info">${at.condicion || '-'}</span></td>
+                                    </tr>
+                                `;
+                            });
+                        }
+                    });
+                }
+
+                if (!rowsHtml) {
+                    rowsHtml = '<tr><td colspan="8" class="text-center py-4 text-muted">No se encontraron atenciones detalladas para esta casilla.</td></tr>';
+                }
+
+                $('#sm307ModalTableBody').html(rowsHtml);
+            },
+            error: function(xhr) {
+                console.error(xhr);
+                $('#modal-diag-label').text('Error');
+                $('#sm307ModalTableBody').html('<tr><td colspan="8" class="text-center py-4 text-danger font-weight-bold">Ocurrió un error al consultar el detalle de la casilla.</td></tr>');
+            }
+        });
     };
 
     $(document).ready(function() {

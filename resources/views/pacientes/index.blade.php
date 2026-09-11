@@ -4,37 +4,337 @@
 
 @push('styles')
 <style>
-    .pacientes-toolbar {
-        background-color: var(--bg-surface);
-        border: 1px solid var(--border-color);
-        border-radius: var(--radius-md);
-        padding: 0.85rem 1.1rem;
-        box-shadow: var(--shadow-sm);
-        margin-bottom: 0.85rem;
+    .pacientes-unified-header {
+        background-color: var(--bg-surface) !important;
+        border: 1px solid var(--border-color) !important;
+        border-radius: var(--radius-md, 10px) !important;
+        padding: 0.5rem 0.85rem !important;
+        box-shadow: var(--shadow-sm) !important;
+        margin-bottom: 8px !important;
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        flex-wrap: wrap !important;
+        gap: 8px 12px !important;
+        width: 100% !important;
     }
-    .pacientes-search-input {
-        background-color: var(--input-bg);
-        color: var(--text-primary);
-        border: 1px solid var(--border-color);
-        border-radius: var(--radius-md);
-        font-size: 0.85rem;
-        padding-left: 2.25rem;
-        transition: all var(--transition-fast);
+    .pacientes-brand-block {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+        min-width: 0;
     }
-    .pacientes-search-input:focus {
-        border-color: var(--color-primary);
-        box-shadow: 0 0 0 3px rgba(77, 124, 254, 0.18);
-        background-color: var(--bg-surface);
-    }
-    .pacientes-action-btn {
-        font-weight: 600;
-        font-size: 0.8rem;
+    .pacientes-header-icon-box {
+        width: 44px;
+        min-height: 44px;
+        border-radius: var(--radius-md, 8px);
+        background: rgba(77, 124, 254, 0.12);
+        color: var(--color-primary);
         display: inline-flex;
         align-items: center;
-        gap: 0.35rem;
-        padding: 0.35rem 0.75rem;
-        border-radius: var(--radius-sm);
-        transition: all var(--transition-fast);
+        justify-content: center;
+        flex-shrink: 0;
+        align-self: stretch;
+    }
+    .pacientes-brand-text {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-width: 0;
+    }
+    .pacientes-brand-title {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 1.05rem;
+        font-weight: 800;
+        color: var(--text-primary);
+        line-height: 1.25;
+    }
+    .pacientes-brand-subtitle {
+        margin: 2px 0 0 0;
+        font-size: 0.70rem;
+        color: var(--text-muted);
+        font-weight: 500;
+        line-height: 1.2;
+    }
+    .pacientes-controls-block {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px 8px;
+        flex-shrink: 0;
+    }
+    /* Contenedor unificado para inputs con icono adentro en posición exacta */
+    .pacientes-input-box {
+        position: relative !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        height: 34px !important;
+    }
+    .pacientes-input-box .input-icon-inner {
+        position: absolute !important;
+        left: 10px !important;
+        top: 0 !important;
+        bottom: 0 !important;
+        margin: auto 0 !important;
+        height: 16px !important;
+        width: 16px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        pointer-events: none !important;
+        z-index: 4 !important;
+        font-size: 0.85rem !important;
+        line-height: 1 !important;
+    }
+    .pacientes-input-box input {
+        height: 34px !important;
+        padding-left: 2.05rem !important;
+        padding-right: 0.75rem !important;
+        font-size: 0.79rem !important;
+        background-color: var(--input-bg) !important;
+        color: var(--text-primary) !important;
+        border: 1px solid var(--border-color) !important;
+        border-radius: var(--radius-sm, 6px) !important;
+        width: 100% !important;
+        line-height: normal !important;
+        transition: border-color var(--transition-fast), box-shadow var(--transition-fast) !important;
+    }
+    .pacientes-input-box input:focus {
+        border-color: var(--color-primary) !important;
+        box-shadow: 0 0 0 3px rgba(77, 124, 254, 0.18) !important;
+        outline: none !important;
+    }
+    .pacientes-header-sep {
+        height: 24px;
+        width: 1px;
+        background: var(--border-color);
+        flex-shrink: 0;
+    }
+    /* Botones de acción unificados simétricos */
+    .btn-unified-action {
+        height: 34px !important;
+        font-size: 0.76rem !important;
+        font-weight: 600 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 0.35rem !important;
+        border-radius: var(--radius-sm, 6px) !important;
+        border: 1px solid var(--border-color) !important;
+        transition: all var(--transition-fast) !important;
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+    }
+    .btn-unified-action i {
+        font-size: 0.85rem !important;
+    }
+    /* En pantallas normales, medianas y pequeñas (< 1600px): mostrar SOLO ICONOS simétricos */
+    @media (max-width: 1599px) {
+        .btn-unified-action .btn-text-label {
+            display: none !important;
+        }
+        .btn-unified-action {
+            width: 34px !important;
+            min-width: 34px !important;
+            padding: 0 !important;
+        }
+    }
+    /* Solo en pantallas grandes (>= 1600px): mostrar con texto completo */
+    @media (min-width: 1600px) {
+        .btn-unified-action .btn-text-label {
+            display: inline !important;
+        }
+        .btn-unified-action {
+            width: auto !important;
+            min-width: auto !important;
+            padding: 0 0.75rem !important;
+        }
+    }
+    /* Tabla ultra compacta y responsiva */
+    .pacientes-compact-table {
+        font-size: 0.67rem !important;
+        border-collapse: separate !important;
+        border-spacing: 0 !important;
+    }
+    .pacientes-compact-table th {
+        padding: 3px 5px !important;
+        font-size: 0.68rem !important;
+        font-weight: 700 !important;
+        color: var(--text-muted) !important;
+        border-right: 1px solid var(--border-color) !important;
+        white-space: nowrap !important;
+    }
+    .pacientes-compact-table td {
+        padding: 2px 5px !important;
+        font-size: 0.67rem !important;
+        border-right: 1px solid var(--border-color) !important;
+        white-space: nowrap !important;
+        vertical-align: middle !important;
+    }
+    .pacientes-compact-table .table-text-truncate {
+        display: inline-block;
+        max-width: 220px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        vertical-align: middle;
+    }
+    .pacientes-compact-table .table-text-truncate-sm {
+        display: inline-block;
+        max-width: 140px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        vertical-align: middle;
+    }
+    .pacientes-compact-table .tel-direct-input {
+        width: 80px;
+        height: 22px;
+        font-size: 0.67rem;
+        padding: 0 3px;
+    }
+    .pacientes-compact-table .btn-action-cell {
+        width: 21px;
+        height: 21px;
+        border-radius: var(--radius-sm, 4px);
+        padding: 0;
+    }
+    .pacientes-compact-table .btn-action-cell i {
+        font-size: 0.68rem;
+    }
+
+    /* En pantallas medianas y laptops (<= 1366px): compactar TODO */
+    @media (max-width: 1366px) {
+        .pacientes-unified-header {
+            padding: 0.4rem 0.65rem !important;
+            gap: 6px 10px !important;
+        }
+        .pacientes-header-icon-box {
+            width: 36px !important;
+            min-height: 36px !important;
+            font-size: 1.3rem !important;
+        }
+        .pacientes-brand-title {
+            font-size: 0.95rem !important;
+        }
+        .pacientes-brand-subtitle {
+            font-size: 0.66rem !important;
+        }
+        .pacientes-search-wrap {
+            width: 190px !important;
+        }
+        .pacientes-dni-wrap {
+            width: 155px !important;
+        }
+        .pacientes-input-box {
+            height: 30px !important;
+        }
+        .pacientes-input-box input {
+            height: 30px !important;
+            font-size: 0.73rem !important;
+            padding-left: 1.85rem !important;
+        }
+        .pacientes-input-box .input-icon-inner {
+            left: 8px !important;
+            font-size: 0.78rem !important;
+        }
+        .btn-unified-action {
+            height: 30px !important;
+            width: 30px !important;
+            min-width: 30px !important;
+        }
+        .btn-unified-action i {
+            font-size: 0.78rem !important;
+        }
+        .pacientes-header-sep {
+            height: 20px !important;
+        }
+
+        /* Tabla compacta en pantallas medianas */
+        .pacientes-compact-table {
+            font-size: 0.67rem !important;
+        }
+        .pacientes-compact-table th {
+            padding: 2.5px 4px !important;
+            font-size: 0.68rem !important;
+        }
+        .pacientes-compact-table td {
+            padding: 1.5px 4px !important;
+            font-size: 0.67rem !important;
+        }
+        .pacientes-compact-table .table-text-truncate {
+            max-width: 160px !important;
+        }
+        .pacientes-compact-table .table-text-truncate-sm {
+            max-width: 100px !important;
+        }
+        .pacientes-compact-table .tel-direct-input {
+            width: 76px !important;
+            height: 21px !important;
+            font-size: 0.67rem !important;
+        }
+        .pacientes-compact-table .btn-action-cell {
+            width: 20px !important;
+            height: 20px !important;
+        }
+        .pacientes-compact-table .btn-action-cell i {
+            font-size: 0.65rem !important;
+        }
+    }
+
+    /* En pantallas pequeñas (<= 991px): ultra compacto */
+    @media (max-width: 991px) {
+        .pacientes-search-wrap {
+            width: 150px !important;
+        }
+        .pacientes-dni-wrap {
+            width: 135px !important;
+        }
+        .pacientes-compact-table {
+            font-size: 0.64rem !important;
+        }
+        .pacientes-compact-table th {
+            padding: 2px 3px !important;
+            font-size: 0.65rem !important;
+        }
+        .pacientes-compact-table td {
+            padding: 1px 3px !important;
+            font-size: 0.64rem !important;
+        }
+        .pacientes-compact-table .table-text-truncate {
+            max-width: 120px !important;
+        }
+        .pacientes-compact-table .table-text-truncate-sm {
+            max-width: 80px !important;
+        }
+        .pacientes-compact-table .tel-direct-input {
+            width: 68px !important;
+            height: 19px !important;
+            font-size: 0.63rem !important;
+        }
+    }
+    @media (max-width: 768px) {
+        .pacientes-header-sep {
+            display: none !important;
+        }
+        .pacientes-brand-block {
+            width: 100% !important;
+        }
+        .pacientes-controls-block {
+            width: 100% !important;
+            justify-content: flex-start !important;
+        }
+    }
+    .tel-direct-input:focus {
+        border-color: var(--color-primary) !important;
+        box-shadow: 0 0 0 2px rgba(77, 124, 254, 0.2) !important;
+        outline: none !important;
     }
     .modal-backdrop-custom {
         position: fixed;
@@ -67,94 +367,106 @@
 
 @section('content')
 <div class="informe-page-wrapper">
-    <!-- Header -->
-    <div class="informe-header d-flex flex-wrap align-items-center justify-content-between gap-3 py-2 px-3 mb-2" style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-md, 10px);">
-        <div class="d-flex align-items-center gap-3">
-            <div class="d-inline-flex align-items-center justify-content-center" style="width: 38px; height: 38px; border-radius: var(--radius-md); background: rgba(77, 124, 254, 0.12); color: var(--color-primary); flex-shrink: 0;">
-                <i class="bi bi-person-lines-fill" style="font-size: 1.2rem;"></i>
+    <!-- Header y Barra de Herramientas Unificada y Adaptativa -->
+    <div class="informe-header pacientes-unified-header no-print mb-2">
+        
+        <!-- Bloque Izquierdo: Icono Grande + Título y Subtítulo (Si no cabe pasa a otra fila sin desbordar) -->
+        <div class="pacientes-brand-block">
+            <!-- Icono Grande que adapta su altura al texto -->
+            <div class="pacientes-header-icon-box" title="Base de Datos de Pacientes">
+                <i class="bi bi-person-lines-fill"></i>
             </div>
-            <div>
-                <h2 class="mb-0 d-flex align-items-center gap-2" style="font-size: 1.05rem; font-weight: 800; color: var(--text-primary);">
-                    Base de Datos de Pacientes
-                    <span id="badge-total-pacientes" class="badge badge-subtle-primary" style="font-size: 0.75rem; font-weight: 700;">
+
+            <!-- Datos: Título, Badge y Subtítulo -->
+            <div class="pacientes-brand-text">
+                <h2 class="pacientes-brand-title">
+                    <span>Base de Datos de Pacientes</span>
+                    <span id="badge-total-pacientes" class="badge badge-subtle-primary" style="font-size: 0.76rem; font-weight: 700; padding: 2px 7px; border-radius: 6px;">
                         {{ number_format($totalPacientes) }} Pacientes
                     </span>
                 </h2>
-                <p class="mb-0" style="font-size: 0.72rem; color: var(--text-muted);">Registro local sincronizado automáticamente desde SNVS/SESAL y consultas médicas</p>
+                <p class="pacientes-brand-subtitle">
+                    Registro local sincronizado automáticamente desde SNVS/SESAL
+                </p>
             </div>
         </div>
-    </div>
 
-    <!-- Barra de Herramientas en Una Sola Fila Horizontal Estricta -->
-    <div class="pacientes-toolbar no-print mb-2"
-        style="background: var(--bg-surface) !important; border: 1px solid var(--border-color) !important; border-radius: var(--radius-md, 10px) !important; padding: 0.45rem 0.85rem !important; display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important; flex-wrap: nowrap !important; gap: 8px !important; box-shadow: var(--shadow-sm) !important; width: 100% !important; overflow-x: auto !important;">
-        
-        <!-- Izquierda: Buscador General + Consultar DNI a la par -->
-        <div style="display: flex !important; flex-direction: row !important; align-items: center !important; flex-wrap: nowrap !important; gap: 8px !important; flex-shrink: 0 !important;">
+        <!-- Separador Vertical -->
+        <div class="pacientes-header-sep"></div>
+
+        <!-- Bloque Derecho / Controles: Buscador + DNI + Acciones -->
+        <div class="pacientes-controls-block ms-auto">
             
-            <!-- Buscador General -->
-            <div style="width: 250px; min-width: 190px;">
-                <form id="search-pacientes-form" action="{{ route('pacientes.index') }}" method="GET" class="position-relative mb-0">
-                    <i class="bi bi-search position-absolute" style="left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 0.8rem;"></i>
-                    <input type="text" id="input-search-pacientes" name="search" value="{{ $search }}"
-                        placeholder="Buscar por DNI, Nombre o Colonia..."
-                        class="form-control form-control-sm pacientes-search-input" style="height: 34px; font-size: 0.8rem; padding-left: 1.9rem; background-color: var(--input-bg); border-color: var(--border-color); color: var(--text-primary); border-radius: var(--radius-sm, 6px);">
-                    @if($search)
-                        <a href="{{ route('pacientes.index') }}"
-                            class="position-absolute" style="right: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted);"
-                            title="Limpiar búsqueda">
-                            <i class="bi bi-x-circle-fill"></i>
-                        </a>
-                    @endif
+            <!-- Buscador General con icono integrado en posición exacta -->
+            <div class="pacientes-search-wrap" style="width: 240px; max-width: 100%;">
+                <form id="search-pacientes-form" action="{{ route('pacientes.index') }}" method="GET" class="mb-0">
+                    <div class="pacientes-input-box">
+                        <i class="bi bi-search input-icon-inner text-muted"></i>
+                        <input type="text" id="input-search-pacientes" name="search" value="{{ $search }}"
+                            placeholder="Buscar DNI, Expediente, Nombre..."
+                            title="Buscar por DNI, Expediente, Nombre o Colonia">
+                        @if($search)
+                            <a href="{{ route('pacientes.index') }}"
+                                class="position-absolute" style="right: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); z-index: 5;"
+                                title="Limpiar búsqueda">
+                                <i class="bi bi-x-circle-fill"></i>
+                            </a>
+                        @endif
+                    </div>
                 </form>
             </div>
 
-            <!-- Separador -->
-            <div style="height: 22px; width: 1px; background: var(--border-color); flex-shrink: 0;"></div>
+            <!-- Separador Vertical -->
+            <div class="pacientes-header-sep"></div>
 
-            <!-- Input DNI + Botón Consultar a la par -->
-            <div style="display: flex !important; flex-direction: row !important; align-items: center !important; flex-wrap: nowrap !important; gap: 6px !important; width: 340px !important; min-width: 320px !important;">
-                <div class="position-relative flex-grow-1" style="min-width: 0;">
-                    <i class="bi bi-person-badge position-absolute text-warning" style="left: 9px; top: 50%; transform: translateY(-50%); font-size: 0.85rem;"></i>
+            <!-- Input DNI + Botón Consultar con icono integrado en posición exacta -->
+            <div class="d-flex align-items-center gap-1">
+                <div class="pacientes-input-box pacientes-dni-wrap" style="width: 175px;">
+                    <i class="bi bi-person-badge input-icon-inner text-warning"></i>
                     <input type="text" id="input-nuevo-dni" maxlength="19"
                         placeholder="DNI (0801-1990-00000)..."
-                        class="form-control form-control-sm font-monospace"
-                        style="padding-left: 1.8rem; height: 34px; background-color: var(--input-bg); color: var(--text-primary); border-color: var(--border-color); font-size: 0.78rem; border-radius: var(--radius-sm, 6px); width: 100%;">
+                        class="font-monospace"
+                        title="Ingrese DNI para consultar en SESAL/SNVS">
                 </div>
-                <button type="button" id="btn-buscar-nuevo" class="btn btn-warning btn-sm font-weight-bold" style="height: 34px; padding: 0 0.85rem; font-size: 0.76rem; display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; border-radius: var(--radius-sm, 6px); flex-shrink: 0;" title="Buscar este DNI en SESAL/SNVS y agregarlo">
+                <button type="button" id="btn-buscar-nuevo" class="btn btn-warning btn-sm font-weight-bold btn-unified-action" 
+                    title="Buscar este DNI en SESAL/SNVS y agregarlo">
                     <i class="bi bi-cloud-arrow-down-fill"></i>
-                    <span>Consultar</span>
+                    <span class="btn-text-label">Consultar</span>
                 </button>
             </div>
 
-            <!-- Separador -->
-            <div style="height: 22px; width: 1px; background: var(--border-color); flex-shrink: 0;"></div>
-
             <!-- Mensaje de estado -->
             <span id="status-message" class="badge badge-subtle-info px-2 py-1 d-none" style="font-size: 0.75rem; white-space: nowrap;"></span>
-        </div>
 
-        <!-- Derecha: Acciones Masivas en la misma fila -->
-        <div style="display: flex !important; flex-direction: row !important; align-items: center !important; flex-wrap: nowrap !important; gap: 6px !important; flex-shrink: 0 !important; margin-left: auto !important;">
-            <button type="button" id="btn-recargar-tabla" class="btn btn-subtle btn-sm pacientes-action-btn" style="height: 34px; padding: 0 0.65rem; font-size: 0.76rem; border-radius: var(--radius-sm, 6px);" title="Recargar la tabla con los datos locales actuales">
-                <i class="bi bi-arrow-clockwise"></i>
-                <span>Recargar</span>
-            </button>
+            <!-- Separador Vertical -->
+            <div class="pacientes-header-sep"></div>
 
-            <button type="button" id="btn-recalcular-edades" class="btn btn-subtle-info btn-sm pacientes-action-btn" style="height: 34px; padding: 0 0.65rem; font-size: 0.76rem; border-radius: var(--radius-sm, 6px);" title="Recalcular todas las edades a partir de la fecha de nacimiento">
-                <i class="bi bi-calculator"></i>
-                <span>Recalc. Edades</span>
-            </button>
+            <!-- Acciones Masivas simétricas en altura (34px) y con icono solo en pantallas pequeñas -->
+            <div class="d-flex align-items-center gap-1">
+                <button type="button" id="btn-recargar-tabla" class="btn btn-subtle btn-sm btn-unified-action" 
+                    title="Recargar la tabla con los datos locales actuales">
+                    <i class="bi bi-arrow-clockwise"></i>
+                    <span class="btn-text-label">Recargar</span>
+                </button>
 
-            <button type="button" id="btn-resync-pagina" class="btn btn-subtle-primary btn-sm pacientes-action-btn" style="height: 34px; padding: 0 0.65rem; font-size: 0.76rem; border-radius: var(--radius-sm, 6px);" title="Volver a consultar los 50 pacientes de la página actual en SESAL/SNVS">
-                <i class="bi bi-arrow-repeat"></i>
-                <span>Resync Página</span>
-            </button>
+                <button type="button" id="btn-recalcular-edades" class="btn btn-subtle-info btn-sm btn-unified-action" 
+                    title="Recalcular todas las edades a partir de la fecha de nacimiento">
+                    <i class="bi bi-calculator"></i>
+                    <span class="btn-text-label">Recalc. Edades</span>
+                </button>
 
-            <button type="button" id="btn-resync-todos" class="btn btn-subtle-danger btn-sm pacientes-action-btn" style="height: 34px; padding: 0 0.65rem; font-size: 0.76rem; border-radius: var(--radius-sm, 6px);" title="ATENCIÓN: Volver a consultar TODOS los pacientes registrados en SESAL/SNVS">
-                <i class="bi bi-cloud-arrow-down-fill"></i>
-                <span>Resync Todos</span>
-            </button>
+                <button type="button" id="btn-resync-pagina" class="btn btn-subtle-primary btn-sm btn-unified-action" 
+                    title="Volver a consultar los 50 pacientes de la página actual en SESAL/SNVS">
+                    <i class="bi bi-arrow-repeat"></i>
+                    <span class="btn-text-label">Resync Página</span>
+                </button>
+
+                <button type="button" id="btn-resync-todos" class="btn btn-subtle-danger btn-sm btn-unified-action" 
+                    title="ATENCIÓN: Volver a consultar TODOS los pacientes registrados en SESAL/SNVS">
+                    <i class="bi bi-cloud-arrow-down-fill"></i>
+                    <span class="btn-text-label">Resync Todos</span>
+                </button>
+            </div>
         </div>
     </div>
 
@@ -286,7 +598,7 @@
             headers: { 'X-Requested-With': 'XMLHttpRequest' },
             success: function (html) {
                 $container.html(html).css('opacity', '1').css('pointer-events', 'auto');
-                bindInlineEdit();
+                bindDirectTelInputs();
                 bindResyncRowButtons();
                 bindRecalcEdadButtons();
                 bindGuardarFilaButtons();
@@ -323,7 +635,7 @@
                     headers: { 'X-Requested-With': 'XMLHttpRequest' },
                     success: function (html) {
                         $('#pacientes-table-container').html(html).css('opacity', '1').css('pointer-events', 'auto');
-                        bindInlineEdit();
+                        bindDirectTelInputs();
                         bindResyncRowButtons();
                         bindRecalcEdadButtons();
                         bindGuardarFilaButtons();
@@ -335,8 +647,8 @@
             }, 300);
         });
 
-        // ── Edición inline y botones ───────────────────────────────────
-        bindInlineEdit();
+        // ── Edición directa de teléfono y botones ───────────────────────
+        bindDirectTelInputs();
         bindResyncRowButtons();
         bindRecalcEdadButtons();
         bindGuardarFilaButtons();
@@ -834,7 +1146,7 @@
                         if (res.success) {
                             if (res.edad !== undefined && res.edad !== null && cells[5]) {
                                 cells[5].innerHTML =
-                                    '<span class="badge badge-subtle-success px-2 py-1" style="font-size: 0.78rem; font-weight: 600;">' +
+                                    '<span class="font-weight-bold" style="color: var(--text-primary);">' +
                                     res.edad + ' Años</span>';
                             }
                         }
@@ -859,77 +1171,13 @@
             btn.dataset.guardarBound = '1';
 
             btn.addEventListener('click', function () {
-                const id = btn.dataset.id;
                 const row = btn.closest('tr');
                 if (!row) return;
-                const icono = btn.querySelector('i');
 
-                const wrap = row.querySelector('.inline-edit-wrap');
-                if (!wrap) return;
-
-                const $wrap = $(wrap);
-                const field = $wrap.data('field') || 'telefono';
-                let value;
-
-                const $input = $wrap.find('.inline-edit-input');
-                const $disp = $wrap.find('.inline-edit-display');
-
-                if ($input && !$input.hasClass('d-none')) {
-                    value = $input.val().trim();
-                } else {
-                    value = ($wrap.data('value') || '').toString().trim();
+                const inputTel = row.querySelector('.tel-direct-input');
+                if (inputTel) {
+                    guardarTelDirecto($(inputTel), btn);
                 }
-
-                btn.disabled = true;
-                if (icono) {
-                    icono.className = 'spinner-border spinner-border-sm';
-                }
-
-                const url = PACIENTES_UPDATE_URL.replace('__ID__', id);
-
-                $.ajax({
-                    url: url,
-                    type: 'POST',
-                    data: {
-                        _method: 'PATCH',
-                        _token: CSRF_TOKEN,
-                        field: field,
-                        value: value
-                    },
-                    success: function (res) {
-                        btn.disabled = false;
-                        if (icono) {
-                            icono.className = 'bi bi-save';
-                        }
-
-                        if (res && res.success) {
-                            const nuevoValor = res.value || '';
-                            $wrap.data('value', nuevoValor);
-
-                            if (field === 'telefono') {
-                                if (nuevoValor) {
-                                    $disp.html(
-                                        '<span style="color: var(--text-primary); font-weight: 600;">' + nuevoValor + '</span>' +
-                                        '<i class="bi bi-pencil-square ml-1 text-muted" style="font-size: 0.75rem;"></i>'
-                                    );
-                                } else {
-                                    $disp.html('<span style="color: var(--text-muted); font-style: italic; font-size: 0.75rem;">-- teléfono --</span><i class="bi bi-pencil-square ml-1 text-muted" style="font-size: 0.75rem;"></i>');
-                                }
-                            }
-                            $input.addClass('d-none');
-                            $disp.removeClass('d-none');
-                        } else {
-                            alert(res?.message || 'Error al guardar.');
-                        }
-                    },
-                    error: function () {
-                        btn.disabled = false;
-                        if (icono) {
-                            icono.className = 'bi bi-save';
-                        }
-                        alert('Error de conexión al guardar.');
-                    }
-                });
             });
         });
     }
@@ -938,102 +1186,150 @@
         if (!row || !p) return;
         const cells = row.querySelectorAll('td');
 
-        if (p.nombre_completo && cells[3]) {
-            cells[3].textContent = p.nombre_completo.toUpperCase ? p.nombre_completo.toUpperCase() : p.nombre_completo;
+        // cells[1]: DNI Formateado
+        if (p.dni && cells[1]) {
+            cells[1].textContent = p.dni;
         }
+        // cells[2]: Expediente
+        if (p.expediente && cells[2]) {
+            cells[2].textContent = p.expediente;
+        }
+        // cells[3]: Nombre Completo
+        if (p.nombre_completo && cells[3]) {
+            const span = cells[3].querySelector('.table-text-truncate') || cells[3];
+            const nameStr = p.nombre_completo.toUpperCase ? p.nombre_completo.toUpperCase() : p.nombre_completo;
+            span.textContent = nameStr;
+            span.title = nameStr;
+        }
+        // cells[4]: Fecha Nacimiento
         if (p.fecha_nacimiento && p.fecha_nacimiento !== '-' && cells[4]) {
             cells[4].textContent = p.fecha_nacimiento;
         }
+        // cells[5]: Edad
         if (cells[5]) {
             if (p.edad !== undefined && p.edad !== null && p.edad !== '') {
-                cells[5].innerHTML = '<span class="badge badge-subtle-success px-2 py-1" style="font-size: 0.78rem; font-weight: 600;">' + p.edad + ' Años</span>';
+                cells[5].innerHTML = '<span class="font-weight-bold" style="color: var(--text-primary);">' + p.edad + ' Años</span>';
             }
         }
+        // cells[6]: Teléfono
         if (cells[6]) {
-            const telWrap = row.querySelector('.inline-edit-wrap');
-            if (telWrap && p.telefono) {
-                telWrap.dataset.value = p.telefono;
-                const disp = telWrap.querySelector('.inline-edit-display');
-                if (disp) {
-                    disp.innerHTML = '<span style="color: var(--text-primary); font-weight: 600;">' + p.telefono + '</span><i class="bi bi-pencil-square ml-1 text-muted" style="font-size: 0.75rem;"></i>';
-                }
+            const telInput = row.querySelector('.tel-direct-input');
+            if (telInput && p.telefono) {
+                telInput.value = p.telefono;
+                telInput.dataset.original = p.telefono;
             }
         }
+        // cells[7]: Colonia / Dirección
         if (p.colonia && p.colonia !== '-' && cells[7]) {
-            cells[7].textContent = (p.colonia || '').toUpperCase ? (p.colonia || '').toUpperCase() : p.colonia;
+            const span = cells[7].querySelector('.table-text-truncate-sm') || cells[7];
+            const colStr = (p.colonia || '').toUpperCase ? (p.colonia || '').toUpperCase() : p.colonia;
+            span.textContent = colStr;
+            span.title = colStr;
+        }
+        // cells[8]: Departamento
+        if (p.departamento && cells[8]) {
+            const span = cells[8].querySelector('.table-text-truncate-sm') || cells[8];
+            span.textContent = p.departamento;
+            span.title = p.departamento;
+        }
+        // cells[9]: Municipio
+        if (p.municipio && cells[9]) {
+            const span = cells[9].querySelector('.table-text-truncate-sm') || cells[9];
+            span.textContent = p.municipio;
+            span.title = p.municipio;
         }
     }
 
-    function bindInlineEdit() {
-        $(document).off('dblclick.inlineEdit').on('dblclick.inlineEdit', '.inline-edit-wrap .inline-edit-display', function () {
-            const $wrap = $(this).closest('.inline-edit-wrap');
-            const $disp = $wrap.find('.inline-edit-display');
-            const $input = $wrap.find('.inline-edit-input');
-            const currentVal = $wrap.data('value') || '';
+    // ──────────────────────────────────────────────────────────────────
+    // Edición Directa de Teléfono (Auto-guardado con Enter / blur)
+    // ──────────────────────────────────────────────────────────────────
+    function bindDirectTelInputs() {
+        $(document).off('change.telDirect blur.telDirect', '.tel-direct-input')
+            .on('change.telDirect blur.telDirect', '.tel-direct-input', function () {
+                guardarTelDirecto($(this));
+            });
 
-            $disp.addClass('d-none');
-            $input.val(currentVal).removeClass('d-none').focus().select();
-        });
-
-        $(document).off('keydown.inlineEdit blur.inlineEdit', '.inline-edit-input')
-            .on('keydown.inlineEdit', '.inline-edit-input', function (e) {
-                if (e.key === 'Enter') { e.preventDefault(); saveInlineField($(this)); }
-                if (e.key === 'Escape') { cancelInlineEdit($(this)); }
-            })
-            .on('blur.inlineEdit', '.inline-edit-input', function () {
-                saveInlineField($(this));
+        $(document).off('keydown.telDirect', '.tel-direct-input')
+            .on('keydown.telDirect', '.tel-direct-input', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    $(this).trigger('blur');
+                } else if (e.key === 'Escape') {
+                    const original = $(this).data('original') || '';
+                    $(this).val(original).trigger('blur');
+                }
             });
     }
 
-    function saveInlineField($input) {
-        const $wrap = $input.closest('.inline-edit-wrap');
-        if ($wrap.data('saving')) return;
+    function guardarTelDirecto($input, $triggerBtn = null) {
+        if ($input.data('saving')) return;
 
-        const id = $wrap.data('id');
-        const field = $wrap.data('field');
-        const valor = $input.val().trim();
-        const $disp = $wrap.find('.inline-edit-display');
-        const $spin = $wrap.find('.inline-edit-saving');
+        const original = ($input.data('original') || '').toString().trim();
+        const nuevo = $input.val().trim();
 
-        $wrap.data('saving', true);
-        $input.addClass('d-none');
+        // Si no ha cambiado y no viene de clic explícito en botón guardar, omitir
+        if (original === nuevo && !$triggerBtn) return;
+
+        const id = $input.data('id');
+        const $wrap = $input.closest('div');
+        const $spin = $wrap.find('.tel-direct-saving');
+        const $check = $wrap.find('.tel-direct-check');
+
+        $input.data('saving', true);
         $spin.removeClass('d-none');
+        $check.addClass('d-none');
+
+        let iconoBtn = null;
+        if ($triggerBtn) {
+            $triggerBtn.disabled = true;
+            iconoBtn = $triggerBtn.querySelector('i');
+            if (iconoBtn) iconoBtn.className = 'spinner-border spinner-border-sm';
+        }
 
         const url = PACIENTES_UPDATE_URL.replace('__ID__', id);
 
         $.ajax({
             url: url,
             type: 'POST',
-            data: { _method: 'PATCH', _token: CSRF_TOKEN, field: field, value: valor },
+            data: { _method: 'PATCH', _token: CSRF_TOKEN, field: 'telefono', value: nuevo },
             success: function (res) {
-                $wrap.data('saving', false);
+                $input.data('saving', false);
                 $spin.addClass('d-none');
 
-                const nuevoValor = res.value || '';
-                $wrap.data('value', nuevoValor);
+                const savedVal = res.value || '';
+                $input.val(savedVal);
+                $input.data('original', savedVal);
 
-                if (field === 'telefono') {
-                    if (nuevoValor) {
-                        $disp.html('<span style="color: var(--text-primary); font-weight: 600;">' + nuevoValor + '</span><i class="bi bi-pencil-square ml-1 text-muted" style="font-size: 0.75rem;"></i>');
-                    } else {
-                        $disp.html('<span style="color: var(--text-muted); font-style: italic; font-size: 0.75rem;">-- teléfono --</span><i class="bi bi-pencil-square ml-1 text-muted" style="font-size: 0.75rem;"></i>');
-                    }
+                $input.css('border-color', '#10b981');
+                $check.removeClass('d-none');
+                setTimeout(function () {
+                    $check.addClass('d-none');
+                    $input.css('border-color', '');
+                }, 1800);
+
+                if ($triggerBtn) {
+                    $triggerBtn.disabled = false;
+                    if (iconoBtn) iconoBtn.className = 'bi bi-check-lg text-success';
+                    setTimeout(function () {
+                        if (iconoBtn) iconoBtn.className = 'bi bi-save';
+                    }, 1800);
                 }
-                $disp.removeClass('d-none');
             },
             error: function () {
-                $wrap.data('saving', false);
+                $input.data('saving', false);
                 $spin.addClass('d-none');
-                $disp.removeClass('d-none');
-                alert('Error al guardar.');
+                $input.val(original);
+                $input.css('border-color', '#ef4444');
+                setTimeout(function () { $input.css('border-color', ''); }, 2200);
+
+                if ($triggerBtn) {
+                    $triggerBtn.disabled = false;
+                    if (iconoBtn) iconoBtn.className = 'bi bi-save';
+                }
+                mostrarStatus('Error al actualizar el teléfono.', 'error');
+                setTimeout(ocultarStatus, 4000);
             }
         });
-    }
-
-    function cancelInlineEdit($input) {
-        const $wrap = $input.closest('.inline-edit-wrap');
-        $input.addClass('d-none');
-        $wrap.find('.inline-edit-display').removeClass('d-none');
     }
 </script>
 @endpush

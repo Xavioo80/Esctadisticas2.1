@@ -28,19 +28,21 @@ class DiagnosticoController extends Controller
             $query->where('categoria', $categoriaFiltrar);
         }
 
-        // Si es una petición AJAX para la búsqueda en tiempo real
-        if ($request->ajax() || $request->wantsJson()) {
-            $total = $query->count();
-            $diagnosticos = $query->orderBy('codigo')->take(100)->get();
+        // Si es una petición AJAX para carga o búsqueda en tiempo real
+        if ($request->ajax() || $request->wantsJson() || $request->input('format') === 'json') {
+            $diagnosticos = Diagnostico::orderBy('codigo')->get();
+            $categorias = Diagnostico::select('categoria')->whereNotNull('categoria')->where('categoria', '!=', '')->distinct()->orderBy('categoria')->pluck('categoria');
 
             return response()->json([
+                'data' => $diagnosticos,
                 'diagnosticos' => $diagnosticos,
-                'total' => $total
+                'categorias' => $categorias,
+                'total' => $diagnosticos->count()
             ]);
         }
 
-        $diagnosticos = $query->orderBy('codigo')->take(100)->get();
-        $categorias = Diagnostico::select('categoria')->distinct()->orderBy('categoria')->pluck('categoria');
+        $diagnosticos = $query->orderBy('codigo')->get();
+        $categorias = Diagnostico::select('categoria')->whereNotNull('categoria')->where('categoria', '!=', '')->distinct()->orderBy('categoria')->pluck('categoria');
 
         return view('diagnosticos.index', compact('diagnosticos', 'categorias', 'search', 'categoriaFiltrar'));
     }
@@ -53,16 +55,6 @@ class DiagnosticoController extends Controller
     public function store(Request $request)
     {
         try {
-            \Log::info('DiagnosticoController::store - Información de petición:', [
-                'is_ajax' => $request->ajax(),
-                'wants_json' => $request->wantsJson(),
-                'content_type' => $request->header('Content-Type'),
-                'accept' => $request->header('Accept'),
-                'x_requested_with' => $request->header('X-Requested-With'),
-                'method' => $request->method(),
-                'url' => $request->url()
-            ]);
-
             $validated = $request->validate([
                 'codigo' => 'required|string|max:20|unique:diagnosticos,codigo',
                 'patologia' => 'required|string|max:255',
@@ -73,26 +65,20 @@ class DiagnosticoController extends Controller
                 'observaciones' => 'nullable|string|max:255'
             ]);
 
+            $validated['patologia'] = strtoupper(trim($validated['patologia']));
+            if (!empty($validated['categoria'])) $validated['categoria'] = strtoupper(trim($validated['categoria']));
+
             $diagnostico = Diagnostico::create($validated);
 
-            \Log::info('DiagnosticoController::store - Decidiendo tipo de respuesta:', [
-                'is_ajax' => $request->ajax(),
-                'wants_json' => $request->wantsJson(),
-                'content_type' => $request->header('Content-Type'),
-                'accept' => $request->header('Accept'),
-                'x_requested_with' => $request->header('X-Requested-With')
-            ]);
-
             if ($request->ajax() || $request->wantsJson()) {
-                \Log::info('Devolviendo respuesta JSON');
                 return response()->json([
                     'success' => true,
                     'message' => 'Diagnóstico agregado correctamente',
-                    'diagnostico' => $diagnostico
+                    'diagnostico' => $diagnostico,
+                    'data' => $diagnostico
                 ]);
             }
 
-            \Log::info('Devolviendo redirección al index');
             return redirect()->route('diagnosticos.index')->with('success', 'Diagnóstico agregado correctamente');
 
         }
@@ -121,7 +107,11 @@ class DiagnosticoController extends Controller
     {
         // Retornar JSON si es una petición AJAX
         if (request()->ajax() || request()->wantsJson()) {
-            return response()->json($diagnostico);
+            return response()->json([
+                'success' => true,
+                'diagnostico' => $diagnostico,
+                'data' => $diagnostico
+            ]);
         }
 
         return view('diagnosticos.show', compact('diagnostico'));
@@ -129,25 +119,87 @@ class DiagnosticoController extends Controller
 
     public function edit(Diagnostico $diagnostico)
     {
+        if (request()->ajax() || request()->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'diagnostico' => $diagnostico,
+                'data' => $diagnostico
+            ]);
+        }
+
         return view('diagnosticos.edit', compact('diagnostico'));
     }
 
     public function update(Request $request, Diagnostico $diagnostico)
     {
-        $request->validate([
-            'codigo' => 'required|string|max:20',
-            'patologia' => 'required|string|max:255',
-            'categoria' => 'required|string|max:50'
-        ]);
+        try {
+            $validated = $request->validate([
+                'codigo' => 'required|string|max:20|unique:diagnosticos,codigo,' . $diagnostico->id,
+                'patologia' => 'required|string|max:255',
+                'categoria' => 'required|string|max:50',
+                'auxiliar' => 'nullable|string|max:50',
+                'secundario' => 'nullable|string|max:100',
+                'tipo' => 'nullable|string|max:50',
+                'observaciones' => 'nullable|string|max:255'
+            ]);
 
-        $diagnostico->update($request->all());
-        return redirect()->route('diagnosticos.index')->with('success', 'Diagnóstico actualizado correctamente');
+            $validated['patologia'] = strtoupper(trim($validated['patologia']));
+            if (!empty($validated['categoria'])) $validated['categoria'] = strtoupper(trim($validated['categoria']));
+
+            $diagnostico->update($validated);
+
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Diagnóstico actualizado correctamente',
+                    'diagnostico' => $diagnostico,
+                    'data' => $diagnostico
+                ]);
+            }
+
+            return redirect()->route('diagnosticos.index')->with('success', 'Diagnóstico actualizado correctamente');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Error de validación: ' . implode(', ', $e->validator->errors()->all()),
+                    'errors' => $e->validator->errors()
+                ], 422);
+            }
+            return redirect()->back()->withErrors($e->validator)->withInput();
+        } catch (\Exception $e) {
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Error al actualizar el diagnóstico: ' . $e->getMessage()
+                ], 500);
+            }
+            return redirect()->back()->with('error', 'Error al actualizar: ' . $e->getMessage());
+        }
     }
 
     public function destroy(Diagnostico $diagnostico)
     {
-        $diagnostico->delete();
-        return redirect()->route('diagnosticos.index')->with('success', 'Diagnóstico eliminado correctamente');
+        try {
+            $diagnostico->delete();
+
+            if (request()->ajax() || request()->wantsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Diagnóstico eliminado correctamente'
+                ]);
+            }
+
+            return redirect()->route('diagnosticos.index')->with('success', 'Diagnóstico eliminado correctamente');
+        } catch (\Exception $e) {
+            if (request()->ajax() || request()->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Error al eliminar el diagnóstico: ' . $e->getMessage()
+                ], 500);
+            }
+            return redirect()->back()->with('error', 'Error al eliminar: ' . $e->getMessage());
+        }
     }
 
     public function buscar(Request $request)

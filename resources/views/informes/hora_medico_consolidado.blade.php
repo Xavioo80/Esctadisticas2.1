@@ -183,17 +183,27 @@
         html.dark #consolidadoTable thead th.sticky-col-2,
         [data-theme="dark"] #consolidadoTable thead th.sticky-col-1,
         [data-theme="dark"] #consolidadoTable thead th.sticky-col-2 {
-            background-color: #1e293b !important;
+            background-color: #162235 !important;
+        }
+
+        #consolidadoTable thead th.sticky-col-1,
+        #consolidadoTable thead th.sticky-col-2 {
+            background-color: #f1f5f9 !important;
         }
 
         #consolidadoTable tbody td {
             vertical-align: middle !important;
-            font-size: 0.84rem !important;
-            font-weight: 600 !important;
-            padding: 3px 6px !important;
+            font-size: 0.94rem !important;
+            font-variant-numeric: tabular-nums;
+            font-weight: 500 !important;
+            padding: 0 !important;
+            height: 25px !important;
+            line-height: 25px !important;
             border: 1px solid #94a3b8 !important;
             color: var(--text-primary) !important;
             background-color: var(--bg-surface) !important;
+            text-align: center !important;
+            box-sizing: border-box !important;
         }
 
         #consolidadoTable tbody td.sticky-col-1 {
@@ -203,7 +213,8 @@
             width: 44px !important;
             min-width: 44px !important;
             max-width: 44px !important;
-            background-color: var(--bg-surface) !important;
+            background-color: #ffffff !important;
+            font-size: 0.78rem !important;
             box-sizing: border-box !important;
         }
 
@@ -215,9 +226,12 @@
             width: 440px !important;
             min-width: 440px !important;
             max-width: 440px !important;
-            background-color: var(--bg-surface) !important;
+            background-color: #ffffff !important;
             text-align: left !important;
-            padding-left: 14px !important;
+            padding-left: 10px !important;
+            padding-right: 6px !important;
+            font-size: 0.86rem !important;
+            font-weight: 600 !important;
             box-sizing: border-box !important;
             white-space: nowrap !important;
             overflow: hidden !important;
@@ -234,7 +248,8 @@
         html.dark #consolidadoTable tbody td.sticky-col-2,
         [data-theme="dark"] #consolidadoTable tbody td.sticky-col-1,
         [data-theme="dark"] #consolidadoTable tbody td.sticky-col-2 {
-            background-color: #0f172a !important;
+            background-color: #0b1320 !important;
+            color: var(--text-primary) !important;
         }
 
         #consolidadoTable tbody tr:hover td {
@@ -243,7 +258,7 @@
 
         #consolidadoTable tbody tr:hover td.sticky-col-1,
         #consolidadoTable tbody tr:hover td.sticky-col-2 {
-            background-color: var(--bg-surface-alt, #e2e8f0) !important;
+            background-color: #e2e8f0 !important;
         }
 
         html.dark #consolidadoTable tbody tr:hover td,
@@ -331,6 +346,21 @@
             color: inherit !important;
         }
 
+        @media (max-width: 1400px) {
+            #consolidadoTable tbody td {
+                height: 22px !important;
+                line-height: 22px !important;
+                font-size: 0.82rem !important;
+            }
+            #consolidadoTable tbody td.sticky-col-2,
+            #consolidadoTable tbody td.col-medico-name {
+                font-size: 0.78rem !important;
+                width: 360px !important;
+                min-width: 360px !important;
+                max-width: 360px !important;
+            }
+        }
+
         /* Modal Hiding & Display */
         .modal:not(.show) {
             display: none !important;
@@ -338,125 +368,126 @@
     </style>
 
     <div class="informe-page-wrapper" id="report-wrapper">
-        <!-- Header -->
-        <div class="informe-header no-print">
-            <div class="flex items-center gap-3 shrink-0">
-                <h2 style="margin: 0; font-size: 1rem; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--text-primary);">
-                    <i class="bi bi-journal-text text-primary"></i> Observaciones (Rendimiento Médico)
-                </h2>
+        <!-- Barra Unificada de Título, Pestañas, Filtros y Acciones en Una Sola Fila Horizontal -->
+        <div class="filter-container no-print mb-2"
+            style="background: var(--bg-surface) !important; border: 1px solid var(--border-color) !important; border-radius: var(--radius-md, 10px) !important; padding: 0.45rem 0.85rem !important; display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important; flex-wrap: nowrap !important; gap: 8px !important; box-shadow: var(--shadow-sm) !important; width: 100% !important; overflow-x: auto !important;">
+            
+            <!-- Título e Ícono (Sin subtítulo) + Pestañas de navegación -->
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                <div class="d-flex align-items-center gap-2 mr-1" style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary); white-space: nowrap;">
+                    <i class="bi bi-journal-text text-primary" style="font-size: 1.15rem;"></i>
+                    <span>Observaciones</span>
+                </div>
 
                 {{-- Navigation Tabs --}}
                 <div class="nav-tab-group">
                     <a href="{{ route('informes.hora-medico.consolidado', ['ano' => $ano, 'mes' => $mes, 'jornada' => $jornada, 'only_ss' => '0']) }}"
-                        class="nav-tab-btn {{ empty($onlySS) ? 'active' : '' }}">
-                        <i class="bi bi-people-fill"></i> Generales y Especialistas
+                        class="nav-tab-btn {{ empty($onlySS) ? 'active' : '' }}"
+                        style="padding: 4px 10px !important; font-size: 0.73rem !important;">
+                        <i class="bi bi-people-fill"></i> Especialistas
                     </a>
                     <a href="{{ route('informes.hora-medico.consolidado', ['ano' => $ano, 'mes' => $mes, 'jornada' => $jornada, 'only_ss' => '1']) }}"
-                        class="nav-tab-btn {{ !empty($onlySS) ? 'active' : '' }}">
+                        class="nav-tab-btn {{ !empty($onlySS) ? 'active' : '' }}"
+                        style="padding: 4px 10px !important; font-size: 0.73rem !important;">
                         <i class="bi bi-mortarboard-fill"></i> Servicio Social
                     </a>
                 </div>
             </div>
 
-            <div class="header-actions-row">
+            <!-- Filtros en la Misma Fila -->
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                <!-- Jornada -->
+                <div style="width: 155px;">
+                    <select name="jornada" class="filter-select w-full" onchange="updateFilters()" style="height: 32px; font-size: 0.78rem; font-weight: 600;">
+                        <option value="TOTAL JORNADAS" {{ ($jornada == 'TOTAL JORNADAS' || $jornada == 'TODAS LAS JORNADAS' || $jornada == 'SERVICIO SOCIAL') ? 'selected' : '' }}>TOTAL JORNADAS</option>
+                        @if(!empty($onlySS))
+                            <option value="CONGLOMERADO SOCIALES" {{ $jornada == 'CONGLOMERADO SOCIALES' ? 'selected' : '' }}>CONGLOMERADO SOCIALES</option>
+                        @endif
+                        <option value="MATUTINA" {{ $jornada == 'MATUTINA' ? 'selected' : '' }}>MATUTINA</option>
+                        <option value="VESPERTINA" {{ $jornada == 'VESPERTINA' ? 'selected' : '' }}>VESPERTINA</option>
+                        <option value="FIN DE SEMANA" {{ $jornada == 'FIN DE SEMANA' ? 'selected' : '' }}>FIN DE SEMANA</option>
+                        <option value="TOTAL MD Y SS" {{ $jornada == 'TOTAL MD Y SS' ? 'selected' : '' }}>TOTAL MD Y SS</option>
+                    </select>
+                </div>
+
+                <!-- Mes -->
+                <div style="width: 110px;">
+                    <select name="mes" class="filter-select w-full" onchange="updateFilters()" style="height: 32px; font-size: 0.78rem; font-weight: 600;">
+                        @foreach($meses as $m)
+                            <option value="{{ $m }}" {{ $mes == $m ? 'selected' : '' }}>{{ $m }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <!-- Año -->
+                <div style="width: 82px;">
+                    <select name="ano" class="filter-select w-full" onchange="updateFilters()" style="height: 32px; font-size: 0.78rem; font-weight: 600;">
+                        @foreach($anos as $a)
+                            <option value="{{ $a }}" {{ $ano == $a ? 'selected' : '' }}>{{ $a }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <!-- Buscar Médico -->
+                <div style="width: 155px;">
+                    <input type="text" id="nombre_medico" class="filter-select w-full"
+                        placeholder="Buscar Médico..." oninput="filterDoctorsClient(this.value)" style="height: 32px; font-size: 0.78rem; font-weight: 600;">
+                </div>
+            </div>
+
+            <!-- Botones de Acción a la Derecha -->
+            <div class="header-actions-row flex-shrink-0" style="margin-left: auto;">
                 <!-- Botón Volver a Hora Médico -->
                 <a href="{{ !empty($onlySS) ? route('informes.hora-medico.servicio-social', ['ano' => $ano, 'mes' => $mes, 'jornada' => $jornada]) : route('informes.hora-medico', ['ano' => $ano, 'mes' => $mes, 'jornada' => $jornada]) }}"
-                    class="btn-header-purple" title="Regresar a Rendimiento Médico (Hora Médico)">
+                    class="btn-header-purple" title="Regresar a Rendimiento Médico" style="height: 32px; padding: 0 9px; font-size: 0.75rem;">
                     <i class="bi bi-clock-history"></i> Hora Médico
                 </a>
 
                 <!-- Botón Nueva Observación -->
                 <button type="button" class="btn btn-primary btn-sm flex items-center gap-1 font-bold shadow-sm"
-                    onclick="abrirModalNuevaObservacion()" style="white-space: nowrap;"
+                    onclick="abrirModalNuevaObservacion()" style="height: 32px; padding: 0 9px; font-size: 0.75rem; white-space: nowrap;"
                     title="Agregar o editar observación">
-                    <i class="bi bi-plus-circle text-xs"></i> Nueva Observación
+                    <i class="bi bi-plus-circle text-xs"></i> Observación
                 </button>
 
                 <!-- Botón Incluir Médico -->
                 <button type="button" class="btn btn-primary btn-sm flex items-center gap-1 shadow-sm"
-                    style="white-space: nowrap;" data-toggle="modal" data-target="#addMedicoModal"
+                    style="height: 32px; padding: 0 9px; font-size: 0.75rem; white-space: nowrap;" data-toggle="modal" data-target="#addMedicoModal"
                     title="Incluir Médico al Informe">
-                    <i class="bi bi-person-plus text-xs"></i> Incluir Médico
+                    <i class="bi bi-person-plus text-xs"></i> Médico
                 </button>
 
                 <!-- Botón Director del Mes -->
                 <button type="button"
                     class="btn btn-warning btn-sm text-dark font-weight-bold flex items-center gap-1 shadow-sm"
-                    style="white-space: nowrap;" data-toggle="modal" data-target="#directorMensualModal"
+                    style="height: 32px; padding: 0 9px; font-size: 0.75rem; white-space: nowrap;" data-toggle="modal" data-target="#directorMensualModal"
                     title="Asignar Director del Mes ({{ $mes }} {{ $ano }})">
-                    <i class="bi bi-person-badge text-xs"></i> Director del Mes
+                    <i class="bi bi-person-badge text-xs"></i> Director
                 </button>
 
                 <!-- Botón Exportar Excel -->
                 <button type="button" class="btn btn-success btn-sm flex items-center gap-1 shadow-sm"
-                    style="white-space: nowrap;" data-toggle="modal" data-target="#exportExcelModal"
+                    style="height: 32px; padding: 0 9px; font-size: 0.75rem; white-space: nowrap;" data-toggle="modal" data-target="#exportExcelModal"
                     title="Exportar a Excel">
                     <i class="bi bi-file-earmark-excel"></i> Excel
                 </button>
 
+                <!-- Botón Actualizar Sólo Icono -->
+                <button type="button" id="btn-refresh-report" class="btn-action-fullscreen"
+                    onclick="updateFilters()" title="Actualizar datos">
+                    <i class="bi bi-arrow-clockwise"></i>
+                </button>
+
+                <!-- Botón Imprimir -->
                 <button type="button" onclick="imprimirReporteConsolidado()" class="btn-action-print"
                     title="Imprimir Reporte">
                     <i class="bi bi-printer"></i>
                 </button>
 
+                <!-- Botón Pantalla Completa -->
                 <button type="button" onclick="toggleFullScreen()" class="btn-action-fullscreen" title="Pantalla Completa">
                     <i class="bi bi-arrows-fullscreen" id="fullScreenIcon"></i>
                 </button>
-
-                <button type="button" id="btn-refresh-report" class="btn btn-subtle btn-sm font-semibold"
-                    onclick="updateFilters()">
-                    <i class="bi bi-arrow-clockwise mr-1"></i> Actualizar
-                </button>
-            </div>
-        </div>
-
-        <!-- Barra de Filtros -->
-        <div class="filter-container no-print">
-            <div class="flex flex-1 items-center gap-2 mb-0 flex-wrap">
-                <div class="flex items-center gap-1.5">
-                    <span class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Jornada:</span>
-                    <div style="width: 175px;">
-                        <select name="jornada" class="filter-select w-full" onchange="updateFilters()">
-                            <option value="TOTAL JORNADAS" {{ ($jornada == 'TOTAL JORNADAS' || $jornada == 'TODAS LAS JORNADAS' || $jornada == 'SERVICIO SOCIAL') ? 'selected' : '' }}>TOTAL JORNADAS</option>
-                            @if(!empty($onlySS))
-                                <option value="CONGLOMERADO SOCIALES" {{ $jornada == 'CONGLOMERADO SOCIALES' ? 'selected' : '' }}>CONGLOMERADO SOCIALES</option>
-                            @endif
-                            <option value="MATUTINA" {{ $jornada == 'MATUTINA' ? 'selected' : '' }}>MATUTINA</option>
-                            <option value="VESPERTINA" {{ $jornada == 'VESPERTINA' ? 'selected' : '' }}>VESPERTINA</option>
-                            <option value="FIN DE SEMANA" {{ $jornada == 'FIN DE SEMANA' ? 'selected' : '' }}>FIN DE SEMANA</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-1.5">
-                    <span class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Mes:</span>
-                    <div style="width: 125px;">
-                        <select name="mes" class="filter-select w-full" onchange="updateFilters()">
-                            @foreach($meses as $m)
-                                <option value="{{ $m }}" {{ $mes == $m ? 'selected' : '' }}>{{ $m }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-1.5">
-                    <span class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Año:</span>
-                    <div style="width: 88px;">
-                        <select name="ano" class="filter-select w-full" onchange="updateFilters()">
-                            @foreach($anos as $a)
-                                <option value="{{ $a }}" {{ $ano == $a ? 'selected' : '' }}>{{ $a }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-1.5 ml-auto">
-                    <span class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Buscar Médico:</span>
-                    <div style="width: 240px;">
-                        <input type="text" id="nombre_medico" class="filter-select w-full"
-                            placeholder="Escriba para filtrar..." oninput="filterDoctorsClient(this.value)">
-                    </div>
-                </div>
             </div>
         </div>
 

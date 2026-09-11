@@ -41,7 +41,7 @@
   /* Layout Dimensions */
   --sidebar-width: 260px;
   --sidebar-collapsed-width: 80px;
-  --navbar-height: 70px;
+  --navbar-height: 52px;
   --footer-height: 56px;
 
   /* Border Radii */
@@ -80,14 +80,14 @@
   --bg-surface-hover: #f8fafc;
   --bg-subtle: #f1f5f9;
 
-  /* Sidebar, Header & Footer Light (Gris Slate Medio Elegante) */
-  --sidebar-bg: #dbe0e8;
-  --sidebar-border: #cbd5e1;
-  --sidebar-text: #1e293b;
-  --sidebar-text-muted: #64748b;
-  --sidebar-item-hover: #ccd3de;
-  --sidebar-item-active-bg: #ffffff;
-  --sidebar-item-active-text: var(--color-primary);
+  /* Sidebar Light (Modo Claro con Sidebar Oscuro / Dark Slate Elegante) */
+  --sidebar-bg: #151e32;
+  --sidebar-border: #1e293b;
+  --sidebar-text: #f1f5f9;
+  --sidebar-text-muted: #94a3b8;
+  --sidebar-item-hover: rgba(255, 255, 255, 0.08);
+  --sidebar-item-active-bg: rgba(77, 124, 254, 0.22);
+  --sidebar-item-active-text: #60a5fa;
 
 
   /* Top Navbar */
@@ -133,7 +133,7 @@
   --table-header-bg: #f8fafc;
   --table-header-text: #475569;
   --table-row-hover: #f1f5f9;
-  --table-border: #cbd5e1;
+  --table-border: #7b8b9f; /* Cuadrícula y bordes oscuros nítidos para modo claro */
 
   /* Modal tokens Light */
   --modal-bg: #ffffff;
@@ -302,6 +302,21 @@ body,
 [data-theme="light"] .border-gray-200,
 [data-theme="light"] .border-slate-200 {
   border-color: #e2e8f0 !important;
+}
+
+/* Light mode: Bordes de tablas y cuadrículas más oscuras y nítidas (Excel / Sheets) */
+[data-theme="light"] .table-bordered,
+[data-theme="light"] .table-bordered th,
+[data-theme="light"] .table-bordered td,
+[data-theme="light"] table.table-bordered th,
+[data-theme="light"] table.table-bordered td,
+[data-theme="light"] .sing-table th,
+[data-theme="light"] .sing-table td,
+[data-theme="light"] .sing-table-excel thead th,
+[data-theme="light"] .sing-table-excel tbody td,
+[data-theme="light"] #atencionesTable th,
+[data-theme="light"] #atencionesTable td {
+  border-color: var(--table-border, #7b8b9f) !important;
 }
 
 

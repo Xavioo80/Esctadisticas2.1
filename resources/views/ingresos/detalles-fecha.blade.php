@@ -18,6 +18,11 @@
             'fecha',
             'se',
             'exp',
+            'identidad',
+            'nombre_paciente',
+            'telefono',
+            'fecha_nacimiento',
+            'etnia',
             'sexo',
             'edad',
             'tipo',
@@ -397,6 +402,11 @@
                                                  case 'fecha': $width = '95px'; break;
                                                  case 'se': $width = '42px'; break;
                                                  case 'exp': $width = '75px'; break;
+                                                 case 'identidad': $width = '130px'; break;
+                                                 case 'nombre_paciente': $width = '210px'; break;
+                                                 case 'telefono': $width = '85px'; break;
+                                                 case 'fecha_nacimiento': $width = '95px'; break;
+                                                 case 'etnia': $width = '80px'; break;
                                                  case 'sexo': $width = '42px'; break;
                                                  case 'edad': $width = '45px'; break;
                                                  case 'tipo': $width = '42px'; break;
@@ -419,27 +429,40 @@
                                                      else if (strpos($col, 'diagnostico_') === 0) $width = '190px';
                                                      else if (strpos($col, 'cond_') === 0) $width = '42px';
                                              }
+
+                                             $align = 'text-center';
+                                             if (in_array($col, ['medico', 'prof', 'nombre_paciente', 'colonia', 'referido_a', 'referido_de', 'rango', 'rango_2', 'rango_3', 'rango_4', 'rango_5']) || str_starts_with($col, 'diagnostico_')) {
+                                                 $align = 'text-left';
+                                             }
                                          @endphp
-                                         <th class="text-uppercase text-truncate"
+                                         <th class="text-uppercase text-truncate {{ $align }}"
                                              style="width: {{ $width }}; min-width: {{ $width }}; max-width: {{ $width }};"
                                              title="{{ str_replace('_', ' ', $col) }}">
                                              {{ str_replace('_', ' ', $col) }}
                                          </th>
                                     @endforeach
-                                    <th class="text-center" style="width: 32px; min-width: 32px;">✕</th>
+                                    <th class="text-center" style="width: 38px; min-width: 38px; max-width: 38px;" title="Acciones">
+                                        <i class="bi bi-trash3 text-muted" style="font-size: 0.78rem;"></i>
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr ng-repeat="item in lista">
+                                <tr ng-repeat="item in lista track by (item.id || $index)">
                                     <td class="col-row-num text-center font-weight-bold sticky-col"
                                         ng-class="{'active-row': $index === filaSeleccionada}"
                                         ng-bind="item.numero || ($index + 1)"></td>
                                     @foreach($columns as $col)
-                                        <td editable-td row="@{{$index}}" field="{{ $col }}"></td>
+                                        @php
+                                            $cellAlign = 'text-center';
+                                            if (in_array($col, ['medico', 'prof', 'nombre_paciente', 'colonia', 'referido_a', 'referido_de', 'rango', 'rango_2', 'rango_3', 'rango_4', 'rango_5']) || str_starts_with($col, 'diagnostico_')) {
+                                                $cellAlign = 'text-left';
+                                            }
+                                        @endphp
+                                        <td editable-td row="@{{$index}}" field="{{ $col }}" class="{{ $cellAlign }}"></td>
                                     @endforeach
                                     <td class="text-center align-middle p-0">
-                                        <button type="button" class="btn btn-sm btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center" style="width: 18px; height: 18px;" ng-click="eliminarRegistro($index, item.id)" title="Eliminar fila">
-                                            <i class="fas fa-trash-alt" style="font-size: 0.60rem;"></i>
+                                        <button type="button" class="btn-eliminar-fila" ng-click="eliminarRegistro($index, item.id)" title="Eliminar fila">
+                                            <i class="bi bi-trash3-fill"></i>
                                         </button>
                                     </td>
                                 </tr>
@@ -450,7 +473,7 @@
                 <div class="card-footer py-1 px-3 d-flex align-items-center justify-content-between" style="height: 28px; background-color: var(--bg-surface); border-top: 1px solid var(--border-color); flex-shrink: 0;">
                     <div class="d-flex align-items-center" style="gap: 8px;">
                         <span class="text-muted" style="font-size: 0.72rem; font-weight: 500;">
-                            <i class="fas fa-keyboard mr-1"></i> Tab/Enter para navegar | Alt+M (Médicos) | Alt+D (Diagnósticos)
+                            <i class="bi bi-keyboard mr-1"></i> Tab/Enter para navegar | Alt+M (Médicos) | Alt+D (Diagnósticos) | Alt+C (Colonias)
                         </span>
                     </div>
                     <div class="d-flex align-items-center" style="gap: 8px;">
@@ -514,6 +537,34 @@
             min-height: 0 !important;
             overflow: hidden !important;
             position: relative !important;
+        }
+
+        /* Botón de eliminar con diseño moderno */
+        .btn-eliminar-fila {
+            width: 22px;
+            height: 22px;
+            padding: 0;
+            border-radius: var(--radius-xs, 4px);
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--color-danger, #ef4444);
+            opacity: 0.75;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.15s ease-in-out;
+        }
+        .btn-eliminar-fila:hover {
+            opacity: 1;
+            background: rgba(239, 68, 68, 0.12);
+            border-color: rgba(239, 68, 68, 0.3);
+            color: #ef4444;
+            transform: scale(1.08);
+        }
+        .btn-eliminar-fila:active {
+            transform: scale(0.95);
         }
 
         /* Celdas editables */
@@ -581,7 +632,10 @@
             $scope.validacionesDiagnosticos = @json($validacionesDiagnosticos ?? []);
 
             var rawRegistros = @json($registros);
-            $scope.lista = rawRegistros.map(function (item) {
+            $scope.lista = (rawRegistros || []).filter(function(item) {
+                if (!item) return false;
+                return Boolean(item.id || item.nombre_paciente || item.fecha || item.cm || item.cod_1);
+            }).map(function (item) {
                 if (item.fecha) {
                     var f = item.fecha;
                     if (typeof f === 'string' && f.indexOf('T') > -1) f = f.split('T')[0];
@@ -604,14 +658,17 @@
             };
 
             $scope.eliminarRegistro = function(index, id) {
+                if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                    document.activeElement.blur();
+                }
                 Swal.fire({
                     title: '¿Eliminar registro?',
                     text: "Esta acción eliminará el registro permanentemente.",
                     icon: 'warning',
                     showCancelButton: true,
-                    confirmButtonColor: '#d33',
-                    cancelButtonColor: '#3085d6',
-                    confirmButtonText: '<i class="fas fa-trash-alt mr-1"></i> Sí, eliminar',
+                    confirmButtonColor: '#ef4444',
+                    cancelButtonColor: '#64748b',
+                    confirmButtonText: '<i class="bi bi-trash3-fill mr-1"></i> Sí, eliminar',
                     cancelButtonText: 'Cancelar'
                 }).then((result) => {
                     if (result.isConfirmed) {
@@ -629,9 +686,17 @@
                                 if (data.success || data.mensaje) {
                                     $scope.$apply(() => {
                                         $scope.lista.splice(index, 1);
+                                        $scope.lista = $scope.lista.filter(function(item) { return item != null; });
                                         $scope.lista.forEach(function(item, i) { item.numero = i + 1; });
+                                        $scope.marcarModificado();
                                     });
-                                    Swal.fire('¡Eliminado!', 'El registro ha sido eliminado.', 'success');
+                                    Swal.fire({
+                                        title: '¡Eliminado!',
+                                        text: 'El registro ha sido eliminado.',
+                                        icon: 'success',
+                                        timer: 1800,
+                                        showConfirmButton: false
+                                    });
                                 } else {
                                     Swal.fire('Error', data.error || data.message || 'No se pudo eliminar el registro.', 'error');
                                 }
@@ -643,7 +708,9 @@
                         } else {
                             $scope.$apply(() => { 
                                 $scope.lista.splice(index, 1); 
+                                $scope.lista = $scope.lista.filter(function(item) { return item != null; });
                                 $scope.lista.forEach(function(item, i) { item.numero = i + 1; });
+                                $scope.marcarModificado();
                             });
                         }
                     }
@@ -663,7 +730,7 @@
             function getCategoriaRango5(e) { if (e < 5) return 0; if (e < 15) return 1; return 2 }
 
             $scope.calcularRangos = function (obj) {
-                if (!obj.edad || !obj.tipo) return;
+                if (!obj || !obj.edad || !obj.tipo) return;
                 var edad = parseFloat(obj.edad);
                 var tipo = obj.tipo.toUpperCase();
                 if (isNaN(edad)) return;
@@ -680,7 +747,7 @@
             };
 
             $scope.calcularConversion = function (obj) {
-                if (!obj.edad || !obj.tipo) return;
+                if (!obj || !obj.edad || !obj.tipo) return;
                 var edad = parseInt(obj.edad, 10);
                 var tipo = (obj.tipo || '').toUpperCase();
                 if (isNaN(edad)) return;
@@ -695,6 +762,7 @@
             };
 
             $scope.calcularPgEmbYSm = function (obj) {
+                if (!obj) return;
                 var tieneEmbarazo = false;
                 var categoriaSM = '';
                 var palabrasEmbarazo = ['PRENATAL', 'GESTACION', 'GESTACIONAL'];
@@ -720,56 +788,94 @@
             };
 
             $scope.searchMedicoText = ''; $scope.searchDiagnosticoText = ''; $scope.searchColoniaText = ''; $scope.currentFieldForModal = null;
-            $scope.abrirBuscadorMedicos = function (field) { $scope.currentFieldForModal = field; $scope.searchMedicoText = ''; $('#modalBuscadorMedicos').modal('show'); setTimeout(() => $('#searchMedico').focus(), 500); };
-            $scope.abrirBuscadorDiagnosticos = function (field) { $scope.currentFieldForModal = field; $scope.searchDiagnosticoText = ''; $scope.numeroDiagnostico = (field && field.numero) ? field.numero : null; $('#modalBuscadorDiagnosticos').modal('show'); setTimeout(() => $('#searchDiagnostico').focus(), 500); };
-            $scope.abrirBuscadorColonias = function (field) { $scope.currentFieldForModal = field; $scope.searchColoniaText = ''; $('#modalBuscadorColonias').modal('show'); setTimeout(() => $('#searchColonia').focus(), 500); };
+            $scope.abrirBuscadorMedicos = function (field) {
+                if (!field && $scope.filaSeleccionada >= 0 && $scope.lista[$scope.filaSeleccionada]) {
+                    field = { row: $scope.filaSeleccionada, item: $scope.lista[$scope.filaSeleccionada], field: 'cm' };
+                }
+                $scope.currentFieldForModal = field;
+                $scope.searchMedicoText = '';
+                $('#modalBuscadorMedicos').modal('show');
+                setTimeout(() => $('#searchMedico').focus(), 350);
+            };
+            $scope.abrirBuscadorDiagnosticos = function (field) {
+                if (!field && $scope.filaSeleccionada >= 0 && $scope.lista[$scope.filaSeleccionada]) {
+                    field = { row: $scope.filaSeleccionada, item: $scope.lista[$scope.filaSeleccionada], field: 'cod_1', numero: 1 };
+                }
+                $scope.currentFieldForModal = field;
+                $scope.searchDiagnosticoText = '';
+                $scope.numeroDiagnostico = (field && field.numero) ? field.numero : 1;
+                $('#modalBuscadorDiagnosticos').modal('show');
+                setTimeout(() => $('#searchDiagnostico').focus(), 350);
+            };
+            $scope.abrirBuscadorColonias = function (field) {
+                if (!field && $scope.filaSeleccionada >= 0 && $scope.lista[$scope.filaSeleccionada]) {
+                    field = { row: $scope.filaSeleccionada, item: $scope.lista[$scope.filaSeleccionada], field: 'cod_col' };
+                }
+                $scope.currentFieldForModal = field;
+                $scope.searchColoniaText = '';
+                $('#modalBuscadorColonias').modal('show');
+                setTimeout(() => $('#searchColonia').focus(), 350);
+            };
 
             $scope.seleccionarMedico = function (medico) {
-                if ($scope.currentFieldForModal && $scope.lista[$scope.currentFieldForModal.row]) {
-                    var row = $scope.currentFieldForModal.row;
-                    $scope.lista[row].cm = medico.COD_MED;
-                    $scope.lista[row].medico = medico.NOM_MED;
-                    $scope.lista[row].prof = medico.ESPECIALIDAD;
-                    $scope.lista[row].jornada = medico.JORNADA || '';
+                var target = null;
+                if ($scope.currentFieldForModal) {
+                    target = $scope.currentFieldForModal.item || $scope.lista[$scope.currentFieldForModal.row];
+                } else if ($scope.filaSeleccionada >= 0) {
+                    target = $scope.lista[$scope.filaSeleccionada];
+                }
+                if (target) {
+                    target.cm = medico.COD_MED;
+                    target.medico = medico.NOM_MED;
+                    target.prof = medico.ESPECIALIDAD;
+                    target.jornada = medico.JORNADA || '';
                     $scope.marcarModificado();
                 }
                 $('#modalBuscadorMedicos').modal('hide');
             };
 
             $scope.seleccionarDiagnostico = function (diagnostico) {
-                if ($scope.currentFieldForModal && $scope.lista[$scope.currentFieldForModal.row]) {
-                    var row = $scope.currentFieldForModal.row;
+                var target = null;
+                var num = 1;
+                if ($scope.currentFieldForModal) {
+                    target = $scope.currentFieldForModal.item || $scope.lista[$scope.currentFieldForModal.row];
                     var field = $scope.currentFieldForModal.field;
-                    var num = $scope.currentFieldForModal.numero;
+                    num = $scope.currentFieldForModal.numero;
 
                     if (!num && typeof field === 'string') {
                         if (field.match(/^cod_\d$/)) num = field.split('_')[1];
                         else if (field.match(/^diagnostico_\d$/)) num = field.split('_')[1];
                     }
+                } else if ($scope.filaSeleccionada >= 0) {
+                    target = $scope.lista[$scope.filaSeleccionada];
+                }
 
-                    if (num) {
-                        $scope.lista[row]['cod_' + num] = diagnostico.codigo;
-                        $scope.lista[row]['diagnostico_' + num] = diagnostico.patologia;
-                        $scope.calcularPgEmbYSm($scope.lista[row]);
-                        $scope.marcarModificado();
-                    }
+                if (target) {
+                    num = num || 1;
+                    target['cod_' + num] = diagnostico.codigo;
+                    target['diagnostico_' + num] = diagnostico.patologia;
+                    $scope.calcularPgEmbYSm(target);
+                    $scope.marcarModificado();
                 }
                 $('#modalBuscadorDiagnosticos').modal('hide');
             };
 
             $scope.seleccionarColonia = function (colonia) {
-                if ($scope.currentFieldForModal && $scope.lista[$scope.currentFieldForModal.row]) {
-                    var row = $scope.currentFieldForModal.row;
-                    $scope.lista[row].cod_col = colonia.COD_COL;
-                    $scope.lista[row].colonia = colonia.COLONIA;
+                var target = null;
+                if ($scope.currentFieldForModal) {
+                    target = $scope.currentFieldForModal.item || $scope.lista[$scope.currentFieldForModal.row];
+                } else if ($scope.filaSeleccionada >= 0) {
+                    target = $scope.lista[$scope.filaSeleccionada];
+                }
+                if (target) {
+                    target.cod_col = colonia.COD_COL;
+                    target.colonia = colonia.COLONIA;
                     $scope.marcarModificado();
                 }
                 $('#modalBuscadorColonias').modal('hide');
             };
 
             $scope.guardarCambios = function () {
-                // Validación forzada: evaluamos siempre los errores de la tabla aunque no se hayan hecho cambios explícitas.
-
                 var filasConErrores = [];
                 var validaciones = $scope.validacionesDiagnosticos || [];
                 $scope.lista.forEach(function (fila, index) {
@@ -970,9 +1076,16 @@
             };
 
             document.addEventListener('keydown', function (e) {
-                if (e.altKey && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); $scope.$apply(() => $scope.abrirBuscadorMedicos($scope.currentFieldForModal)); }
-                else if (e.altKey && (e.key === 'd' || e.key === 'D')) { e.preventDefault(); $scope.$apply(() => $scope.abrirBuscadorDiagnosticos($scope.currentFieldForModal)); }
-                else if (e.altKey && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); $scope.$apply(() => $scope.abrirBuscadorColonias($scope.currentFieldForModal)); }
+                if (e.altKey && (e.key === 'm' || e.key === 'M')) {
+                    e.preventDefault();
+                    $scope.$apply(() => $scope.abrirBuscadorMedicos($scope.currentFieldForModal));
+                } else if (e.altKey && (e.key === 'd' || e.key === 'D')) {
+                    e.preventDefault();
+                    $scope.$apply(() => $scope.abrirBuscadorDiagnosticos($scope.currentFieldForModal));
+                } else if (e.altKey && (e.key === 'c' || e.key === 'C')) {
+                    e.preventDefault();
+                    $scope.$apply(() => $scope.abrirBuscadorColonias($scope.currentFieldForModal));
+                }
             });
         }]);
 
@@ -983,18 +1096,25 @@
                     element.attr('contenteditable', 'true');
                     var fp = null;
                     if (attrs.field === 'fecha') {
-                        fp = flatpickr(element[0], {
-                            dateFormat: "d/m/Y", allowInput: true, disableMobile: "true", clickOpens: false, defaultDate: element.text().trim(),
-                            onClose: function (selectedDates, dateStr) {
-                                scope.$apply(() => {
-                                    if (dateStr || element.text().trim() === '') {
-                                        scope.lista[attrs.row][attrs.field] = dateStr;
-                                        actualizarFecha(dateStr);
-                                        scope.marcarModificado();
-                                    }
-                                });
-                            }
-                        });
+                        if (element[0].value === undefined) {
+                            element[0].value = (element.text() ? element.text().trim() : '') || '';
+                        }
+                        try {
+                            fp = flatpickr(element[0], {
+                                dateFormat: "d/m/Y", allowInput: true, disableMobile: "true", clickOpens: false, defaultDate: (element[0].value && element[0].value.trim() !== '') ? element[0].value : undefined,
+                                onClose: function (selectedDates, dateStr) {
+                                    scope.$apply(() => {
+                                        if (scope.item && (dateStr || element.text().trim() === '')) {
+                                            scope.item[attrs.field] = dateStr;
+                                            actualizarFecha(dateStr);
+                                            scope.marcarModificado();
+                                        }
+                                    });
+                                }
+                            });
+                        } catch (e) {
+                            console.warn("Flatpickr init warning:", e);
+                        }
                     }
 
                     function getEpidemiologicalWeek(d) {
@@ -1007,8 +1127,7 @@
                     }
 
                     function actualizarFecha(dateStr) {
-                        if (dateStr && dateStr.length >= 6) {
-                            // Intentar normalizar
+                        if (scope.item && dateStr && dateStr.length >= 6) {
                             var parts = dateStr.split(/[\/\-\.]/);
                             if (parts.length === 3) {
                                 var d = parseInt(parts[0], 10);
@@ -1020,14 +1139,14 @@
                                     var dObj = new Date(y, m - 1, d, 12);
                                     if (!isNaN(dObj.getTime())) {
                                         var finalStr = ('0' + d).slice(-2) + '/' + ('0' + m).slice(-2) + '/' + y;
-                                        if (scope.lista[attrs.row][attrs.field] !== finalStr) {
-                                            scope.lista[attrs.row][attrs.field] = finalStr;
+                                        if (scope.item[attrs.field] !== finalStr) {
+                                            scope.item[attrs.field] = finalStr;
                                             element.text(finalStr);
                                         }
                                         var monthNames = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
-                                        scope.lista[attrs.row]['se'] = getEpidemiologicalWeek(dObj);
-                                        scope.lista[attrs.row]['mes'] = monthNames[dObj.getMonth()];
-                                        scope.lista[attrs.row]['ano'] = y;
+                                        scope.item['se'] = getEpidemiologicalWeek(dObj);
+                                        scope.item['mes'] = monthNames[dObj.getMonth()];
+                                        scope.item['ano'] = y;
                                     }
                                 }
                             }
@@ -1035,12 +1154,12 @@
                     }
 
                     element.bind('blur', function () {
+                        if (!scope.item) return;
                         var text = element.text().trim().toUpperCase();
 
-                        // Parseo manual de fecha
                         if (attrs.field === 'fecha' && text.length > 0) {
                             actualizarFecha(text);
-                            text = scope.lista[attrs.row][attrs.field]; // Actualizar text con el formateado
+                            text = scope.item[attrs.field] || '';
                         }
 
                         if (attrs.field === 'sexo' && text !== 'M' && text !== 'H') text = '';
@@ -1051,47 +1170,72 @@
                         element.text(text); element.removeClass('edit-mode nav-mode');
 
                         scope.$apply(function () {
-                            if (scope.lista[attrs.row][attrs.field] !== text || attrs.field === 'edad' || attrs.field === 'tipo') {
-                                scope.lista[attrs.row][attrs.field] = text;
+                            if (!scope.item) return;
+                            if (scope.item[attrs.field] !== text || attrs.field === 'edad' || attrs.field === 'tipo') {
+                                scope.item[attrs.field] = text;
                                 scope.marcarModificado();
-                                scope.calcularConversion(scope.lista[attrs.row]);
-                                scope.calcularRangos(scope.lista[attrs.row]);
+                                scope.calcularConversion(scope.item);
+                                scope.calcularRangos(scope.item);
 
-                                var finalEdad = parseInt(scope.lista[attrs.row].edad, 10);
+                                var finalEdad = parseInt(scope.item.edad, 10);
                                 if (!isNaN(finalEdad) && finalEdad > 150) {
                                     Swal.fire({ title: 'Edad fuera de rango', text: "¿Es correcta?", icon: 'warning', showCancelButton: true }).then((r) => {
-                                        if (!r.isConfirmed) scope.$apply(() => { scope.lista[attrs.row].edad = ''; element.text(''); setTimeout(() => element.focus(), 100); });
+                                        if (!r.isConfirmed) scope.$apply(() => { if (scope.item) { scope.item.edad = ''; element.text(''); setTimeout(() => element.focus(), 100); } });
                                     });
                                 }
-                                if (scope.lista[attrs.row][attrs.field] !== text) element.text(scope.lista[attrs.row][attrs.field]);
+                                if (scope.item[attrs.field] !== text) element.text(scope.item[attrs.field] || '');
 
-                                if (attrs.field === 'cm' && text) {
-                                    var med = scope.medicosList.find(m => m.COD_MED == text);
-                                    if (med) { scope.lista[attrs.row].medico = med.NOM_MED; scope.lista[attrs.row].prof = med.ESPECIALIDAD; scope.lista[attrs.row].jornada = med.JORNADA || ''; }
-                                    else { Swal.fire({ title: 'Médico no encontrado', text: "El código no existe", icon: 'warning' }); }
+                                if (attrs.field === 'cm') {
+                                    if (!text) {
+                                        scope.item.medico = '';
+                                        scope.item.prof = '';
+                                        scope.item.jornada = '';
+                                    } else {
+                                        var med = scope.medicosList.find(m => m.COD_MED == text);
+                                        if (med) { scope.item.medico = med.NOM_MED; scope.item.prof = med.ESPECIALIDAD; scope.item.jornada = med.JORNADA || ''; }
+                                        else { scope.item.medico = 'MEDICO NO ENCONTRADO'; Swal.fire({ title: 'Médico no encontrado', text: "El código no existe", icon: 'warning' }); }
+                                    }
                                 }
-                                if (attrs.field === 'cod_col' && text) {
-                                    var col = scope.coloniasList.find(c => c.COD_COL == text);
-                                    if (col) scope.lista[attrs.row].colonia = col.COLONIA;
-                                    else { Swal.fire({ title: 'Colonia no encontrada', text: "El código no existe", icon: 'warning' }); }
+                                if (attrs.field === 'cod_col') {
+                                    if (!text) {
+                                        scope.item.colonia = '';
+                                    } else {
+                                        var col = scope.coloniasList.find(c => c.COD_COL == text);
+                                        if (col) scope.item.colonia = col.COLONIA;
+                                        else { scope.item.colonia = 'COLONIA NO ENCONTRADA'; Swal.fire({ title: 'Colonia no encontrada', text: "El código no existe", icon: 'warning' }); }
+                                    }
                                 }
-                                if (attrs.field.match(/^cod_[1-7]$/) && text) {
+                                if (attrs.field.match(/^cod_[1-7]$/)) {
                                     var num = attrs.field.split('_')[1];
-                                    var diag = scope.diagnosticosList.find(d => d.codigo == text);
-                                    if (diag) scope.lista[attrs.row]['diagnostico_' + num] = diag.patologia;
-                                    else { Swal.fire({ title: 'Diagnóstico no encontrado', text: "El código no existe", icon: 'warning' }); }
-                                    scope.calcularPgEmbYSm(scope.lista[attrs.row]);
+                                    if (!text) {
+                                        scope.item['diagnostico_' + num] = '';
+                                        scope.item['cond_' + num] = '';
+                                    } else {
+                                        var diag = scope.diagnosticosList.find(d => d.codigo == text || (d.auxiliar && d.auxiliar == text));
+                                        if (diag) {
+                                            scope.item['diagnostico_' + num] = diag.patologia;
+                                        } else {
+                                            scope.item['diagnostico_' + num] = 'SIN DIAGNOSTICO PARA ESTE CODIGO';
+                                            Swal.fire({
+                                                title: 'Diagnóstico no encontrado',
+                                                text: "El código '" + text + "' no existe en la base de datos.",
+                                                icon: 'warning',
+                                                confirmButtonText: 'Entendido'
+                                            });
+                                        }
+                                    }
+                                    scope.calcularPgEmbYSm(scope.item);
                                 }
                             }
                         });
                     });
 
                     element.bind('dblclick', function () {
-                        if (attrs.field === 'cm' || attrs.field === 'medico') scope.$apply(() => scope.abrirBuscadorMedicos({ row: attrs.row, field: attrs.field }));
-                        if (attrs.field === 'cod_col' || attrs.field === 'colonia') scope.$apply(() => scope.abrirBuscadorColonias({ row: attrs.row, field: attrs.field }));
+                        if (attrs.field === 'cm' || attrs.field === 'medico') scope.$apply(() => scope.abrirBuscadorMedicos({ row: scope.$index, item: scope.item, field: attrs.field }));
+                        if (attrs.field === 'cod_col' || attrs.field === 'colonia') scope.$apply(() => scope.abrirBuscadorColonias({ row: scope.$index, item: scope.item, field: attrs.field }));
                         if (attrs.field.match(/^cod_\d$/) || attrs.field.match(/^diagnostico_\d$/)) {
                             var num = attrs.field.split('_')[1];
-                            scope.$apply(() => scope.abrirBuscadorDiagnosticos({ row: attrs.row, field: attrs.field, numero: num }));
+                            scope.$apply(() => scope.abrirBuscadorDiagnosticos({ row: scope.$index, item: scope.item, field: attrs.field, numero: num }));
                         }
                         element.addClass('edit-mode').removeClass('nav-mode');
                         if (fp) fp.open();
@@ -1101,8 +1245,60 @@
 
                     element.bind('focus', function () {
                         element.addClass('nav-mode').removeClass('edit-mode');
-                        if (!scope.$$phase) scope.$apply(() => scope.setFilaSeleccionada(attrs.row));
+                        if (!scope.$$phase) scope.$apply(() => scope.setFilaSeleccionada(scope.$index));
                         setTimeout(() => { var r = document.createRange(); r.selectNodeContents(element[0]); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }, 0);
+                    });
+
+                    element.bind('input', function () {
+                        if (!scope.item) return;
+                        var text = element.text().trim().toUpperCase();
+                        scope.$apply(function () {
+                            if (!scope.item) return;
+                            scope.item[attrs.field] = text;
+                            scope.marcarModificado();
+
+                            if (attrs.field === 'cm') {
+                                if (text) {
+                                    var med = scope.medicosList.find(m => m.COD_MED == text);
+                                    if (med) {
+                                        scope.item.medico = med.NOM_MED;
+                                        scope.item.prof = med.ESPECIALIDAD;
+                                        scope.item.jornada = med.JORNADA || '';
+                                    } else {
+                                        scope.item.medico = 'MEDICO NO ENCONTRADO';
+                                    }
+                                } else {
+                                    scope.item.medico = '';
+                                    scope.item.prof = '';
+                                    scope.item.jornada = '';
+                                }
+                            }
+                            if (attrs.field === 'cod_col') {
+                                if (text) {
+                                    var col = scope.coloniasList.find(c => c.COD_COL == text);
+                                    if (col) scope.item.colonia = col.COLONIA;
+                                    else scope.item.colonia = 'COLONIA NO ENCONTRADA';
+                                } else {
+                                    scope.item.colonia = '';
+                                }
+                            }
+                            if (attrs.field.match(/^cod_[1-7]$/)) {
+                                var num = attrs.field.split('_')[1];
+                                if (text) {
+                                    var diag = scope.diagnosticosList.find(d => d.codigo == text || (d.auxiliar && d.auxiliar == text));
+                                    if (diag) {
+                                        scope.item['diagnostico_' + num] = diag.patologia;
+                                        scope.calcularPgEmbYSm(scope.item);
+                                    } else {
+                                        scope.item['diagnostico_' + num] = 'SIN DIAGNOSTICO PARA ESTE CODIGO';
+                                    }
+                                } else {
+                                    scope.item['diagnostico_' + num] = '';
+                                    scope.item['cond_' + num] = '';
+                                    scope.calcularPgEmbYSm(scope.item);
+                                }
+                            }
+                        });
                     });
 
                     element.bind('keydown', function (e) {
@@ -1131,7 +1327,13 @@
                             e.preventDefault(); var nextRow = $this.closest('tr').next(); if (nextRow.length) nextRow.find('td').eq($this.index()).focus();
                         }
                     });
-                    scope.$watch('lista[' + attrs.row + '].' + attrs.field, function (newVal) { if (element.text() !== newVal) element.text(newVal || ''); });
+
+                    scope.$watch(function() {
+                        return scope.item ? scope.item[attrs.field] : undefined;
+                    }, function (newVal) {
+                        var val = newVal || '';
+                        if (element.text() !== val) element.text(val);
+                    });
                 }
             };
         }]);

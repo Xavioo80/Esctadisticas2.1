@@ -137,22 +137,17 @@ class Trans2Controller extends Controller
 
     /**
      * Ajusta las semanas mostradas en el mes:
-     * Si la última semana tiene <= 3 días en este mes, se consolida con la anterior.
+     * TRANS-2 maneja exactamente 4 semanas por mes.
+     * Si hay más de 4 semanas epidemiológicas en el mes, se limitan a las 4 principales
+     * y cualquier semana posterior se mapea a la 4ta semana.
      */
     private function ajustarSemanasMes(int $ano, string $mes, array $rawWeeks): array
     {
         if (empty($rawWeeks)) return [];
         $semanas = array_values($rawWeeks);
 
-        $lastWeek = end($semanas);
-        $diasEnMes = RegistroGlobal::where('ano', $ano)
-            ->where('mes', $mes)
-            ->where('se', $lastWeek)
-            ->distinct('fecha')
-            ->count('fecha');
-
-        if ($diasEnMes <= 3 && count($semanas) > 1) {
-            array_pop($semanas);
+        if (count($semanas) > 4) {
+            $semanas = array_slice($semanas, 0, 4);
         }
 
         return array_values($semanas);

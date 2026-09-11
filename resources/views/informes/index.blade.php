@@ -1,62 +1,57 @@
 <x-app-layout>
-    <x-slot name="header">
-        <div class="flex items-center justify-between py-2" class="px-2 sm:px-3 lg:px-4">
-            <div class="flex-shrink-0">
-                <h2 class="font-bold text-lg text-slate-900 leading-none mb-0.5">
-                    {{ __('Informes por Diagnóstico') }}
-                </h2>
-                <p class="text-[9px] font-semibold text-slate-400 uppercase tracking-[0.2em] m-0">Análisis y Estadísticas Globales del Centro</p>
+    <div class="filter-container flex flex-nowrap items-center justify-between gap-2 p-2 sm:p-2.5 bg-white dark:bg-gray-900 border border-slate-200 dark:border-slate-800 rounded-2xl mb-2 shadow-sm transition-all shrink-0 no-print overflow-x-auto mt-2">
+        <!-- Título e Ícono (Sin subtítulo) -->
+        <div class="flex items-center gap-2 mr-2 shrink-0 font-bold text-base text-slate-900 dark:text-white whitespace-nowrap">
+            <i class="bi bi-file-earmark-bar-graph text-primary text-xl"></i>
+            <span>Informes AT1</span>
+        </div>
+
+        <!-- Filtros Año y Mes -->
+        <div class="flex items-center gap-1.5 p-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xs shrink-0">
+            <div id="year-wrapper" class="w-32 md:w-36 min-w-[130px]">
+                <select class="form-control select2 select-anos js-example-basic-multiple" id="ano" name="anos[]" multiple="multiple" style="width: 100%;">
+                    @foreach($anos as $ano)
+                        <option value="{{ $ano }}" {{ $ano == $anoDefault ? 'selected' : '' }}>{{ $ano }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div id="month-wrapper" class="w-44 md:w-52 min-w-[180px]">
+                <select class="form-control select2 select-meses js-example-basic-multiple" id="mes" name="meses[]" multiple="multiple" style="width: 100%;">
+                    @foreach($meses as $mesOption)
+                        <option value="{{ $mesOption }}" {{ $mesOption == $mesDefault ? 'selected' : '' }}>{{ $mesOption }}</option>
+                    @endforeach
+                </select>
             </div>
         </div>
-    </x-slot>
 
-    <div class="filter-container flex flex-wrap items-center gap-2 p-2.5 sm:p-3 bg-white dark:bg-gray-900 dark:border-gray-800 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl mb-3 shadow-sm transition-all shrink-0 no-print">
-        <div class="flex flex-1 items-center gap-2">
-            <div class="flex items-center gap-1.5 p-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xs">
-                <div id="year-wrapper" class="w-32 md:w-36 min-w-[130px]">
-                    <select class="form-control select2 select-anos js-example-basic-multiple" id="ano" name="anos[]" multiple="multiple" style="width: 100%;">
-                        @foreach($anos as $ano)
-                            <option value="{{ $ano }}" {{ $ano == $anoDefault ? 'selected' : '' }}>{{ $ano }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div id="month-wrapper" class="w-44 md:w-52 min-w-[180px]">
-                    <select class="form-control select2 select-meses js-example-basic-multiple" id="mes" name="meses[]" multiple="multiple" style="width: 100%;">
-                        @foreach($meses as $mesOption)
-                            <option value="{{ $mesOption }}" {{ $mesOption == $mesDefault ? 'selected' : '' }}>{{ $mesOption }}</option>
-                        @endforeach
-                    </select>
-                </div>
-            </div>
+        <div class="h-6 w-[1px] bg-slate-200 mx-1 shrink-0"></div>
 
-            <div class="h-6 w-[1px] bg-slate-200 mx-1"></div>
+        <!-- Enlaces a otros informes -->
+        <div class="flex flex-nowrap gap-1 px-1 flex-1 overflow-x-auto no-scrollbar">
+            <a href="{{ route('informes.at1') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-blue-600 text-white transition-all uppercase shadow-sm whitespace-nowrap">AT1</a>
+            <a href="{{ route('informes.atenciones') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">Atenciones</a>
+            <a href="{{ route('informes.tb9') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">TB9</a>
+            <a href="{{ route('informes.implantes') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">Implantes</a>
+            <a href="{{ route('informes.at2r') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">AT2-r</a>
+            <a href="{{ route('informes.at2r-n') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">AT2-r N</a>
+            <a href="{{ route('informes.at2r-rsm') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">AT2-R RSM</a>
+            <a href="{{ route('informes.morbilidad') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">Morbilidad</a>
+            <a href="{{ route('informes.its') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">ITS</a>
+            <a href="{{ route('informes.alerta-semanal') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">Alerta Semanal</a>
+            <a href="{{ route('informes.sm107') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">SM1-07</a>
+            <a href="{{ route('informes.hora-medico') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">Hora Médico</a>
+        </div>
 
-            <div class="flex flex-wrap gap-1 px-1 flex-1 overflow-x-auto no-scrollbar">
-                <a href="{{ route('informes.at1') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">AT1</a>
-                <a href="{{ route('informes.atenciones') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">Atenciones</a>
-                <a href="{{ route('informes.tb9') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">TB9</a>
-                <a href="{{ route('informes.implantes') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">Implantes</a>
-                <a href="{{ route('informes.at2r') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">AT2-r</a>
-                <a href="{{ route('informes.at2r-n') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">AT2-r N</a>
-                <a href="{{ route('informes.at2r-rsm') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">AT2-R RSM</a>
-                <a href="{{ route('informes.morbilidad') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">Morbilidad</a>
-                <a href="{{ route('informes.its') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">ITS</a>
-                <a href="{{ route('informes.alerta-semanal') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">Alerta Semanal</a>
-                <a href="{{ route('informes.sm107') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-200 border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all uppercase shadow-sm whitespace-nowrap">SM1-07</a>
-                <a href="{{ route('informes.hora-medico') }}" class="font-semibold flex items-center px-2.5 rounded h-7 text-[9px] bg-blue-600 text-white hover:bg-blue-700 transition-all uppercase shadow-sm whitespace-nowrap">Hora Médico</a>
-            </div>
+        <div class="h-6 w-[1px] bg-slate-200 mx-1 shrink-0"></div>
 
-            <div class="h-6 w-[1px] bg-slate-200 mx-1"></div>
-
-            <div class="flex items-center gap-1.5 ml-auto">
-                <button type="button" onclick="location.reload()" class="font-medium flex items-center justify-center rounded h-7 w-7 text-[10px] bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200 transition-all shadow-sm" title="Actualizar">
-                    <i class="fas fa-sync-alt"></i>
-                </button>
-                <div class="h-6 w-[1px] bg-slate-200 mx-1"></div>
-                <button type="button" id="btn-export-at1" class="font-medium flex items-center justify-center rounded h-7 w-7 text-[10px] bg-emerald-600 text-white hover:bg-emerald-700 transition-all shadow-sm" title="Exportar Excel">
-                    <i class="fas fa-file-excel"></i>
-                </button>
-            </div>
+        <!-- Botones de Acción -->
+        <div class="flex items-center gap-1.5 ml-auto shrink-0">
+            <button type="button" id="btn-refresh-report" class="btn-action-fullscreen" title="Actualizar datos" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); cursor: pointer;">
+                <i class="bi bi-arrow-clockwise"></i>
+            </button>
+            <button type="button" id="btn-export-at1" class="btn-action-excel" title="Exportar Excel" style="width: 30px; height: 30px;">
+                <i class="bi bi-file-earmark-excel-fill"></i>
+            </button>
         </div>
     </div>
 
@@ -1390,6 +1385,13 @@
                         `Mostrando ${info.recordsDisplay.toLocaleString()} registros de un total de ${info.recordsTotal.toLocaleString()}`
                     );
                 }
+            });
+
+            window.tableInformes = table;
+
+            $(document).on('click', '#btn-refresh-report', function() {
+                table.ajax.reload(null, false);
+                if (typeof loadStats === 'function') loadStats();
             });
 
             // Lógica Sincronización Manual

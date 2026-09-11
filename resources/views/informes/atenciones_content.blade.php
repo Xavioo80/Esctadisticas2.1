@@ -1,5 +1,15 @@
-<!-- Barra de Filtros Integrada -->
-<div class="filter-container no-print" style="padding: 0.5rem 0.85rem; background: var(--bg-surface); border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: nowrap; flex-shrink: 0;">
+<!-- Barra de Filtros Integrada (1 sola fila limpia: Título + Filtros + Botones) -->
+<div class="filter-container no-print" style="padding: 0.45rem 0.85rem; background: var(--bg-surface); border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; flex-wrap: nowrap; flex-shrink: 0;">
+    <!-- 1. Título e Ícono Oficial (Sin subtítulo) -->
+    <div style="display: flex; align-items: center; gap: 0.45rem; flex-shrink: 0; margin-right: 0.25rem;">
+        <i class="bi bi-person-check text-primary" style="font-size: 1.15rem;"></i>
+        <span style="font-size: 0.95rem; font-weight: 800; color: var(--text-primary); margin: 0; white-space: nowrap; letter-spacing: -0.01em;">
+            Atenciones por Médico
+        </span>
+    </div>
+
+    <div style="height: 20px; width: 1px; background: var(--border-color); flex-shrink: 0; margin: 0 2px;"></div>
+
     <form id="filter-form" action="{{ route('informes.atenciones') }}" method="GET" style="display: flex; align-items: center; gap: 0.45rem; margin: 0; flex: 1 1 0%; min-width: 0; flex-wrap: nowrap;">
         <!-- Año y Mes -->
         <div style="display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0;">
@@ -57,6 +67,9 @@
 
         <!-- Botones de Acción -->
         <div style="display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; margin-left: auto;">
+            <button type="button" id="btn-refresh-report" class="btn-action-fullscreen" title="Actualizar datos">
+                <i class="bi bi-arrow-clockwise"></i>
+            </button>
             <button type="button" id="toggle-fullscreen" class="btn-action-fullscreen" title="Pantalla Completa">
                 <i class="bi bi-arrows-fullscreen" id="fullScreenIcon"></i>
             </button>
@@ -64,7 +77,7 @@
                 <i class="bi bi-printer"></i>
             </button>
             <a id="btn-export-atenciones" href="{{ route('informes.atenciones.export', request()->all()) }}" class="btn-action-excel" title="Exportar Excel">
-                <i class="bi bi-file-earmark-excel"></i>
+                <i class="bi bi-file-earmark-excel-fill"></i>
             </a>
         </div>
     </form>
@@ -209,20 +222,20 @@
             @if(!empty($data))
             <tfoot class="atenciones-tfoot">
                 <tr class="atenciones-total-row">
-                    <td class="sticky-col-first text-right pr-3" style="font-weight: 800; letter-spacing: 0.05em;">
+                    <td class="sticky-col-first text-right pr-3" style="font-weight: 500; letter-spacing: 0.05em;">
                         TOTAL GENERAL
                     </td>
                     @foreach($weeks as $weekNum => $days)
                         @foreach($days as $day)
-                            <td class="align-middle">
+                            <td class="align-middle" style="font-weight: 500;">
                                 {{ $grandTotals[$day['fecha']] ?? 0 }}
                             </td>
                         @endforeach
-                        <td class="align-middle cell-week-subtotal" style="font-weight: 800;">
+                        <td class="align-middle cell-week-subtotal" style="font-weight: 500;">
                             {{ $weekGrandTotals[$weekNum] ?? 0 }}
                         </td>
                     @endforeach
-                    <td class="align-middle col-mes-total" style="font-size: 0.95rem; font-weight: 900;">
+                    <td class="align-middle col-mes-total" style="font-size: 0.90rem; font-weight: 500;">
                         {{ $monthGrandTotal }}
                     </td>
                 </tr>

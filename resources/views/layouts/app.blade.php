@@ -6,6 +6,13 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>@yield('title', 'Dashboard') - {{ config('app.name', 'Estadísticas 1.7') }}</title>
   
+  <!-- Favicon -->
+  <link rel="icon" type="image/x-icon" href="{{ asset('img/favicon.ico') }}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('img/favicon-32x32.png') }}">
+  <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('img/favicon-16x16.png') }}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('img/apple-touch-icon.png') }}">
+  <link rel="shortcut icon" href="{{ asset('img/favicon.ico') }}">
+  
   <!-- Anti-FOUC (Flash of Unstyled Color Scheme & Sidebar State) inline script -->
   <script>
     (function() {
@@ -76,6 +83,7 @@
   <link rel="stylesheet" href="{{ asset('assets/css/sing-components.css') }}?v={{ @filemtime(public_path('assets/css/sing-components.css')) }}">
   <link rel="stylesheet" href="{{ asset('assets/css/sing-informes.css') }}?v={{ @filemtime(public_path('assets/css/sing-informes.css')) }}">
   <link rel="stylesheet" href="{{ asset('assets/css/sing-sticky-notes.css') }}?v={{ @filemtime(public_path('assets/css/sing-sticky-notes.css')) }}">
+  <link rel="stylesheet" href="{{ asset('assets/css/sing-ai-chat.css') }}?v={{ @filemtime(public_path('assets/css/sing-ai-chat.css')) }}">
   @stack('styles')
 
   <!-- ── Floating Pinned Sticky Notes (Global - All Pages) ──────────────── -->
@@ -285,6 +293,7 @@
 <div id="floating-pinned-container"></div>
 
 <!-- Scripts -->
+<script src="{{ asset('assets/js/sing-animated-favicon.js') }}?v={{ @filemtime(public_path('assets/js/sing-animated-favicon.js')) }}"></script>
 <script src="{{ asset('assets/js/sing-theme.js') }}?v={{ @filemtime(public_path('assets/js/sing-theme.js')) }}"></script>
 <script src="{{ asset('assets/js/sing-app.js') }}?v={{ @filemtime(public_path('assets/js/sing-app.js')) }}"></script>
 <script src="{{ asset('assets/js/sing-charts.js') }}?v={{ @filemtime(public_path('assets/js/sing-charts.js')) }}"></script>
@@ -732,6 +741,9 @@ window.abrirPopupGmail = function(url) {
 
 })();
 </script>
+
+<!-- Modal Global Asistente IA -->
+@include('partials.ai_chat_modal')
 
 </body>
 </html>

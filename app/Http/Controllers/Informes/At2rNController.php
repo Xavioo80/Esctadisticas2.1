@@ -23,12 +23,22 @@ class At2rNController extends Controller
         $anos = $data['anos'];
         $meses = $data['meses'];
 
-        $ano = $request->input('ano', $data['anoDefault']);
-        $mes = $request->input('mes', '');
+        $defaultMes = $this->resolverMesPorDefecto($data['anoDefault'], true);
+        $filtroData = $this->resolverFiltrosPeriodoYAnos($request, $anos, $data['anoDefault'], $defaultMes);
 
-        if (empty($mes)) {
-            $mes = $this->resolverMesPorDefecto($ano, true); // true = usar RegistroGlobal
-        }
+        $anosSeleccionados = $filtroData['anos'];
+        $mesesSeleccionados = $filtroData['meses'];
+        $mesesVariantes = $filtroData['mesesVariantes'];
+        $periodoInput = $filtroData['periodoInput'];
+        $periodoLabel = $filtroData['periodoLabel'];
+        $rangoSeleccionado = $filtroData['rangoSeleccionado'];
+        $mesSeleccionado = $filtroData['mesSeleccionado'];
+        $isRango = $filtroData['isRango'];
+        $fechaInicio = $filtroData['fechaInicio'];
+        $fechaFin = $filtroData['fechaFin'];
+        $isFecha = $filtroData['isFecha'];
+        $ano = count($anosSeleccionados) === 1 ? $anosSeleccionados[0] : implode(', ', $anosSeleccionados);
+        $mes = $isFecha ? ($fechaInicio == $fechaFin ? $fechaInicio : "{$fechaInicio}_{$fechaFin}") : $periodoInput;
 
         $jornada = $request->input('jornada', 'TODAS');
         $profFilter = $request->input('prof', 'TODAS');
@@ -38,45 +48,39 @@ class At2rNController extends Controller
         $jornadas = $this->getJornadasDisponibles();
         $profesiones = $this->getProfesionesDisponibles();
 
-        $nombresMedicos = RegistroGlobal::distinct()
-            ->where('ano', $ano)->where('mes', $mes)
-            ->whereNotNull('medico')->where('medico', '!=', '')
-            ->orderBy('medico')->pluck('medico');
+        $medicosQuery = RegistroGlobal::distinct()
+            ->whereNotNull('medico')->where('medico', '!=', '');
+        if ($isFecha) {
+            if ($fechaInicio && $fechaFin) {
+                $medicosQuery->whereBetween('fecha', [$fechaInicio, $fechaFin]);
+            } elseif ($fechaInicio) {
+                $medicosQuery->where('fecha', '>=', $fechaInicio);
+            } elseif ($fechaFin) {
+                $medicosQuery->where('fecha', '<=', $fechaFin);
+            }
+        } else {
+            $medicosQuery->whereIn('ano', $anosSeleccionados)
+                ->whereIn('mes', $mesesVariantes);
+        }
+        $nombresMedicos = $medicosQuery->orderBy('medico')->pluck('medico');
 
-        $mapping = [
-            'ENFERMERAS AUXILIARES' => 1,
-            'LICENCIADA EN ENFERMERIA' => 2,
-            'LICENCIADAS EN ENFERMERIA' => 2,
-            'ENFERMERA PROFESIONAL' => 2,
-            'NUTRICION' => 2,
-            'NUTRICIÓN' => 2,
-            'LICENCIADA EN NUTRICION' => 2,
-            'LICENCIADAS EN NUTRICION' => 2,
-            'LICENCIADA EN NUTRICIÓN' => 2,
-            'LICENCIADAS EN NUTRICIÓN' => 2,
-            'NUTRICIONISTA' => 2,
-            'PSICOLOGIA' => 2,
-            'PSICOLOGÍA' => 2,
-            'PSICOLOGO' => 2,
-            'PSICÓLOGO' => 2,
-            'CONSEJERIA' => 2,
-            'CONSEJERÍA' => 2,
-            'SALUD MENTAL' => 2,
-            'MEDICO GENERAL' => 3,
-            'MÉDICO GENERAL' => 3,
-            'MEDICO ESPECIALISTA' => 4,
-            'MÉDICO ESPECIALISTA' => 4,
-            'PSIQUIATRA' => 4,
-            'PSIQUIATRIA' => 4,
-            'PSIQUIATRÍA' => 4,
-        ];
-        $omitir = ['TRABAJO SOCIAL', 'ODONTOLOGIA'];
-
-        $baseQuery = RegistroGlobal::query()->where('ano', $ano)->where('mes', $mes);
+        $baseQuery = RegistroGlobal::query();
+        if ($isFecha) {
+            if ($fechaInicio && $fechaFin) {
+                $baseQuery->whereBetween('fecha', [$fechaInicio, $fechaFin]);
+            } elseif ($fechaInicio) {
+                $baseQuery->where('fecha', '>=', $fechaInicio);
+            } elseif ($fechaFin) {
+                $baseQuery->where('fecha', '<=', $fechaFin);
+            }
+        } else {
+            $baseQuery->whereIn('ano', $anosSeleccionados)
+                ->whereIn('mes', $mesesVariantes);
+        }
         if ($jornada !== 'TODAS')
             $baseQuery->where('jornada', $jornada);
         if ($profFilter !== 'TODAS')
-            $baseQuery->where('prof', $profFilter);
+            $this->aplicarFiltroProfesion($baseQuery, $profFilter);
         if ($medicoFilter !== 'TODOS')
             $baseQuery->where('medico', $medicoFilter);
         if ($sexoFilter !== 'AMBOS')
@@ -117,6 +121,33 @@ class At2rNController extends Controller
 
         $atencionesRaw = $registrosRaw;
 
+        // Atenciones de psicología/psiquiatría para la fila específica que lo requiere
+        $psicologiaQuery = RegistroGlobal::query();
+        if ($isFecha) {
+            if ($fechaInicio && $fechaFin) {
+                $psicologiaQuery->whereBetween('fecha', [$fechaInicio, $fechaFin]);
+            } elseif ($fechaInicio) {
+                $psicologiaQuery->where('fecha', '>=', $fechaInicio);
+            } elseif ($fechaFin) {
+                $psicologiaQuery->where('fecha', '<=', $fechaFin);
+            }
+        } else {
+            $psicologiaQuery->whereIn('ano', $anosSeleccionados)
+                ->whereIn('mes', $mesesVariantes);
+        }
+        if ($jornada !== 'TODAS')
+            $psicologiaQuery->where('jornada', $jornada);
+        if ($medicoFilter !== 'TODOS')
+            $psicologiaQuery->where('medico', $medicoFilter);
+        if ($sexoFilter !== 'AMBOS')
+            $psicologiaQuery->where('sexo', $sexoFilter);
+
+        $psicologiaQuery->where(function($q) {
+            $q->where('prof', 'like', '%PSICOL%')
+              ->orWhere('prof', 'like', '%PSIQ%');
+        });
+        $atencionesPsicologiaRaw = $psicologiaQuery->select('id', 'medico', 'prof', 'edad', 'tipo', 'sexo')->get();
+
         $colCache = [];
         $getCol = function ($prof, $medico = '', $force = false) use (&$colCache) {
             $key = ($prof ?? '') . '|' . ($medico ?? '') . '|' . ($force ? '1' : '0');
@@ -126,31 +157,37 @@ class At2rNController extends Controller
             return $colCache[$key];
         };
 
-        $diagnosticosRaw = collect();
+        $diagnosticosRaw = [];
         foreach ($registrosRaw as $reg) {
+            $regId = $reg->id;
+            $regProf = $reg->prof;
+            $regMedico = $reg->medico ?? '';
+            $regEdad = $reg->edad;
+            $regTipo = $reg->tipo;
+            $regSexo = $reg->sexo;
+            $defaultCond = strtoupper(trim((string)($reg->cond ?? '')));
+            if ($defaultCond !== 'N' && $defaultCond !== 'S') $defaultCond = 'N';
+
             for ($i = 1; $i <= 7; $i++) {
-                $cod = $reg->{"cod_{$i}"} ?? null;
-                $diag = $reg->{"diagnostico_{$i}"} ?? '';
-                if ((($cod === null || trim((string) $cod) === '')) && trim((string) $diag) === '')
+                $cod = $reg->{"cod_{$i}"};
+                $diag = $reg->{"diagnostico_{$i}"};
+                if ((($cod === null || trim((string) $cod) === '')) && (($diag === null || trim((string) $diag) === '')))
                     continue;
                 $condVal = strtoupper(trim((string)($reg->{"cond_{$i}"} ?? '')));
                 if ($condVal !== 'N' && $condVal !== 'S') {
-                    $condVal = strtoupper(trim((string)($reg->cond ?? '')));
-                    if ($condVal !== 'N' && $condVal !== 'S') {
-                        $condVal = 'N';
-                    }
+                    $condVal = $defaultCond;
                 }
-                $diagnosticosRaw->push((object) [
-                    'reg_id' => $reg->id, // Guardamos el ID original
+                $diagnosticosRaw[] = (object) [
+                    'reg_id' => $regId,
                     'cod' => trim((string) $cod),
-                    'diagnostico' => $diag,
+                    'diagnostico' => $diag ?? '',
                     'cond_diag' => $condVal,
-                    'prof' => $reg->prof,
-                    'medico' => $reg->medico ?? '',
-                    'edad' => $reg->edad,
-                    'tipo' => $reg->tipo,
-                    'sexo' => $reg->sexo,
-                ]);
+                    'prof' => $regProf,
+                    'medico' => $regMedico,
+                    'edad' => $regEdad,
+                    'tipo' => $regTipo,
+                    'sexo' => $regSexo,
+                ];
             }
         }
 
@@ -159,7 +196,8 @@ class At2rNController extends Controller
         $progRows = $this->getProgRows($ano, $mes, $jornada, $profFilter, $medicoFilter, $sexoFilter);
 
         // Preload manual settings in 1 single query
-        $manualSettings = Setting::where('key', 'like', "at2rn_manual_%_{$ano}_{$mes}_%")->pluck('value', 'key')->toArray();
+        $anoKey = implode('_', $anosSeleccionados);
+        $manualSettings = Setting::where('key', 'like', "at2rn_manual_%")->pluck('value', 'key')->toArray();
 
         // ── Procesar ageRows ───────────────────────────────────────────────
         foreach ($ageRows as $idx => $def) {
@@ -216,8 +254,9 @@ class At2rNController extends Controller
                 }
             } elseif (isset($def['match_atencion'])) {
                 $force = !empty($def['force_col']);
-                // Conteo basado solo en la atención/profesión (ej. Psicología)
-                foreach ($atencionesRaw as $r) {
+                $isPsicoRow = str_contains(strtolower($def['label'] ?? ''), 'psicolog');
+                $sourceRecs = $isPsicoRow ? $atencionesPsicologiaRaw : $atencionesRaw;
+                foreach ($sourceRecs as $r) {
                     $col = $getCol($r->prof, $r->medico ?? '', $force);
                     if ($col && !isset($countedInRow[$absIdx][$r->id]) && $def['match_atencion']($r)) {
                         $results[$absIdx][$col]++;
@@ -226,14 +265,95 @@ class At2rNController extends Controller
                 }
             } elseif (!empty($def['is_manual'])) {
                 $manualKey = $def['manual_key'] ?? 'rehidratados';
-                $settingKey = "at2rn_manual_{$manualKey}_{$ano}_{$mes}_{$jornada}_{$profFilter}_{$medicoFilter}_{$sexoFilter}";
-                $valStr = $manualSettings[$settingKey] ?? null;
+                $valStr = null;
+                $candidates = [
+                    "at2rn_manual_{$manualKey}_{$anoKey}_{$periodoInput}_{$jornada}_{$profFilter}_{$medicoFilter}_{$sexoFilter}",
+                    "at2rn_manual_{$manualKey}_{$ano}_{$mes}_{$jornada}_{$profFilter}_{$medicoFilter}_{$sexoFilter}",
+                    "at2rn_manual_{$manualKey}_{$anoKey}_{$periodoInput}_TODAS_TODAS_TODOS_AMBOS",
+                    "at2rn_manual_{$manualKey}_{$ano}_{$mes}_TODAS_TODAS_TODOS_AMBOS",
+                    "at2rn_manual_{$manualKey}_{$anoKey}_{$periodoInput}_TODAS_SOLO_AT2RN_TODOS_AMBOS",
+                    "at2rn_manual_{$manualKey}_{$ano}_{$mes}_TODAS_SOLO_AT2RN_TODOS_AMBOS",
+                ];
+
+                foreach ($candidates as $cand) {
+                    if (isset($manualSettings[$cand])) {
+                        $valStr = $manualSettings[$cand];
+                        break;
+                    }
+                    foreach ($manualSettings as $k => $v) {
+                        if (strcasecmp($k, $cand) === 0) {
+                            $valStr = $v;
+                            break 2;
+                        }
+                    }
+                }
+
+                if (!$valStr) {
+                    $prefix1 = "at2rn_manual_{$manualKey}_{$anoKey}_{$periodoInput}_";
+                    $prefix2 = "at2rn_manual_{$manualKey}_{$ano}_{$mes}_";
+                    foreach ($manualSettings as $k => $v) {
+                        if (stripos($k, $prefix1) === 0 || stripos($k, $prefix2) === 0) {
+                            $valStr = $v;
+                            break;
+                        }
+                    }
+                }
+
+                // Si es un rango de varios meses (ej. ANUAL, S1, etc.) y no hay valor manual directo para el rango,
+                // sumar los valores manuales de los meses individuales que componen el período
+                if (!$valStr && !empty($mesesSeleccionados) && count($mesesSeleccionados) > 1) {
+                    $sumCols = [1 => 0, 2 => 0, 3 => 0, 4 => 0];
+                    $foundAny = false;
+                    foreach ($mesesSeleccionados as $m) {
+                        $monthCand = [
+                            "at2rn_manual_{$manualKey}_{$anoKey}_{$m}_{$jornada}_{$profFilter}_{$medicoFilter}_{$sexoFilter}",
+                            "at2rn_manual_{$manualKey}_{$ano}_{$m}_{$jornada}_{$profFilter}_{$medicoFilter}_{$sexoFilter}",
+                            "at2rn_manual_{$manualKey}_{$anoKey}_{$m}_TODAS_TODAS_TODOS_AMBOS",
+                            "at2rn_manual_{$manualKey}_{$ano}_{$m}_TODAS_TODAS_TODOS_AMBOS",
+                            "at2rn_manual_{$manualKey}_{$anoKey}_{$m}_TODAS_SOLO_AT2RN_TODOS_AMBOS",
+                            "at2rn_manual_{$manualKey}_{$ano}_{$m}_TODAS_SOLO_AT2RN_TODOS_AMBOS",
+                        ];
+                        $mValStr = null;
+                        foreach ($monthCand as $mc) {
+                            if (isset($manualSettings[$mc])) {
+                                $mValStr = $manualSettings[$mc];
+                                break;
+                            }
+                            foreach ($manualSettings as $k => $v) {
+                                if (strcasecmp($k, $mc) === 0) {
+                                    $mValStr = $v;
+                                    break 2;
+                                }
+                            }
+                        }
+                        if (!$mValStr) {
+                            $mPref = "at2rn_manual_{$manualKey}_{$anoKey}_{$m}_";
+                            foreach ($manualSettings as $k => $v) {
+                                if (stripos($k, $mPref) === 0) {
+                                    $mValStr = $v;
+                                    break;
+                                }
+                            }
+                        }
+                        if ($mValStr) {
+                            $mVals = json_decode($mValStr, true);
+                            for ($c = 1; $c <= 4; $c++) {
+                                $sumCols[$c] += (int)($mVals[$c] ?? 0);
+                            }
+                            $foundAny = true;
+                        }
+                    }
+                    if ($foundAny) {
+                        $valStr = json_encode($sumCols);
+                    }
+                }
+
                 if ($valStr) {
                     $manualVals = json_decode($valStr, true);
-                    $results[$absIdx][1] = $manualVals[1] ?? 0;
-                    $results[$absIdx][2] = $manualVals[2] ?? 0;
-                    $results[$absIdx][3] = $manualVals[3] ?? 0;
-                    $results[$absIdx][4] = $manualVals[4] ?? 0;
+                    $results[$absIdx][1] = (int)($manualVals[1] ?? 0);
+                    $results[$absIdx][2] = (int)($manualVals[2] ?? 0);
+                    $results[$absIdx][3] = (int)($manualVals[3] ?? 0);
+                    $results[$absIdx][4] = (int)($manualVals[4] ?? 0);
                 }
             } elseif (isset($def['code']) || isset($def['diag'])) {
                 $force = !empty($def['force_col']);
@@ -336,7 +456,7 @@ class At2rNController extends Controller
         }
 
         // ── Obtener referencia de Morbilidad para comprobación ────────────
-        $morbRef = $this->getMorbilidadReferenceData($ano, $mes, $jornada);
+        $morbRef = $this->getMorbilidadReferenceData($ano, $mes, $jornada, $fechaInicio, $fechaFin, $isFecha);
         $morbMap = [
             'No. De niños/as menores de 5 años con diarrea nuevo' => ['val' => $morbRef['diarreas_nuevas'], 'key' => 'diarreas_nuevas'],
             'No. De niños/as menores de 5 años con diarrea que acuden a cita de seguimiento' => ['val' => $morbRef['diarreas_subs'], 'key' => 'diarreas_subs'],
@@ -447,15 +567,23 @@ class At2rNController extends Controller
         // ── Formatear datos finales ────────────────────────────────────────
         $allRows = array_merge($ageRows, $progRows);
         $finalData = [];
+        $currentNum = 1;
         foreach ($allRows as $idx => $row) {
             $label = $row['label'];
+            $isHidden = $row['hidden'] ?? false;
+            $isHeader = $row['header'] ?? false;
+            $num = null;
+            if (!$isHidden && !$isHeader) {
+                $num = $currentNum++;
+            }
             $finalData[] = [
+                'num' => $num,
                 'label' => $label,
                 'cols' => $results[$idx],
                 'total' => array_sum($results[$idx]),
                 'color' => $row['color'] ?? '',
-                'hidden' => $row['hidden'] ?? false,
-                'header' => $row['header'] ?? false,
+                'hidden' => $isHidden,
+                'header' => $isHeader,
                 'is_manual' => $row['is_manual'] ?? false,
                 'manual_key' => $row['manual_key'] ?? null,
                 'morbilidad_val' => isset($morbMap[$label]) ? $morbMap[$label]['val'] : null,
@@ -468,6 +596,15 @@ class At2rNController extends Controller
         return response()->view($view, compact(
             'anos',
             'meses',
+            'anosSeleccionados',
+            'periodoInput',
+            'periodoLabel',
+            'rangoSeleccionado',
+            'mesSeleccionado',
+            'isRango',
+            'fechaInicio',
+            'fechaFin',
+            'isFecha',
             'jornadas',
             'nombresMedicos',
             'profesiones',
@@ -485,8 +622,21 @@ class At2rNController extends Controller
 
     public function audit(Request $request)
     {
-        $ano = $request->input('ano', date('Y'));
-        $mes = $request->input('mes', date('m'));
+        $data = $this->getAnosMesesDisponiblesInformes();
+        $anos = $data['anos'];
+        $defaultMes = $this->resolverMesPorDefecto($data['anoDefault'], true);
+        $filtroData = $this->resolverFiltrosPeriodoYAnos($request, $anos, $data['anoDefault'], $defaultMes);
+
+        $anosSeleccionados = $filtroData['anos'];
+        $mesesVariantes = $filtroData['mesesVariantes'];
+        $periodoInput = $filtroData['periodoInput'];
+        $periodoLabel = $filtroData['periodoLabel'];
+        $fechaInicio = $filtroData['fechaInicio'];
+        $fechaFin = $filtroData['fechaFin'];
+        $isFecha = $filtroData['isFecha'];
+        $ano = count($anosSeleccionados) === 1 ? $anosSeleccionados[0] : implode(', ', $anosSeleccionados);
+        $mes = $isFecha ? ($fechaInicio == $fechaFin ? $fechaInicio : "{$fechaInicio}_{$fechaFin}") : $periodoInput;
+
         $jornada = $request->input('jornada', 'TODAS');
         $profFilter = $request->input('prof', 'TODAS');
         $medicoFilter = $request->input('medico', 'TODOS');
@@ -506,16 +656,26 @@ class At2rNController extends Controller
             'NUTRICIONISTA' => 2,
             'PSICOLOGIA' => 2,
             'PSICOLOGÍA' => 2,
-            'CONSEJERIA' => 2,
-            'CONSEJERÍA' => 2,
             'SALUD MENTAL' => 2,
             'MEDICO GENERAL' => 3,
         ];
-        $omitir = ['TRABAJO SOCIAL', 'ODONTOLOGIA'];
+        $omitir = ['TRABAJO SOCIAL', 'ODONTOLOGIA', 'ODONTOLOGÍA', 'CONSEJERIA', 'CONSEJERÍA', 'CONSEJERIAS', 'CONSEJERÍAS'];
 
-        $baseQuery = RegistroGlobal::query()->where('ano', $ano)->where('mes', $mes);
+        $baseQuery = RegistroGlobal::query();
+        if ($isFecha) {
+            if ($fechaInicio && $fechaFin) {
+                $baseQuery->whereBetween('fecha', [$fechaInicio, $fechaFin]);
+            } elseif ($fechaInicio) {
+                $baseQuery->where('fecha', '>=', $fechaInicio);
+            } elseif ($fechaFin) {
+                $baseQuery->where('fecha', '<=', $fechaFin);
+            }
+        } else {
+            $baseQuery->whereIn('ano', $anosSeleccionados)
+                ->whereIn('mes', $mesesVariantes);
+        }
         if ($jornada !== 'TODAS') $baseQuery->where('jornada', $jornada);
-        if ($profFilter !== 'TODAS') $baseQuery->where('prof', $profFilter);
+        if ($profFilter !== 'TODAS') $this->aplicarFiltroProfesion($baseQuery, $profFilter);
         if ($medicoFilter !== 'TODOS') $baseQuery->where('medico', $medicoFilter);
         if ($sexoFilter !== 'AMBOS') $baseQuery->where('sexo', $sexoFilter);
 
@@ -574,8 +734,20 @@ class At2rNController extends Controller
 
     public function cellDetails(Request $request)
     {
-        $ano = $request->input('ano', date('Y'));
-        $mes = $request->input('mes', '');
+        $data = $this->getAnosMesesDisponiblesInformes();
+        $anos = $data['anos'];
+        $defaultMes = $this->resolverMesPorDefecto($data['anoDefault'], true);
+        $filtroData = $this->resolverFiltrosPeriodoYAnos($request, $anos, $data['anoDefault'], $defaultMes);
+
+        $anosSeleccionados = $filtroData['anos'];
+        $mesesVariantes = $filtroData['mesesVariantes'];
+        $periodoInput = $filtroData['periodoInput'];
+        $fechaInicio = $filtroData['fechaInicio'];
+        $fechaFin = $filtroData['fechaFin'];
+        $isFecha = $filtroData['isFecha'];
+        $ano = count($anosSeleccionados) === 1 ? $anosSeleccionados[0] : implode(', ', $anosSeleccionados);
+        $mes = $isFecha ? ($fechaInicio == $fechaFin ? $fechaInicio : "{$fechaInicio}_{$fechaFin}") : $periodoInput;
+
         $jornada = $request->input('jornada', 'TODAS');
         $profFilter = $request->input('prof', 'TODAS');
         $medicoFilter = $request->input('medico', 'TODOS');
@@ -596,13 +768,47 @@ class At2rNController extends Controller
             return $this->resolveColumnaProfesion($prof, $medico, $force);
         };
 
-        $baseQuery = RegistroGlobal::query()->where('ano', $ano)->where('mes', $mes);
+        $baseQuery = RegistroGlobal::query();
+        if ($isFecha) {
+            if ($fechaInicio && $fechaFin) {
+                $baseQuery->whereBetween('fecha', [$fechaInicio, $fechaFin]);
+            } elseif ($fechaInicio) {
+                $baseQuery->where('fecha', '>=', $fechaInicio);
+            } elseif ($fechaFin) {
+                $baseQuery->where('fecha', '<=', $fechaFin);
+            }
+        } else {
+            $baseQuery->whereIn('ano', $anosSeleccionados)
+                ->whereIn('mes', $mesesVariantes);
+        }
         if ($jornada !== 'TODAS') $baseQuery->where('jornada', $jornada);
-        if ($profFilter !== 'TODAS') $baseQuery->where('prof', $profFilter);
+        if ($profFilter !== 'TODAS') $this->aplicarFiltroProfesion($baseQuery, $profFilter);
         if ($medicoFilter !== 'TODOS') $baseQuery->where('medico', $medicoFilter);
         if ($sexoFilter !== 'AMBOS') $baseQuery->where('sexo', $sexoFilter);
 
         $registrosRaw = $baseQuery->get();
+
+        $psicologiaQuery = RegistroGlobal::query();
+        if ($isFecha) {
+            if ($fechaInicio && $fechaFin) {
+                $psicologiaQuery->whereBetween('fecha', [$fechaInicio, $fechaFin]);
+            } elseif ($fechaInicio) {
+                $psicologiaQuery->where('fecha', '>=', $fechaInicio);
+            } elseif ($fechaFin) {
+                $psicologiaQuery->where('fecha', '<=', $fechaFin);
+            }
+        } else {
+            $psicologiaQuery->whereIn('ano', $anosSeleccionados)
+                ->whereIn('mes', $mesesVariantes);
+        }
+        if ($jornada !== 'TODAS') $psicologiaQuery->where('jornada', $jornada);
+        if ($medicoFilter !== 'TODOS') $psicologiaQuery->where('medico', $medicoFilter);
+        if ($sexoFilter !== 'AMBOS') $psicologiaQuery->where('sexo', $sexoFilter);
+        $psicologiaQuery->where(function($q) {
+            $q->where('prof', 'like', '%PSICOL%')
+              ->orWhere('prof', 'like', '%PSIQ%');
+        });
+        $atencionesPsicologiaRaw = $psicologiaQuery->get();
 
         $diagnosticosRaw = collect();
         foreach ($registrosRaw as $reg) {
@@ -630,7 +836,7 @@ class At2rNController extends Controller
 
         $numAgeRows = count($ageRows);
 
-        $resolveRecordsForRow = function($rIdx) use (&$resolveRecordsForRow, $allRows, $numAgeRows, $registrosRaw, $diagnosticosRaw, $getCol, $colIdx) {
+        $resolveRecordsForRow = function($rIdx) use (&$resolveRecordsForRow, $allRows, $numAgeRows, $registrosRaw, $atencionesPsicologiaRaw, $diagnosticosRaw, $getCol, $colIdx) {
             $targetRow = $allRows[$rIdx] ?? null;
             if (!$targetRow) return collect();
 
@@ -692,22 +898,24 @@ class At2rNController extends Controller
                 if ($isProgRow) {
                     foreach ($diagnosticosRaw as $d) {
                         if ($recordsMap->has($d->reg_id)) continue;
-                        $c = $getCol($d->prof, $force);
+                        $c = $getCol($d->prof, $d->medico ?? '', $force);
                         if ($c === $colIdx && $targetRow['match']($d)) {
                             $recordsMap->put($d->reg_id, $d->original_record);
                         }
                     }
                 } else {
                     foreach ($registrosRaw as $r) {
-                        $c = $getCol($r->prof, $force);
+                        $c = $getCol($r->prof, $r->medico ?? '', $force);
                         if ($c === $colIdx && $targetRow['match']($r)) {
                             $recordsMap->put($r->id, $r);
                         }
                     }
                 }
             } elseif (isset($targetRow['match_atencion'])) {
-                foreach ($registrosRaw as $r) {
-                    $c = $getCol($r->prof, $force);
+                $isPsicoRow = str_contains(strtolower($targetRow['label'] ?? ''), 'psicolog');
+                $sourceRecs = $isPsicoRow ? $atencionesPsicologiaRaw : $registrosRaw;
+                foreach ($sourceRecs as $r) {
+                    $c = $getCol($r->prof, $r->medico ?? '', $force);
                     if ($c === $colIdx && $targetRow['match_atencion']($r)) {
                         $recordsMap->put($r->id, $r);
                     }
@@ -715,7 +923,7 @@ class At2rNController extends Controller
             } elseif (isset($targetRow['code']) || isset($targetRow['diag'])) {
                 foreach ($diagnosticosRaw as $d) {
                     if ($recordsMap->has($d->reg_id)) continue;
-                    $c = $getCol($d->prof, $force);
+                    $c = $getCol($d->prof, $d->medico ?? '', $force);
                     if ($c !== $colIdx) continue;
 
                     $match = false;
@@ -799,8 +1007,18 @@ class At2rNController extends Controller
 
     public function morbilidadAudit(Request $request)
     {
-        $ano = $request->input('ano', date('Y'));
-        $mes = $request->input('mes', '');
+        $data = $this->getAnosMesesDisponiblesInformes();
+        $anos = $data['anos'];
+        $defaultMes = $this->resolverMesPorDefecto($data['anoDefault'], true);
+        $filtroData = $this->resolverFiltrosPeriodoYAnos($request, $anos, $data['anoDefault'], $defaultMes);
+
+        $anosSeleccionados = $filtroData['anos'];
+        $mesesVariantes = $filtroData['mesesVariantes'];
+        $periodoInput = $filtroData['periodoInput'];
+        $fechaInicio = $filtroData['fechaInicio'];
+        $fechaFin = $filtroData['fechaFin'];
+        $isFecha = $filtroData['isFecha'];
+
         $jornada = $request->input('jornada', 'TODAS');
         $conceptKey = $request->input('concept_key', '');
 
@@ -912,10 +1130,23 @@ class At2rNController extends Controller
             ];
         }
 
-        $cacheKey = "morb_audit_v5_{$ano}_{$mes}_{$jornada}_{$conceptKey}";
-        $data = Cache::remember($cacheKey, 45, function() use ($ano, $mes, $jornada, $def, $ageRanges) {
+        $dateKey = $isFecha ? "f_{$fechaInicio}_{$fechaFin}" : $periodoInput;
+        $anosHash = md5(json_encode($anosSeleccionados));
+        $cacheKey = "morb_audit_v7_{$anosHash}_{$dateKey}_{$jornada}_{$conceptKey}";
+        $data = Cache::remember($cacheKey, 45, function() use ($anosSeleccionados, $mesesVariantes, $jornada, $def, $ageRanges, $isFecha, $fechaInicio, $fechaFin) {
             // 1. Pacientes en Registros Globales (AT1)
-            $rgQuery = RegistroGlobal::where('ano', $ano)->where('mes', $mes);
+            $rgQuery = RegistroGlobal::query();
+            if ($isFecha) {
+                if ($fechaInicio && $fechaFin) {
+                    $rgQuery->whereBetween('fecha', [$fechaInicio, $fechaFin]);
+                } elseif ($fechaInicio) {
+                    $rgQuery->where('fecha', '>=', $fechaInicio);
+                } elseif ($fechaFin) {
+                    $rgQuery->where('fecha', '<=', $fechaFin);
+                }
+            } else {
+                $rgQuery->whereIn('ano', $anosSeleccionados)->whereIn('mes', $mesesVariantes);
+            }
             if ($jornada !== 'TODAS') $rgQuery->where('jornada', $jornada);
             $rgRecords = $rgQuery->get();
 
@@ -1067,7 +1298,7 @@ class At2rNController extends Controller
                 }
             }
 
-            // 3. Faltantes en Morbilidad (Registrados en AT2 / RG pero sin línea en la tabla informes)
+            // 3. Faltantes en Morbilidad
             $faltantesEnMorbilidad = [];
             foreach ($at2Patients as $regId => $p) {
                 if (!$p['en_morb']) {
@@ -1158,26 +1389,50 @@ class At2rNController extends Controller
 
     public function saveManual(Request $request)
     {
-        $ano = $request->input('ano', date('Y'));
-        $mes = $request->input('mes', '');
+        $data = $this->getAnosMesesDisponiblesInformes();
+        $anos = $data['anos'];
+        $defaultMes = $this->resolverMesPorDefecto($data['anoDefault'], true);
+        $filtroData = $this->resolverFiltrosPeriodoYAnos($request, $anos, $data['anoDefault'], $defaultMes);
+
+        $anosSeleccionados = $filtroData['anos'];
+        $periodoInput = $filtroData['periodoInput'];
+        $anoKey = implode('_', $anosSeleccionados);
+
         $jornada = $request->input('jornada', 'TODAS');
         $profFilter = $request->input('prof', 'TODAS');
         $medicoFilter = $request->input('medico', 'TODOS');
         $sexoFilter = $request->input('sexo', 'AMBOS');
         $manualKey = $request->input('manual_key', 'rehidratados');
-        $col1 = $request->input('col1', 0);
-        $col2 = $request->input('col2', 0);
-        $col3 = $request->input('col3', 0);
-        $col4 = $request->input('col4', 0);
+        $col1 = (int)$request->input('col1', 0);
+        $col2 = (int)$request->input('col2', 0);
+        $col3 = (int)$request->input('col3', 0);
+        $col4 = (int)$request->input('col4', 0);
 
-        $settingKey = "at2rn_manual_{$manualKey}_{$ano}_{$mes}_{$jornada}_{$profFilter}_{$medicoFilter}_{$sexoFilter}";
+        $valJson = json_encode([1 => $col1, 2 => $col2, 3 => $col3, 4 => $col4]);
+
+        $settingKey = "at2rn_manual_{$manualKey}_{$anoKey}_{$periodoInput}_{$jornada}_{$profFilter}_{$medicoFilter}_{$sexoFilter}";
+        $settingKeyBase = "at2rn_manual_{$manualKey}_{$anoKey}_{$periodoInput}_TODAS_TODAS_TODOS_AMBOS";
+        $settingKeySolo = "at2rn_manual_{$manualKey}_{$anoKey}_{$periodoInput}_TODAS_SOLO_AT2RN_TODOS_AMBOS";
 
         Setting::updateOrCreate(
             ['key' => $settingKey],
-            ['value' => json_encode([1 => $col1, 2 => $col2, 3 => $col3, 4 => $col4])]
+            ['value' => $valJson]
         );
 
-        return response()->json(['success' => true]);
+        if ($settingKey !== $settingKeyBase) {
+            Setting::updateOrCreate(
+                ['key' => $settingKeyBase],
+                ['value' => $valJson]
+            );
+        }
+        if ($settingKey !== $settingKeySolo) {
+            Setting::updateOrCreate(
+                ['key' => $settingKeySolo],
+                ['value' => $valJson]
+            );
+        }
+
+        return response()->json(['success' => true, 'key' => $settingKey, 'value' => $valJson]);
     }
 
     private function isEmbarazadaRecord($r): bool
@@ -1225,9 +1480,22 @@ class At2rNController extends Controller
         return str_replace(['Á','É','Í','Ó','Ú','á','é','í','ó','ú'], ['A','E','I','O','U','a','e','i','o','u'], $str);
     }
 
-    private function getMorbilidadReferenceData($ano, $mes, $jornada): array
+    private function getMorbilidadReferenceData($ano, $mes, $jornada, $fechaInicio = null, $fechaFin = null, $isFecha = false): array
     {
-        $query = RegistroGlobal::query()->where('ano', $ano)->where('mes', $mes);
+        $query = RegistroGlobal::query();
+        if ($isFecha) {
+            if ($fechaInicio && $fechaFin) {
+                $query->whereBetween('fecha', [$fechaInicio, $fechaFin]);
+            } elseif ($fechaInicio) {
+                $query->where('fecha', '>=', $fechaInicio);
+            } elseif ($fechaFin) {
+                $query->where('fecha', '<=', $fechaFin);
+            }
+        } else {
+            $anos = is_array($ano) ? $ano : [$ano];
+            $meses = is_array($mes) ? $mes : [$mes];
+            $query->whereIn('ano', $anos)->whereIn('mes', $meses);
+        }
         if ($jornada !== 'TODAS') {
             $query->where('jornada', $jornada);
         }
@@ -1364,10 +1632,10 @@ class At2rNController extends Controller
             ['label' => '60...- años primera vez', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 60) || ($r->edad === null && (str_contains($r->rango ?? '', '60') || str_contains($r->rango ?? '', 'MAYORES')))) && $this->getCondRecord($r) === 'N'],
             ['label' => '60...- años subsiguiente', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 60) || ($r->edad === null && (str_contains($r->rango ?? '', '60') || str_contains($r->rango ?? '', 'MAYORES')))) && $this->getCondRecord($r) === 'S'],
             ['label' => 'TOTAL PACIENTES ATENDIDOS', 'sum' => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], 'color' => 'bg-info-soft'],
-            ['label' => 'No. Atenciones de mujeres', 'match' => fn($r) => strtoupper(trim($r->sexo ?? '')) === 'M'],
-            ['label' => 'No. Atenciones de hombres', 'match' => fn($r) => strtoupper(trim($r->sexo ?? '')) === 'H'],
-            ['label' => 'Total atenciones a mujeres y hombres', 'sum' => [19, 20], 'color' => 'bg-info-soft'],
-            ['label' => 'No. Consultas espontaneas', 'diff' => [24, 23]],
+            ['label' => 'Número de Atenciones de Mujeres', 'match' => fn($r) => strtoupper(trim($r->sexo ?? '')) === 'M'],
+            ['label' => 'Número de Atenciones de Hombres', 'match' => fn($r) => strtoupper(trim($r->sexo ?? '')) === 'H'],
+            ['label' => 'Total atenciones a mujeres y hombres', 'sum' => [19, 20], 'color' => 'bg-info-soft', 'hidden' => true],
+            ['label' => 'No. Consultas espontaneas', 'diff' => [18, 23]],
             ['label' => 'No. Consultas referidas', 'match' => fn($r) => trim($r->referido_de ?? '') !== '' || (
                 (strtoupper($r->diagnostico_1 ?? '') == 'REFERENCIAS RECIBIDAS' ||
                  strtoupper($r->diagnostico_2 ?? '') == 'REFERENCIAS RECIBIDAS' ||
@@ -1377,7 +1645,7 @@ class At2rNController extends Controller
                  strtoupper($r->diagnostico_6 ?? '') == 'REFERENCIAS RECIBIDAS' ||
                  strtoupper($r->diagnostico_7 ?? '') == 'REFERENCIAS RECIBIDAS')
             )],
-            ['label' => 'TOTAL DE CONSULTAS', 'sum' => [18], 'color' => 'bg-info-soft'],
+            ['label' => 'TOTAL DE CONSULTAS', 'sum' => [18], 'color' => 'bg-info-soft', 'hidden' => true],
             ['label' => 'H: N < 5', 'sum' => [0, 2, 4], 'hidden' => true],
             ['label' => 'H: S < 5', 'sum' => [1, 3, 5], 'hidden' => true],
             ['label' => 'H: All < 5', 'sum' => [25, 26], 'hidden' => true],

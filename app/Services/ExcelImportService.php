@@ -261,6 +261,9 @@ class ExcelImportService
             // Extraer y normalizar campos
             $identidadRaw = (string)$this->getValueByMap($rowData, $columnMap, 'identidad');
             $identidadLimpia = preg_replace('/\D/', '', $identidadRaw);
+            if (strlen($identidadLimpia) === 12) {
+                $identidadLimpia = '0' . $identidadLimpia;
+            }
             $identidadFormateada = strlen($identidadLimpia) === 13
                 ? substr($identidadLimpia, 0, 4) . '-' . substr($identidadLimpia, 4, 4) . '-' . substr($identidadLimpia, 8, 5)
                 : $identidadRaw;
@@ -276,11 +279,15 @@ class ExcelImportService
 
             $edadRaw = (string)$this->getValueByMap($rowData, $columnMap, 'edad');
             $tipoRaw = (string)$this->getValueByMap($rowData, $columnMap, 'tipo');
-            [$edadNorm, $tipoNorm] = $this->calcularEdadYTipo($edadRaw, $tipoRaw, $fechaNac, $fecha);
+            $edadMesesRaw = (string)$this->getValueByMap($rowData, $columnMap, 'edad_meses');
+            $edadDiasRaw = (string)$this->getValueByMap($rowData, $columnMap, 'edad_dias');
+            [$edadNorm, $tipoNorm] = $this->calcularEdadYTipo($edadRaw, $tipoRaw, $fechaNac, $fecha, $edadMesesRaw, $edadDiasRaw);
 
             $expedienteRaw = (string)$this->getValueByMap($rowData, $columnMap, 'expediente');
             $telefonoRaw = (string)$this->getValueByMap($rowData, $columnMap, 'telefono');
             $direccionRaw = (string)$this->getValueByMap($rowData, $columnMap, 'direccion');
+            $referidoARaw = trim((string)$this->getValueByMap($rowData, $columnMap, 'referido_a'));
+            $referidoDeRaw = trim((string)$this->getValueByMap($rowData, $columnMap, 'referido_de'));
 
             // Normalización de Colonia
             $coloniaResult = $this->extraerYNormalizarColonia($direccionRaw);
@@ -325,6 +332,8 @@ class ExcelImportService
                 'colonia_normalizada' => $coloniaResult['colonia_normalizada'],
                 'cod_col' => $coloniaResult['cod_col'],
                 'colonia_id' => $coloniaResult['colonia_id'],
+                'referido_a' => $referidoARaw,
+                'referido_de' => $referidoDeRaw,
                 'diagnosticos_json' => $diagnosticosResult,
                 'datos_originales_json' => $rowData,
                 'requiere_revision' => $coloniaResult['requiere_revision'] || $this->tieneDiagnosticosPendientes($diagnosticosResult),
@@ -358,7 +367,10 @@ class ExcelImportService
                 
                 foreach ($rgRecords as $rg) {
                     $rgDniLimpio = preg_replace('/\D/', '', $rg->identidad ?? '');
-                    $rgMedicoNorm = trim(mb_strtoupper((string)($rg->medico ?? ''), 'UTF-8'));
+                    if (strlen($rgDniLimpio) === 12) {
+                        $rgDniLimpio = '0' . $rgDniLimpio;
+                    }
+                    $rgMedicoNorm = trim((string)($rg->medico ?? ''));
                     $rgDxList = [];
                     for ($k = 1; $k <= 7; $k++) {
                         $colCod = "cod_{$k}";
@@ -367,7 +379,7 @@ class ExcelImportService
                             $rgDxList[] = ['codigo' => $rg->$colCod ?? '', 'original' => $rg->$colDx ?? ''];
                         }
                     }
-                    $rgHash = $this->generarHashAtencion($rgDniLimpio, $rg->fecha, $rgMedicoNorm, (string)($rg->exp ?? ''), $rgDxList);
+                    $rgHash = $this->generarHashAtencion($rgDniLimpio, (string)$rg->fecha, $rgMedicoNorm, (string)($rg->exp ?? ''), $rgDxList);
                     $hashesExistentesDb[] = $rgHash;
                 }
             }
@@ -393,10 +405,16 @@ class ExcelImportService
                 ->get();
 
             foreach ($rgCounts as $rg) {
-                $fFormato = Carbon::parse($rg->fecha)->format('d/m/Y');
-                $mNorm = trim(mb_strtoupper((string)($rg->medico ?? ''), 'UTF-8'));
-                $key = $fFormato . ' — ' . $mNorm;
-                $existentesEnBdPorDiaMedico[$key] = (int)$rg->total;
+                if (!empty($rg->fecha)) {
+                    try {
+                        $fFormato = Carbon::parse($rg->fecha)->format('d/m/Y');
+                    } catch (Throwable $e) {
+                        $fFormato = (string)$rg->fecha;
+                    }
+                    $mNorm = trim(mb_strtoupper((string)($rg->medico ?? ''), 'UTF-8'));
+                    $key = $fFormato . ' — ' . $mNorm;
+                    $existentesEnBdPorDiaMedico[$key] = (int)$rg->total;
+                }
             }
         }
 
@@ -610,6 +628,10 @@ class ExcelImportService
             $patologia = trim((string)($datosCorregidos['diagnostico'] ?? ($dxList[0]['diagnostico'] ?? '')));
             $dxId = $datosCorregidos['diagnostico_id'] ?? null;
 
+            $dxIdx = isset($datosCorregidos['dx_index']) ? (int)$datosCorregidos['dx_index'] : 0;
+            if ($dxIdx < 0) $dxIdx = 0;
+            $orig = $dxList[$dxIdx]['original'] ?? ($datosCorregidos['original'] ?? '');
+
             if (empty($codigo) || empty($patologia) || empty($dxId)) {
                 $dxDb = null;
                 if (!empty($codigo)) {
@@ -624,13 +646,13 @@ class ExcelImportService
                 }
             }
 
-            $dxList[0] = [
-                'posicion' => 1,
+            $dxList[$dxIdx] = [
+                'posicion' => $dxIdx + 1,
                 'original' => $orig,
                 'diagnostico' => $patologia,
                 'codigo' => $codigo,
                 'diagnostico_id' => $dxId,
-                'condicion' => $dxList[0]['condicion'] ?? 'N',
+                'condicion' => $dxList[$dxIdx]['condicion'] ?? 'N',
                 'coincidencia_exacta' => true,
             ];
             $registro->diagnosticos_json = $dxList;
@@ -651,9 +673,7 @@ class ExcelImportService
                         ]
                     );
 
-                    // PROPAGACIÓN AUTOMÁTICA EN EL MISMO LOTE:
-                    // Si hay otros registros en la misma importación con ese mismo texto original no asignado, actualizarlos también
-                    /** @var \Illuminate\Database\Eloquent\Collection<int, ImportacionRegistro> $otrosRegistros */
+                    // PROPAGACIÓN AUTOMÁTICA EN EL MISMO LOTE (Para cualquier posición del diagnóstico):
                     $otrosRegistros = ImportacionRegistro::where('importacion_id', $registro->importacion_id)
                         ->where('id', '!=', $registroId)
                         ->where('estado', 'PENDIENTE_REVISION')
@@ -662,27 +682,105 @@ class ExcelImportService
                     foreach ($otrosRegistros as $otro) {
                         /** @var ImportacionRegistro $otro */
                         $otroDxList = is_array($otro->diagnosticos_json) ? $otro->diagnosticos_json : [];
-                        if (isset($otroDxList[0]['original']) && self::normalizarTextoClave($otroDxList[0]['original']) === $normDxKey) {
-                            $otroDxList[0]['diagnostico'] = $patologia;
-                            $otroDxList[0]['codigo'] = $codigo;
-                            $otroDxList[0]['diagnostico_id'] = $dxId;
-                            $otroDxList[0]['coincidencia_exacta'] = true;
+                        $modificado = false;
+                        foreach ($otroDxList as &$oDx) {
+                            if (empty($oDx['codigo']) && !empty($oDx['original']) && self::normalizarTextoClave($oDx['original']) === $normDxKey) {
+                                $oDx['diagnostico'] = $patologia;
+                                $oDx['codigo'] = $codigo;
+                                $oDx['diagnostico_id'] = $dxId;
+                                $oDx['coincidencia_exacta'] = true;
+                                $modificado = true;
+                            }
+                        }
+                        if ($modificado) {
                             $otro->diagnosticos_json = $otroDxList;
-                            $otro->requiere_revision = false;
-                            $otro->estado = 'NUEVO';
-                            $otro->motivo_estado = 'Auto-asignado por memoria de alias';
+                            if (!$this->tieneDiagnosticosPendientes($otroDxList) && !$otro->requiere_revision) {
+                                $otro->requiere_revision = false;
+                                $otro->estado = 'NUEVO';
+                                $otro->motivo_estado = 'Auto-asignado por memoria de alias';
+                            }
                             $otro->save();
                         }
                     }
                 }
             }
-        } elseif (isset($datosCorregidos['diagnosticos_json'])) {
+        } elseif (isset($datosCorregidos['diagnosticos_json']) && is_array($datosCorregidos['diagnosticos_json'])) {
             $registro->diagnosticos_json = $datosCorregidos['diagnosticos_json'];
+
+            // Persistir aprendizaje de cada diagnóstico corregido
+            foreach ($datosCorregidos['diagnosticos_json'] as $dxItem) {
+                if (!empty($dxItem['original']) && !empty($dxItem['codigo']) && !empty($dxItem['diagnostico'])) {
+                    $normDxKey = self::normalizarTextoClave($dxItem['original']);
+                    if ($normDxKey) {
+                        DB::table('importacion_diagnosticos_alias')->updateOrInsert(
+                            ['texto_normalizado' => $normDxKey],
+                            [
+                                'texto_original' => $dxItem['original'],
+                                'codigo' => $dxItem['codigo'],
+                                'patologia' => $dxItem['diagnostico'],
+                                'diagnostico_id' => $dxItem['diagnostico_id'] ?? null,
+                                'updated_at' => now(),
+                                'created_at' => now(),
+                            ]
+                        );
+
+                        // Propagar a otros registros con el mismo diagnóstico pendiente
+                        $otros = ImportacionRegistro::where('importacion_id', $registro->importacion_id)
+                            ->where('id', '!=', $registroId)
+                            ->where('estado', 'PENDIENTE_REVISION')
+                            ->get();
+
+                        foreach ($otros as $otro) {
+                            /** @var \App\Models\ImportacionRegistro $otro */
+                            $otroDxList = is_array($otro->diagnosticos_json) ? $otro->diagnosticos_json : [];
+                            $modificado = false;
+                            foreach ($otroDxList as &$oDx) {
+                                if (empty($oDx['codigo']) && !empty($oDx['original']) && self::normalizarTextoClave($oDx['original']) === $normDxKey) {
+                                    $oDx['diagnostico'] = $dxItem['diagnostico'];
+                                    $oDx['codigo'] = $dxItem['codigo'];
+                                    $oDx['diagnostico_id'] = $dxItem['diagnostico_id'] ?? null;
+                                    $oDx['coincidencia_exacta'] = true;
+                                    $modificado = true;
+                                }
+                            }
+                            if ($modificado) {
+                                $otro->diagnosticos_json = $otroDxList;
+                                if (!$this->tieneDiagnosticosPendientes($otroDxList) && !$otro->requiere_revision) {
+                                    $otro->requiere_revision = false;
+                                    $otro->estado = 'NUEVO';
+                                    $otro->motivo_estado = 'Auto-asignado por memoria de alias';
+                                }
+                                /** @var \App\Models\ImportacionRegistro $otro */
+                                $otro->save();
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        $registro->requiere_revision = false;
-        $registro->estado = 'NUEVO';
-        $registro->motivo_estado = 'Corregido / Asignado por usuario';
+        $normData = is_array($registro->datos_normalizados_json) ? $registro->datos_normalizados_json : [];
+        if (isset($datosCorregidos['referido_a'])) {
+            $normData['referido_a'] = trim((string)$datosCorregidos['referido_a']);
+        }
+        if (isset($datosCorregidos['referido_de'])) {
+            $normData['referido_de'] = trim((string)$datosCorregidos['referido_de']);
+        }
+        $registro->datos_normalizados_json = $normData;
+
+        // Comprobar si aún quedan diagnósticos o colonia pendientes
+        $aunPendienteDx = $this->tieneDiagnosticosPendientes($registro->diagnosticos_json);
+        $coloniaInvalida = empty($registro->colonia_normalizada) || $registro->colonia_normalizada === 'NO ESPECIFICADA';
+
+        if (!$aunPendienteDx && !$coloniaInvalida) {
+            $registro->requiere_revision = false;
+            $registro->estado = 'NUEVO';
+            $registro->motivo_estado = 'Corregido / Asignado por usuario';
+        } else {
+            $registro->requiere_revision = true;
+            $registro->estado = 'PENDIENTE_REVISION';
+            $registro->motivo_estado = $aunPendienteDx ? 'Tiene diagnósticos secundarios aún pendientes de asignar' : 'Colonia pendiente de asignar';
+        }
         $registro->save();
 
         $importacionId = $registro->importacion_id;
@@ -756,11 +854,21 @@ class ExcelImportService
 
                 $dxList = is_array($reg->diagnosticos_json) ? $reg->diagnosticos_json : [];
                 $dxData = [];
+                $tieneEmbarazo = false;
+                $categoriaSM = '';
+
                 for ($i = 1; $i <= 7; $i++) {
                     $dx = $dxList[$i - 1] ?? null;
                     $dxData["cod_{$i}"] = $dx['codigo'] ?? null;
                     $dxData["diagnostico_{$i}"] = $dx['diagnostico'] ?? null;
                     $dxData["cond_{$i}"] = $dx['condicion'] ?? null;
+
+                    if ($dx) {
+                        $dxText = mb_strtoupper((string)($dx['diagnostico'] ?? $dx['original'] ?? ''), 'UTF-8');
+                        if (str_contains($dxText, 'PRENATAL') || str_contains($dxText, 'EMBARAZ') || str_contains($dxText, 'GESTAC') || str_contains($dxText, 'PUERPER')) {
+                            $tieneEmbarazo = true;
+                        }
+                    }
                 }
 
                 $medicoInfo = $this->buscarMedicoEnCatalogo($reg->medico);
@@ -777,7 +885,9 @@ class ExcelImportService
                     'exp' => (string)($reg->expediente ?? ''),
                     'identidad' => (string)($reg->numero_identidad ?? ''),
                     'nombre_paciente' => (string)($reg->nombre_paciente ?? ''),
-                    'fecha_nacimiento' => $reg->fecha_nacimiento ? $reg->fecha_nacimiento->format('d/m/Y') : '',
+                    'telefono' => (string)($reg->telefono ?? ''),
+                    'fecha_nacimiento' => $reg->fecha_nacimiento ? Carbon::parse($reg->fecha_nacimiento)->format('d/m/Y') : '',
+                    'etnia' => !empty($reg->datos_normalizados_json['etnia']) ? (string)$reg->datos_normalizados_json['etnia'] : (!empty($reg->datos_originales_json['etnia']) ? (string)$reg->datos_originales_json['etnia'] : 'MESTIZO'),
                     'sexo' => (string)($reg->sexo ?? ''),
                     'edad' => (string)($reg->edad ?? ''),
                     'tipo' => (string)($reg->tipo ?: 'A'),
@@ -789,11 +899,11 @@ class ExcelImportService
                     'cond' => (string)($dxData['cond_1'] ?? 'N'),
                     'cod_col' => (string)($reg->cod_col ?? ''),
                     'colonia' => (string)($reg->colonia_normalizada ?? ''),
-                    'referido_a' => '',
-                    'referido_de' => '',
-                    'pg_emb' => 'POBLACIONGENERAL',
+                    'referido_a' => (string)($reg->datos_normalizados_json['referido_a'] ?? ''),
+                    'referido_de' => (string)($reg->datos_normalizados_json['referido_de'] ?? ''),
+                    'pg_emb' => $tieneEmbarazo ? 'EMBARAZADA' : 'POBLACIONGENERAL',
                     'jornada' => $medicoInfo['jornada'] ?? 'MATUTINA',
-                    'sm' => '',
+                    'sm' => $categoriaSM,
                 ];
 
                 for ($j = 1; $j <= 7; $j++) {
@@ -810,6 +920,7 @@ class ExcelImportService
                 'success' => true,
                 'message' => "Se cargaron {$totalImportados} registros a la tabla AT-1 para revisión y edición.",
                 'total_importados' => $totalImportados,
+                'importacion_id' => $importacionId,
                 'filas_tabla' => $filasTabla,
             ];
         }
@@ -819,14 +930,20 @@ class ExcelImportService
         try {
             // Si el modo es SOBREESCRIBIR, limpiar los registros previos de esa fecha y médico en registros_globales
             if ($modo === 'sobreescribir') {
-                $fechasAfectadas = $registrosAImportar->pluck('fecha_atencion')->unique()->filter()->values()->toArray();
+                $fechasAfectadas = $registrosAImportar->map(function($r) {
+                    return $r->fecha_atencion ? Carbon::parse($r->fecha_atencion)->format('Y-m-d') : null;
+                })->unique()->filter()->values()->toArray();
+
                 $medicosAfectados = $registrosAImportar->pluck('medico')->unique()->filter()->values()->toArray();
 
-                foreach ($fechasAfectadas as $fIso) {
+                foreach ($fechasAfectadas as $fIsoStr) {
                     foreach ($medicosAfectados as $mNorm) {
+                        $medicoInfo = $this->buscarMedicoEnCatalogo($mNorm);
+                        $medicoNombres = array_unique(array_filter([$mNorm, $medicoInfo['nom_med'] ?? null]));
+
                         DB::table('registros_globales')
-                            ->where('fecha', $fIso)
-                            ->where('medico', $mNorm)
+                            ->where('fecha', $fIsoStr)
+                            ->whereIn('medico', $medicoNombres)
                             ->delete();
                     }
                 }
@@ -836,13 +953,16 @@ class ExcelImportService
             $pacientesData = [];
             foreach ($registrosAImportar as $reg) {
                 $dniLimpio = preg_replace('/\D/', '', $reg->numero_identidad);
+                if (strlen($dniLimpio) === 12) {
+                    $dniLimpio = '0' . $dniLimpio;
+                }
                 if ($dniLimpio && strlen($dniLimpio) >= 8) {
                     $pacientesData[$dniLimpio] = [
                         'nombre_completo' => $reg->nombre_paciente,
                         'dni' => $reg->numero_identidad,
                         'dni_limpio' => $dniLimpio,
                         'expediente' => $reg->expediente,
-                        'fecha_nacimiento' => $reg->fecha_nacimiento ? $reg->fecha_nacimiento->format('Y-m-d') : null,
+                        'fecha_nacimiento' => $reg->fecha_nacimiento ? Carbon::parse($reg->fecha_nacimiento)->format('Y-m-d') : null,
                         'colonia' => $reg->colonia_normalizada,
                         'telefono' => $reg->telefono,
                         'sexo' => $reg->sexo,
@@ -883,6 +1003,8 @@ class ExcelImportService
             ];
 
             foreach ($registrosAImportar as $reg) {
+                /** @var \App\Models\ImportacionRegistro $reg */
+                $medicoInfo = $this->buscarMedicoEnCatalogo($reg->medico);
                 $fechaAtencion = $reg->fecha_atencion ? Carbon::parse($reg->fecha_atencion) : now();
                 $ano = $fechaAtencion->year;
                 $mes = $mesesNombres[$fechaAtencion->month] ?? 'AGOSTO';
@@ -894,31 +1016,45 @@ class ExcelImportService
                 // Desglosar diagnósticos
                 $dxList = is_array($reg->diagnosticos_json) ? $reg->diagnosticos_json : [];
                 $dxData = [];
+                $tieneEmbarazo = false;
+                $categoriaSM = '';
+
                 for ($i = 1; $i <= 7; $i++) {
                     $dx = $dxList[$i - 1] ?? null;
                     $dxData["cod_{$i}"] = $dx['codigo'] ?? null;
                     $dxData["diagnostico_{$i}"] = $dx['diagnostico'] ?? null;
                     $dxData["cond_{$i}"] = $dx['condicion'] ?? null;
+
+                    if ($dx) {
+                        $dxText = mb_strtoupper((string)($dx['diagnostico'] ?? $dx['original'] ?? ''), 'UTF-8');
+                        if (str_contains($dxText, 'PRENATAL') || str_contains($dxText, 'EMBARAZ') || str_contains($dxText, 'GESTAC') || str_contains($dxText, 'PUERPER')) {
+                            $tieneEmbarazo = true;
+                        }
+                    }
                 }
 
                 $dniLimpio = preg_replace('/\D/', '', $reg->numero_identidad);
+                if (strlen($dniLimpio) === 12) {
+                    $dniLimpio = '0' . $dniLimpio;
+                }
                 $pacienteId = $pacientesMap[$dniLimpio] ?? null;
+                $consecutivo = $totalImportados + 1;
 
                 $regGlobalId = DB::table('registros_globales')->insertGetId([
                     'ano' => $ano,
                     'mes' => $mes,
-                    'numero' => $reg->fila_excel,
-                    'cm' => $reg->cm,
-                    'medico' => $reg->medico,
-                    'prof' => $reg->prof ?: 'MÉDICO GENERAL',
+                    'numero' => (string)$consecutivo,
+                    'cm' => $reg->cm ?: ($medicoInfo['cod_med'] ?? ''),
+                    'medico' => $medicoInfo['nom_med'] ?? $reg->medico,
+                    'prof' => $medicoInfo['especialidad'] ?? $reg->prof ?: 'MÉDICO GENERAL',
                     'fecha' => $fechaAtencion->format('Y-m-d'),
                     'se' => $se,
                     'exp' => $reg->expediente,
                     'identidad' => $reg->numero_identidad,
                     'nombre_paciente' => $reg->nombre_paciente,
                     'telefono' => $reg->telefono,
-                    'fecha_nacimiento' => $reg->fecha_nacimiento ? $reg->fecha_nacimiento->format('Y-m-d') : null,
-                    'etnia' => null,
+                    'fecha_nacimiento' => $reg->fecha_nacimiento ? Carbon::parse($reg->fecha_nacimiento)->format('Y-m-d') : null,
+                    'etnia' => !empty($reg->datos_normalizados_json['etnia']) ? $reg->datos_normalizados_json['etnia'] : 'MESTIZO',
                     'sexo' => $reg->sexo,
                     'edad' => $reg->edad,
                     'tipo' => $reg->tipo ?: 'A',
@@ -955,28 +1091,36 @@ class ExcelImportService
                     'sg2' => null,
                     'referido_a' => null,
                     'referido_de' => null,
-                    'pg_emb' => 'PG',
+                    'pg_emb' => $tieneEmbarazo ? 'EMBARAZADA' : 'POBLACIONGENERAL',
                     'jornada' => $medicoInfo['jornada'] ?? 'MATUTINA',
-                    'sm' => null,
+                    'sm' => $categoriaSM,
                     'user_id' => $importacion->usuario_id,
                     'created_at' => $now,
+                ]);
+
+                // Actualizar registro en importacion_registros a IMPORTADO
+                /** @var \App\Models\ImportacionRegistro $reg */
+                $reg->update([
+                    'estado' => 'IMPORTADO',
+                    'registro_global_id' => $regGlobalId,
+                    'paciente_id' => $pacienteId,
                 ]);
 
                 // Construir fila para inyectar en la tabla de create.blade.php
                 $fechaDdmmyyyy = $fechaAtencion->format('d/m/Y');
                 $filaObj = [
-                    'numero' => $totalImportados + 1,
+                    'numero' => $consecutivo,
                     'ano' => (string)$ano,
                     'mes' => (string)$mes,
-                    'cm' => (string)($reg->cm ?? ''),
-                    'medico' => (string)($reg->medico ?? ''),
-                    'prof' => (string)($reg->prof ?: 'MÉDICO GENERAL'),
+                    'cm' => (string)($reg->cm ?: ($medicoInfo['cod_med'] ?? '')),
+                    'medico' => (string)($medicoInfo['nom_med'] ?? $reg->medico ?? ''),
+                    'prof' => (string)($medicoInfo['especialidad'] ?? $reg->prof ?: 'MÉDICO GENERAL'),
                     'fecha' => $fechaDdmmyyyy,
                     'se' => (int)$se,
                     'exp' => (string)($reg->expediente ?? ''),
                     'identidad' => (string)($reg->numero_identidad ?? ''),
                     'nombre_paciente' => (string)($reg->nombre_paciente ?? ''),
-                    'fecha_nacimiento' => $reg->fecha_nacimiento ? $reg->fecha_nacimiento->format('Y-m-d') : '',
+                    'fecha_nacimiento' => $reg->fecha_nacimiento ? Carbon::parse($reg->fecha_nacimiento)->format('d/m/Y') : '',
                     'sexo' => (string)($reg->sexo ?? ''),
                     'edad' => (string)($reg->edad ?? ''),
                     'tipo' => (string)($reg->tipo ?: 'A'),
@@ -990,9 +1134,9 @@ class ExcelImportService
                     'colonia' => (string)($reg->colonia_normalizada ?? ''),
                     'referido_a' => '',
                     'referido_de' => '',
-                    'pg_emb' => 'POBLACIONGENERAL',
+                    'pg_emb' => $tieneEmbarazo ? 'EMBARAZADA' : 'POBLACIONGENERAL',
                     'jornada' => $medicoInfo['jornada'] ?? 'MATUTINA',
-                    'sm' => '',
+                    'sm' => $categoriaSM,
                 ];
 
                 for ($j = 1; $j <= 7; $j++) {
@@ -1002,7 +1146,6 @@ class ExcelImportService
                 }
 
                 $filasTabla[] = $filaObj;
-
                 $totalImportados++;
             }
 
@@ -1081,6 +1224,8 @@ class ExcelImportService
             'cond_6' => ['condicion6', 'cond6', 'tipo6'],
             'diagnostico_7' => ['diagnostico7', 'diag7', 'patologia7', 'dx7'],
             'cond_7' => ['condicion7', 'cond7', 'tipo7'],
+            'referido_a' => ['remisionesenviadaa', 'enviadaa', 'remisionenviada', 'referidoa', 'remitidoa', 'remisionenviadaa', 'enviada'],
+            'referido_de' => ['recibidade', 'remisionesrecibidade', 'remisionrecibida', 'referidode', 'recibidode', 'remisionrecibidade', 'recibida'],
         ];
 
         $map = [];
@@ -1189,7 +1334,7 @@ class ExcelImportService
     /**
      * Calcular Edad y Tipo (Años 'A', Meses 'M', Días 'D')
      */
-    protected function calcularEdadYTipo(?string $edadRaw, ?string $tipoRaw, ?Carbon $fechaNac, ?Carbon $fechaAtencion): array
+    protected function calcularEdadYTipo(?string $edadRaw, ?string $tipoRaw, ?Carbon $fechaNac, ?Carbon $fechaAtencion, ?string $edadMesesRaw = null, ?string $edadDiasRaw = null): array
     {
         $edad = trim((string)$edadRaw);
         $tipo = mb_strtoupper(trim((string)$tipoRaw), 'UTF-8');
@@ -1208,12 +1353,24 @@ class ExcelImportService
             return [(string)$days, 'D'];
         }
 
+        // Si vienen columnas explícitas de meses o días (común en formatos SESAL)
+        $mesesNum = is_numeric($edadMesesRaw) ? (int)$edadMesesRaw : 0;
+        $diasNum = is_numeric($edadDiasRaw) ? (int)$edadDiasRaw : 0;
+
         if (is_numeric($edad)) {
+            $edadInt = (int)$edad;
+            if ($edadInt === 0) {
+                if ($mesesNum > 0) return [(string)$mesesNum, 'M'];
+                if ($diasNum > 0) return [(string)$diasNum, 'D'];
+            }
             if (!$tipo || !in_array($tipo, ['A', 'M', 'D'])) {
                 $tipo = 'A';
             }
-            return [(string)(int)$edad, $tipo];
+            return [(string)$edadInt, $tipo];
         }
+
+        if ($mesesNum > 0) return [(string)$mesesNum, 'M'];
+        if ($diasNum > 0) return [(string)$diasNum, 'D'];
 
         // Parsear si viene como "37 AÑOS" o "5 MESES"
         if (preg_match('/(\d+)\s*(AÑO|AÑOS|MES|MESES|DIA|DIAS|DÍAS)?/i', $edadRaw, $m)) {
@@ -1256,47 +1413,136 @@ class ExcelImportService
             ];
         }
 
-        // Regex para extraer el nombre tras prefijos comunes
-        $pattern = '/(?:COL\.|COLONIA|COL\,|COL|BARRIO|B\°|ALDEA|RES\.|RESIDENCIAL)\s*([A-ZÁÉÍÓÚÑ0-9\s\.\-]+?)(?:\,|\.|\;|\-|\bSECTOR\b|\bCALLE\b|\bBLOQUE\b|\bCASA\b|\bAVENIDA\b|\bDETRAS\b|\bATR[AÁ]S\b|\bFRENTE\b|\bLOTE\b|$)/i';
-        $coloniaExtraida = $dirUpper;
-        if (preg_match($pattern, $dirUpper, $matches)) {
-            $coloniaExtraida = trim($matches[1]);
-        }
+        // 1. Mapeos prioritarios y alias directos (BAO = Buenos Aires de Oriente)
+        $aliasMap = [
+            'BUENOS AIRES DE ORIENTE' => 'BAO',
+            'BUENOS AIRES ORIENTE' => 'BAO',
+            'BUENOS AIRES' => 'BAO',
+            'B.A.O.' => 'BAO',
+            'B.A.O' => 'BAO',
+            'BAO' => 'BAO',
+            'MOLOLOA' => 'MOLOLOA',
+            'MOLOLO' => 'MOLOLOA',
+            'QUEBRACHITOS' => 'QUEBRACHITOS',
+            'QUEBRACHITO' => 'QUEBRACHITOS',
+            'LOS QUEBRACHITOS' => 'QUEBRACHITOS',
+            'LA SOSA' => 'SOSA',
+            'SOSA' => 'SOSA',
+            'LA TRAVESIA' => 'TRAVESIA',
+            'TRAVESIA' => 'TRAVESIA',
+            'LA ESPERANZA' => 'ESPERANZA',
+            'ESPERANZA' => 'ESPERANZA',
+            'LA TRINIDAD' => 'TRINIDAD',
+            'TRINIDAD' => 'TRINIDAD',
+            'SAN MIGUEL' => 'SAN MIGUEL',
+            'ALTOS DE LA SAN MIGUEL' => 'SAN MIGUEL',
+            'ESTADOS UNIDOS' => 'ESTADOS UNIDOS',
+            'EEUU' => 'ESTADOS UNIDOS',
+            'BRISAS DEL VALLE' => 'BRISAS DEL VALLE',
+            '28 DE MARZO' => '28 DE MARZO',
+            '30 DE NOVIEMBRE' => '30 DE NOVIEMBRE',
+            '13 DE JULIO' => '13 DE JULIO',
+            'NUEVA ERA' => 'NUEVA ERA',
+            'LA ERA ORIENTAL' => 'LA ERA',
+            'LA ERA NO. 1' => 'LA ERA',
+            'LA ERA NO 1' => 'LA ERA',
+            'LA ERA' => 'LA ERA',
+            'ERA' => 'LA ERA',
+            'ALTOS DE LA SOSA' => 'ALTOS DE LA SOSA',
+            'RES MAYA' => 'RES MAYA',
+            'RES. MAYA' => 'RES MAYA',
+            'RES ZARAHEMLA' => 'RES ZARAHEMLA',
+            'ZARAHEMLA' => 'RES ZARAHEMLA',
+            'CENTROAMERICANA' => 'CENTROAMERICANA',
+            'VILLA CENTROAMERICANA' => 'CENTROAMERICANA',
+            'RES. CENTROAMERICANA' => 'CENTROAMERICANA',
+            'VILLA EL MOLINON' => 'VILLA EL MOLINON',
+            'MOLINON' => 'MOLINON',
+            'STA. MARIA' => 'STA. MARIA',
+            'SANTA MARIA' => 'STA. MARIA',
+            'EL SITIO' => 'SITIO',
+            'SITIO' => 'SITIO',
+            'AGUA BLANCA' => 'AGUA BLANCA',
+            'LAS TABLAS' => 'LAS TABLAS',
+            'ANEXO DE LA FRATERNIDAD' => 'COL. ANEXO DE LA FRATERNIDAD',
+            'SANTA ISABEL' => 'COL. SANTA ISABEL',
+            'MODESTO RODAS' => 'MODESTO RODAS ALVARADO',
+            'MODESTO RODAS ALVARADO' => 'MODESTO RODAS ALVARADO',
+        ];
 
-        // Limpieza de caracteres extra
-        $coloniaExtraida = trim(preg_replace('/\s+/', ' ', $coloniaExtraida));
+        // Normalizar texto para búsqueda
+        $cleanStr = strtr($dirUpper, ['Á'=>'A','É'=>'E','Í'=>'I','Ó'=>'O','Ú'=>'U','Ñ'=>'N']);
+        $matches = [];
 
-        // Buscar en catálogo de colonias
-        $mejorCoincidencia = null;
-        $menorDistancia = 999;
-
-        foreach ($this->coloniasCatalog as $c) {
-            if ($c['nombre'] === $coloniaExtraida) {
-                return [
-                    'colonia_normalizada' => $c['nombre'],
-                    'cod_col' => $c['cod_col'],
-                    'colonia_id' => $c['id'],
-                    'requiere_revision' => false,
+        // Buscar primero en aliasMap
+        foreach ($aliasMap as $aliasKey => $targetOficial) {
+            $cleanAlias = strtr($aliasKey, ['Á'=>'A','É'=>'E','Í'=>'I','Ó'=>'O','Ú'=>'U','Ñ'=>'N']);
+            $pattern = (strlen($cleanAlias) <= 4) ? '/\b' . preg_quote($cleanAlias, '/') . '\b/' : '/' . preg_quote($cleanAlias, '/') . '/';
+            if (preg_match($pattern, $cleanStr, $m, PREG_OFFSET_CAPTURE)) {
+                $pos = $m[0][1];
+                $matches[] = [
+                    'pos' => $pos,
+                    'target' => $targetOficial,
+                    'len' => strlen($cleanAlias),
                 ];
             }
+        }
 
-            // Coincidencia por contención
-            if (str_contains($c['nombre'], $coloniaExtraida) || str_contains($coloniaExtraida, $c['nombre'])) {
-                $mejorCoincidencia = $c;
-                $menorDistancia = 0;
+        // Buscar en catálogo oficial de colonias
+        foreach ($this->coloniasCatalog as $c) {
+            $cNorm = strtr($c['nombre'], ['Á'=>'A','É'=>'E','Í'=>'I','Ó'=>'O','Ú'=>'U','Ñ'=>'N']);
+            if (strlen($cNorm) < 3) continue;
+            $pattern = (strlen($cNorm) <= 4) ? '/\b' . preg_quote($cNorm, '/') . '\b/' : '/' . preg_quote($cNorm, '/') . '/';
+            if (preg_match($pattern, $cleanStr, $m, PREG_OFFSET_CAPTURE)) {
+                $pos = $m[0][1];
+                $matches[] = [
+                    'pos' => $pos,
+                    'target' => $c['nombre'],
+                    'len' => strlen($cNorm),
+                ];
             }
         }
 
-        if ($mejorCoincidencia) {
+        // Si se encontraron coincidencias:
+        // Regla de Oro del Usuario: Si hay dos o más colonias en el texto (ej. Mololoa Quebrachitos), TOMAR SIEMPRE LA PRIMERA QUE SALGA
+        if (!empty($matches)) {
+            usort($matches, function ($a, $b) {
+                if ($a['pos'] === $b['pos']) {
+                    return $b['len'] <=> $a['len']; // a igual posición, el nombre más específico
+                }
+                return $a['pos'] <=> $b['pos']; // la que aparece primero en el texto
+            });
+
+            $winnerName = $matches[0]['target'];
+
+            // Buscar en catálogo oficial para devolver COD_COL y colonia_id
+            foreach ($this->coloniasCatalog as $c) {
+                if ($c['nombre'] === $winnerName) {
+                    return [
+                        'colonia_normalizada' => $c['nombre'],
+                        'cod_col' => $c['cod_col'],
+                        'colonia_id' => $c['id'],
+                        'requiere_revision' => false,
+                    ];
+                }
+            }
+
             return [
-                'colonia_normalizada' => $mejorCoincidencia['nombre'],
-                'cod_col' => $mejorCoincidencia['cod_col'],
-                'colonia_id' => $mejorCoincidencia['id'],
+                'colonia_normalizada' => $winnerName,
+                'cod_col' => null,
+                'colonia_id' => null,
                 'requiere_revision' => false,
             ];
         }
 
-        // Si no se encuentra en el catálogo, se conserva el texto limpio pero se marca para revisión si es ambiguo
+        // Fallback: Regex para extraer tras prefijo común
+        $pattern = '/(?:COL\.|COLONIA|COL\,|COL|BARRIO|B\°|ALDEA|RES\.|RESIDENCIAL)\s*([A-ZÁÉÍÓÚÑ0-9\s\.\-]+?)(?:\,|\.|\;|\-|\bSECTOR\b|\bCALLE\b|\bBLOQUE\b|\bCASA\b|\bAVENIDA\b|\bDETRAS\b|\bATR[AÁ]S\b|\bFRENTE\b|\bLOTE\b|$)/i';
+        $coloniaExtraida = $dirUpper;
+        if (preg_match($pattern, $dirUpper, $matchesReg)) {
+            $coloniaExtraida = trim($matchesReg[1]);
+        }
+        $coloniaExtraida = trim(preg_replace('/\s+/', ' ', $coloniaExtraida));
+
         return [
             'colonia_normalizada' => $coloniaExtraida ?: 'NO ESPECIFICADA',
             'cod_col' => null,
@@ -1581,6 +1827,29 @@ class ExcelImportService
         ];
     }
 
+    /**
+     * Buscar información de médico en catálogo (CM, Nombre oficial, Especialidad, Jornada)
+     */
+    public function buscarMedicoEnCatalogo(?string $medico): array
+    {
+        if (empty($medico)) {
+            return [
+                'cod_med' => '',
+                'nom_med' => '',
+                'especialidad' => 'MÉDICO GENERAL',
+                'jornada' => 'MATUTINA',
+            ];
+        }
+
+        $info = $this->resolverMedico($medico);
+        return [
+            'cod_med' => $info['cm'] ?? '',
+            'nom_med' => $info['medico'] ?? $medico,
+            'especialidad' => $info['prof'] ?? 'MÉDICO GENERAL',
+            'jornada' => $info['jornada'] ?? 'MATUTINA',
+        ];
+    }
+
     public static function normalizarClaveMedico(?string $texto): string
     {
         if (empty($texto)) return '';
@@ -1604,7 +1873,11 @@ class ExcelImportService
         }
         $dxStr = implode(',', $codigosDx);
 
-        $rawFingerprint = "{$dniLimpio}|{$fechaIso}|{$medicoNorm}|{$expediente}|{$dxStr}";
+        $medicoClean = self::normalizarClaveMedico($medicoNorm);
+        $expClean = trim((string)$expediente);
+        if ($expClean === '0') $expClean = '';
+
+        $rawFingerprint = "{$dniLimpio}|{$fechaIso}|{$medicoClean}|{$expClean}|{$dxStr}";
 
         return hash('sha256', $rawFingerprint);
     }
@@ -1853,22 +2126,38 @@ class ExcelImportService
 
         $columnMap = $this->detectarColumnas($combinedHeaders);
 
-        // Si diagnósticos 1, 2, 3 no fueron detectados por nombre completo, detectarlos por posición de subencabezados
+        // Si diagnóstico 1 no fue detectado por nombre completo, detectarlo por posición de subencabezados
         if (!isset($columnMap['diagnostico_1'])) {
             foreach ($combinedHeaders as $colIdx => $hText) {
                 if (preg_match('/\bdiagnostico\b/i', $hText) || preg_match('/\b1\b/', $hText)) {
                     if ($colIdx >= 15 && !isset($columnMap['diagnostico_1'])) {
                         $columnMap['diagnostico_1'] = $colIdx;
                         $columnMap['cond_1'] = $colIdx + 1;
-                        if (isset($combinedHeaders[$colIdx + 2])) {
-                            $columnMap['diagnostico_2'] = $colIdx + 2;
-                            $columnMap['cond_2'] = $colIdx + 3;
-                        }
-                        if (isset($combinedHeaders[$colIdx + 4])) {
-                            $columnMap['diagnostico_3'] = $colIdx + 4;
-                            $columnMap['cond_3'] = $colIdx + 5;
-                        }
                         break;
+                    }
+                }
+            }
+        }
+
+        // Asegurar la detección completa y secuencial de diagnósticos 2 a 7 y sus condiciones
+        if (isset($columnMap['diagnostico_1'])) {
+            $baseDxCol = $columnMap['diagnostico_1'];
+            for ($k = 2; $k <= 7; $k++) {
+                $expectedDxCol = $baseDxCol + (($k - 1) * 2);
+                $expectedCondCol = $expectedDxCol + 1;
+
+                if (!isset($columnMap["diagnostico_{$k}"]) && isset($combinedHeaders[$expectedDxCol])) {
+                    $hDx = trim((string)$combinedHeaders[$expectedDxCol]);
+                    $hLower = mb_strtolower($hDx, 'UTF-8');
+
+                    // Detener si llegamos a las columnas de remisiones o finales
+                    if (str_contains($hLower, 'remision') || str_contains($hLower, 'enviada') || str_contains($hLower, 'recibida')) {
+                        break;
+                    }
+
+                    $columnMap["diagnostico_{$k}"] = $expectedDxCol;
+                    if (isset($combinedHeaders[$expectedCondCol])) {
+                        $columnMap["cond_{$k}"] = $expectedCondCol;
                     }
                 }
             }

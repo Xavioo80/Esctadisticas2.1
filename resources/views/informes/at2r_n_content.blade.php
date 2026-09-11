@@ -1,20 +1,30 @@
 <div style="flex: 1 1 0%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative;">
     <div class="table-responsive" style="flex: 1 1 0%; min-height: 0; overflow: auto;">
         <table class="table table-bordered table-sm text-center mb-0 w-full" id="at2rTable">
+            <colgroup>
+                <col style="width: 36px;">
+                <col style="width: 210px;">
+                <col style="width: 65px;">
+                <col style="width: 85px;">
+                <col style="width: 65px;">
+                <col style="width: 75px;">
+                <col style="width: 65px;">
+                <col style="width: 110px;">
+            </colgroup>
             <thead class="thead-premium sticky-top">
                 <tr class="bg-light">
-                    <th rowspan="2" class="sticky-col-first align-middle"
-                        style="width: 240px; min-width: 220px;">CONCEPTO</th>
+                    <th rowspan="2" class="sticky-col-num align-middle text-center">N°</th>
+                    <th rowspan="2" class="sticky-col-first align-middle">CONCEPTO</th>
                     <th colspan="2" class="text-primary">ENFERMERA</th>
                     <th colspan="2" class="text-danger">MÉDICO</th>
-                    <th rowspan="2" class="align-middle bg-primary-soft" style="width: 85px;">TOTAL</th>
-                    <th rowspan="2" class="align-middle text-emerald-400 no-print col-morbilidad-head" style="width: 145px; min-width: 140px; border-left: 2px solid var(--border-color); font-size: 11px; font-weight: 800; background: rgba(16, 185, 129, 0.12);" title="Resumen por Rangos de Edad / Auditoría Morbilidad">MORBILIDAD</th>
+                    <th rowspan="2" class="align-middle bg-primary-soft">TOTAL</th>
+                    <th rowspan="2" class="align-middle text-emerald-400 no-print col-morbilidad-head" style="border-left: 2px solid var(--border-color); font-size: 11px; font-weight: 800; background: rgba(16, 185, 129, 0.12);" title="Resumen por Rangos de Edad / Auditoría Morbilidad">MORBILIDAD</th>
                 </tr>
                 <tr>
-                    <th style="width: 100px; min-width: 100px;">AUXILIARES</th>
-                    <th style="width: 100px; min-width: 100px;" title="PROFESIONAL / NUTRICIÓN / PSICOLOGÍA">PROF. / NUTRI. / PSICO.</th>
-                    <th style="width: 100px; min-width: 100px;">GENERAL</th>
-                    <th style="width: 100px; min-width: 100px;">ESPECIALISTA</th>
+                    <th>AUXILIARES</th>
+                    <th title="PROFESIONAL / NUTRICIÓN / PSICOLOGÍA">NUTRI. / PSICO.</th>
+                    <th>GENERAL</th>
+                    <th>ESPECIALISTA</th>
                 </tr>
             </thead>
             <tbody>
@@ -22,7 +32,7 @@
                     @if(!($row['hidden'] ?? false))
                         @if($row['header'] ?? false)
                             <tr class="row-section-header">
-                                <td colspan="7" class="text-center py-1" style="letter-spacing: 2px; font-size: 0.85rem;">
+                                <td colspan="8" class="text-center py-1 font-bold" style="letter-spacing: 2px; font-size: 0.85rem;">
                                     {{ $row['label'] }}</td>
                             </tr>
                         @else
@@ -45,6 +55,9 @@
                                 $morbGroup = $row['morb_group'] ?? null;
                             @endphp
                             <tr class="{{ $rowClass }}">
+                                <td class="sticky-col-num text-center font-bold text-muted {{ $rowClass ? $rowClass.'-sticky' : '' }}" style="font-size: 0.74rem;">
+                                    {{ $row['num'] ?? '' }}
+                                </td>
                                 <td class="sticky-col-first {{ $rowClass ? $rowClass.'-sticky' : '' }}">
                                     {{ $row['label'] }}
                                 </td>
@@ -282,31 +295,67 @@
         params.set('row_idx', rowIdx);
         params.set('col_idx', colIdx);
 
-        const modalEl = document.getElementById('cellDetailModal');
+        // Limpiar cualquier modal previo huérfano en document.body
+        const allModals = document.querySelectorAll('#cellDetailModal');
+        let modalEl = allModals[allModals.length - 1];
+        if (allModals.length > 1) {
+            allModals.forEach((m, idx) => {
+                if (idx < allModals.length - 1) m.remove();
+            });
+        }
         if (modalEl && modalEl.parentElement !== document.body) {
             document.body.appendChild(modalEl);
         }
 
         modalEl.classList.remove('hidden');
-        document.getElementById('modalLoadingState').classList.remove('hidden');
-        document.getElementById('modalContentArea').classList.add('hidden');
+        modalEl.style.display = 'flex';
+        
+        const loadingEl = modalEl.querySelector('#modalLoadingState');
+        const contentEl = modalEl.querySelector('#modalContentArea');
+        if (loadingEl) {
+            loadingEl.classList.remove('hidden');
+            loadingEl.style.display = 'block';
+            loadingEl.innerHTML = `
+                <div class="spinner-border text-primary mb-3" role="status"></div>
+                <p style="font-size: 0.88rem; font-weight: 600;">Consultando registros y desglosando por médico y fecha...</p>
+            `;
+        }
+        if (contentEl) {
+            contentEl.classList.add('hidden');
+            contentEl.style.display = 'none';
+        }
 
         fetch(`{{ route('informes.at2r-n.cell-details') }}?${params.toString()}`)
-            .then(r => r.json())
+            .then(r => {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
             .then(data => {
-                document.getElementById('modalLoadingState').classList.add('hidden');
-                document.getElementById('modalContentArea').classList.remove('hidden');
+                if (loadingEl) {
+                    loadingEl.classList.add('hidden');
+                    loadingEl.style.display = 'none';
+                }
+                if (contentEl) {
+                    contentEl.classList.remove('hidden');
+                    contentEl.style.display = 'block';
+                }
 
-                document.getElementById('modalConceptoTitle').innerHTML = `<i class="bi bi-stethoscope text-primary"></i> ${data.concepto}`;
-                document.getElementById('modalColumnaSubTitle').innerText = `${data.columna_nombre}`;
-                document.getElementById('modalTotalBadge').innerText = `${data.total_registros} Atenciones Totales`;
+                const titleEl = modalEl.querySelector('#modalConceptoTitle');
+                const subTitleEl = modalEl.querySelector('#modalColumnaSubTitle');
+                const totalBadgeEl = modalEl.querySelector('#modalTotalBadge');
+
+                if (titleEl) titleEl.innerHTML = `<i class="bi bi-stethoscope text-primary"></i> ${data.concepto}`;
+                if (subTitleEl) subTitleEl.innerText = `${data.columna_nombre}`;
+                if (totalBadgeEl) totalBadgeEl.innerText = `${data.total_registros} Atenciones Totales`;
 
                 window.globalMedicosData = data.medicos || [];
                 renderMedicosModal(window.globalMedicosData);
             })
             .catch(err => {
                 console.error('Error al cargar detalles:', err);
-                document.getElementById('modalLoadingState').innerHTML = `<p class="text-danger font-weight-bold text-center">Error al obtener los detalles de la casilla.</p>`;
+                if (loadingEl) {
+                    loadingEl.innerHTML = `<p class="text-danger font-weight-bold text-center">Error al obtener los detalles de la casilla: ${err.message}</p>`;
+                }
             });
     });
 
@@ -367,7 +416,10 @@
     }
 
     function cerrarModalDetalles() {
-        document.getElementById('cellDetailModal').classList.add('hidden');
+        document.querySelectorAll('#cellDetailModal').forEach(m => {
+            m.classList.add('hidden');
+            m.style.display = 'none';
+        });
     }
 
     // ── AUDITORÍA DE MORBILIDAD AL CLICK EN BADGE ──

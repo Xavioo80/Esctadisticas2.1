@@ -2,6 +2,13 @@
     <!-- Barra de Filtros en Una Sola Fila Horizontal Estricta -->
     <div class="filter-container no-print mb-2"
         style="background: var(--bg-surface) !important; border: 1px solid var(--border-color) !important; border-radius: var(--radius-md, 10px) !important; padding: 0.5rem 0.85rem !important; display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important; flex-wrap: nowrap !important; gap: 8px !important; box-shadow: var(--shadow-sm) !important; width: 100% !important; overflow-x: auto !important;">
+        
+        <!-- Título e Ícono (Sin subtítulo) -->
+        <div class="d-flex align-items-center gap-2 flex-shrink-0 mr-2" style="font-weight: 700; font-size: 1rem; color: var(--text-primary); white-space: nowrap;">
+            <i class="bi bi-hospital text-primary" style="font-size: 1.2rem;"></i>
+            <span>Informe SM2: Salud Mental</span>
+        </div>
+
         <form id="filter-form" action="{{ route('informes.sm2') }}" method="GET"
             style="display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important; flex-wrap: nowrap !important; gap: 8px !important; margin: 0 !important; width: 100% !important; min-width: 0 !important;">
             
@@ -49,6 +56,9 @@
 
             <!-- Acciones a la derecha -->
             <div style="display: flex !important; flex-direction: row !important; align-items: center !important; flex-wrap: nowrap !important; gap: 6px !important; flex-shrink: 0 !important; margin-left: auto !important;">
+                <button type="button" id="btn-refresh-report" class="btn-action-fullscreen" title="Actualizar datos">
+                    <i class="bi bi-arrow-clockwise"></i>
+                </button>
                 <button type="button" onclick="toggleFullScreen()" class="btn-action-fullscreen" title="Pantalla Completa">
                     <i class="bi bi-arrows-fullscreen" id="fullScreenIcon"></i>
                 </button>
@@ -88,8 +98,8 @@
             <tbody>
                 @foreach($reportData as $row)
                     <tr>
-                        <td class="sticky-col sc1 font-weight-bold" style="font-size: 0.76rem;">{{ $row['n'] }}</td>
-                        <td class="sticky-col sc2 text-left font-weight-bold" style="padding-left: 10px; font-size: 0.78rem; color: var(--text-primary);">{{ $row['label'] }}</td>
+                        <td class="sticky-col sc1 font-weight-bold">{{ $row['n'] }}</td>
+                        <td class="sticky-col sc2 text-left font-weight-bold" title="{{ $row['label'] }}">{{ $row['label'] }}</td>
                         
                         @foreach(['psicologo', 'medico_general', 'psiquiatra', 'trabajador_social', 'abogado', 'auxiliar_enfermeria', 'licenciada_enfermeria', 'otros'] as $pk)
                             <td class="{{ $row['values'][$pk]['n'] > 0 ? 'val-positive' : 'val-zero' }}">{{ $row['values'][$pk]['n'] ?: '·' }}</td>
@@ -103,13 +113,13 @@
             </tbody>
             <tfoot>
                 <tr>
-                    <td colspan="2" class="sticky-col sc1 text-right font-weight-bold" style="padding-right: 12px; letter-spacing: 0.05em; font-size: 0.82rem;">TOTALES:</td>
+                    <td colspan="2" class="sticky-col sc1 text-left font-weight-bold" style="text-align: left !important; padding-left: 10px !important; letter-spacing: 0.05em; font-size: 0.82rem;">TOTAL GENERAL</td>
                     @foreach(['psicologo', 'medico_general', 'psiquiatra', 'trabajador_social', 'abogado', 'auxiliar_enfermeria', 'licenciada_enfermeria', 'otros'] as $pk)
-                        <td class="font-weight-bold" style="font-size: 0.82rem; color: {{ $totals[$pk]['n'] > 0 ? 'var(--color-primary)' : 'var(--text-muted)' }};">{{ $totals[$pk]['n'] ?: '0' }}</td>
-                        <td class="font-weight-bold" style="font-size: 0.82rem; color: {{ $totals[$pk]['s'] > 0 ? 'var(--color-primary)' : 'var(--text-muted)' }};">{{ $totals[$pk]['s'] ?: '0' }}</td>
+                        <td class="font-weight-bold" style="font-size: 0.88rem; color: {{ $totals[$pk]['n'] > 0 ? 'var(--color-primary)' : 'var(--text-muted)' }};">{{ $totals[$pk]['n'] ?: '0' }}</td>
+                        <td class="font-weight-bold" style="font-size: 0.88rem; color: {{ $totals[$pk]['s'] > 0 ? 'var(--color-primary)' : 'var(--text-muted)' }};">{{ $totals[$pk]['s'] ?: '0' }}</td>
                     @endforeach
-                    <td class="font-weight-bold" style="background: var(--color-primary) !important; color: #fff !important; font-size: 0.86rem;">{{ $totalGeneral['n'] ?: '0' }}</td>
-                    <td class="font-weight-bold" style="background: var(--color-primary) !important; color: #fff !important; font-size: 0.86rem;">{{ $totalGeneral['s'] ?: '0' }}</td>
+                    <td class="font-weight-bold" style="background: var(--color-primary) !important; color: #fff !important; font-size: 0.88rem;">{{ $totalGeneral['n'] ?: '0' }}</td>
+                    <td class="font-weight-bold" style="background: var(--color-primary) !important; color: #fff !important; font-size: 0.88rem;">{{ $totalGeneral['s'] ?: '0' }}</td>
                 </tr>
             </tfoot>
         </table>
@@ -122,9 +132,9 @@
         color: var(--text-primary);
         border-right: 1px solid var(--border-color);
         border-bottom: 1px solid var(--border-color);
-        font-size: 0.7rem;
+        font-size: 0.80rem;
         font-weight: 700;
-        padding: 6px 6px;
+        padding: 6px 4px;
         text-transform: uppercase;
         position: sticky;
         top: 0;
@@ -135,11 +145,27 @@
     #sm2Table td {
         border-right: 1px solid var(--border-color);
         border-bottom: 1px solid var(--border-color);
-        font-size: 0.78rem;
+        font-size: 0.98rem !important;
+        font-variant-numeric: tabular-nums;
         text-align: center;
-        padding: 5px 6px;
+        padding: 0 !important;
+        height: 26px !important;
+        line-height: 26px !important;
         background: var(--bg-surface);
         color: var(--text-primary);
+        box-sizing: border-box;
+    }
+
+    @media (max-width: 1400px) {
+        #sm2Table th {
+            font-size: 0.70rem;
+            padding: 4px 4px;
+        }
+        #sm2Table td {
+            font-size: 0.84rem !important;
+            height: 22px !important;
+            line-height: 22px !important;
+        }
     }
 
     #sm2Table thead tr:first-child th {
@@ -151,38 +177,69 @@
 
     .sticky-col {
         position: sticky;
-        background: var(--bg-surface) !important;
+        background-color: #ffffff !important;
         z-index: 10;
+    }
+    [data-theme="dark"] .sticky-col {
+        background-color: #0b1320 !important;
     }
     .sticky-col.sc1 {
         left: 0;
         width: 45px;
         min-width: 45px;
-        background: var(--bg-subtle) !important;
+        font-size: 0.76rem !important;
+        text-align: center !important;
     }
     .sticky-col.sc2 {
         left: 45px;
         width: 320px;
         min-width: 320px;
+        text-align: left !important;
+        padding-left: 10px !important;
+        padding-right: 6px !important;
+        font-size: 0.81rem !important;
+        font-weight: 600 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
     }
     
-    #sm2Table thead tr:nth-child(1) th { z-index: 30; top: 0; height: 32px; }
-    #sm2Table thead tr:nth-child(2) th { z-index: 28; top: 32px; height: 26px; }
+    #sm2Table thead tr:nth-child(1) th { z-index: 30; top: 0; height: 30px; }
+    #sm2Table thead tr:nth-child(2) th { z-index: 28; top: 30px; height: 24px; }
     #sm2Table thead tr th.sc1,
-    #sm2Table thead tr th.sc2 { z-index: 40 !important; top: 0; background: var(--bg-subtle) !important; }
+    #sm2Table thead tr th.sc2 { 
+        z-index: 40 !important; 
+        top: 0; 
+        background-color: #f1f5f9 !important; 
+    }
+    [data-theme="dark"] #sm2Table thead tr th.sc1,
+    [data-theme="dark"] #sm2Table thead tr th.sc2 { 
+        background-color: #162235 !important; 
+    }
 
     #sm2Table tfoot tr td {
         position: sticky;
         bottom: 0;
         z-index: 25;
-        background: var(--bg-subtle) !important;
+        background-color: #f1f5f9 !important;
         color: var(--text-primary);
         font-weight: 800;
+        font-size: 0.88rem !important;
+        height: 24px !important;
+        line-height: 24px !important;
         border-top: 2px solid var(--border-color);
+    }
+    [data-theme="dark"] #sm2Table tfoot tr td {
+        background-color: #162235 !important;
     }
     #sm2Table tfoot tr td.sc1,
     #sm2Table tfoot tr td.sc2 {
         z-index: 35 !important;
+        background-color: #f1f5f9 !important;
+    }
+    [data-theme="dark"] #sm2Table tfoot tr td.sc1,
+    [data-theme="dark"] #sm2Table tfoot tr td.sc2 {
+        background-color: #162235 !important;
     }
 
     .val-positive { color: var(--color-primary) !important; font-weight: 700 !important; background: rgba(77, 124, 254, 0.05) !important; }
@@ -190,6 +247,8 @@
     .val-total { background: rgba(77, 124, 254, 0.08) !important; font-weight: 800 !important; color: var(--color-primary) !important; }
 
     #sm2Table tbody tr:hover td { background-color: var(--color-primary-light, rgba(77, 124, 254, 0.1)) !important; }
+    #sm2Table tbody tr:hover td.sticky-col { background-color: #e2e8f0 !important; }
+    [data-theme="dark"] #sm2Table tbody tr:hover td.sticky-col { background-color: #1e293b !important; }
     #sm2Table tbody td:hover { background-color: var(--color-primary) !important; color: #ffffff !important; font-weight: 800 !important; }
 
     #sm2-table-wrapper::-webkit-scrollbar { width: 8px; height: 8px; }

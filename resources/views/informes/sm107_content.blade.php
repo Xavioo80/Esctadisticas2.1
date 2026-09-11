@@ -14,6 +14,13 @@
 <!-- Barra de Filtros en Una Sola Fila Horizontal Estricta -->
 <div class="filter-container no-print mb-2"
     style="background: var(--bg-surface) !important; border: 1px solid var(--border-color) !important; border-radius: var(--radius-md, 10px) !important; padding: 0.5rem 0.85rem !important; display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important; flex-wrap: nowrap !important; gap: 8px !important; box-shadow: var(--shadow-sm) !important; width: 100% !important; overflow-x: auto !important;">
+    
+    <!-- Título e Ícono (Sin subtítulo) -->
+    <div class="d-flex align-items-center gap-2 flex-shrink-0 mr-2" style="font-weight: 700; font-size: 1rem; color: var(--text-primary); white-space: nowrap;">
+        <i class="bi bi-heart-pulse text-primary" style="font-size: 1.2rem;"></i>
+        <span>Informe SM1-07</span>
+    </div>
+
     <form id="filter-form" action="{{ route('informes.sm107') }}" method="GET"
         style="display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important; flex-wrap: nowrap !important; gap: 8px !important; margin: 0 !important; width: 100% !important; min-width: 0 !important;">
         <input type="hidden" name="view" id="view-input" value="{{ $viewType }}">
@@ -73,6 +80,9 @@
 
         <!-- Acciones a la derecha -->
         <div style="display: flex !important; flex-direction: row !important; align-items: center !important; flex-wrap: nowrap !important; gap: 6px !important; flex-shrink: 0 !important; margin-left: auto !important;">
+            <button type="button" id="btn-refresh-report" class="btn-action-fullscreen" title="Actualizar datos">
+                <i class="bi bi-arrow-clockwise"></i>
+            </button>
             <button type="button" id="btn-fullscreen" onclick="toggleFullScreen()" class="btn-action-fullscreen" title="Pantalla Completa">
                 <i class="bi bi-arrows-fullscreen" id="fullScreenIcon"></i>
             </button>
@@ -364,10 +374,23 @@
         z-index: 20 !important;
         width: 260px !important;
         min-width: 260px !important;
-        background-color: var(--bg-surface, #151e32) !important;
-        color: var(--text-primary) !important;
-        box-shadow: 2px 0 4px rgba(0, 0, 0, 0.25) !important;
+        background-color: #ffffff !important;
+        color: var(--text-primary, #1e293b) !important;
+        box-shadow: 2px 0 4px rgba(0, 0, 0, 0.15) !important;
         opacity: 1 !important;
+        text-align: left !important;
+        padding: 0 8px !important;
+        font-size: 0.86rem !important;
+        font-weight: 600 !important;
+        height: 25px !important;
+        line-height: 25px !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+    }
+    [data-theme="dark"] #screenTable tbody td.sticky-col-first {
+        background-color: #0b1320 !important;
+        color: #f8fafc !important;
     }
 
     #screenTable tbody td.sticky-col-second {
@@ -376,10 +399,29 @@
         z-index: 20 !important;
         width: 42px !important;
         min-width: 42px !important;
-        background-color: var(--bg-surface, #151e32) !important;
+        background-color: #ffffff !important;
         color: var(--text-primary) !important;
-        box-shadow: 2px 0 4px rgba(0, 0, 0, 0.25) !important;
+        box-shadow: 2px 0 4px rgba(0, 0, 0, 0.15) !important;
         opacity: 1 !important;
+        text-align: center !important;
+        height: 25px !important;
+        line-height: 25px !important;
+        padding: 0 !important;
+    }
+    [data-theme="dark"] #screenTable tbody td.sticky-col-second {
+        background-color: #0b1320 !important;
+        color: #f8fafc !important;
+    }
+
+    #screenTable tbody td {
+        font-size: 0.96rem !important;
+        font-weight: 500 !important;
+        height: 25px !important;
+        line-height: 25px !important;
+        padding: 0 !important;
+        text-align: center !important;
+        vertical-align: middle !important;
+        font-variant-numeric: tabular-nums;
     }
 
     /* Intersección de Encabezado y Columna Fija (100% Sólido Opaque) */
@@ -387,18 +429,32 @@
         z-index: 100 !important;
         top: 0 !important;
         left: 0 !important;
-        background-color: var(--bg-surface-elevated, #1e293b) !important;
-        box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.5) !important;
+        background-color: #f1f5f9 !important;
+        color: var(--text-primary, #0f172a) !important;
+        box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.2) !important;
         opacity: 1 !important;
+        text-align: left !important;
+        padding-left: 8px !important;
+        font-size: 0.78rem !important;
+        font-weight: 800 !important;
+    }
+    [data-theme="dark"] #screenTable thead th.sticky-col-first {
+        background-color: #172338 !important;
+        color: #f8fafc !important;
     }
 
     #screenTable thead th.sticky-col-second {
         z-index: 100 !important;
         top: 0 !important;
         left: 260px !important;
-        background-color: var(--bg-surface-elevated, #1e293b) !important;
-        box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.5) !important;
+        background-color: #f1f5f9 !important;
+        color: var(--text-primary, #0f172a) !important;
+        box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.2) !important;
         opacity: 1 !important;
+    }
+    [data-theme="dark"] #screenTable thead th.sticky-col-second {
+        background-color: #172338 !important;
+        color: #f8fafc !important;
     }
 
     /* Intersección de Pie de Totales y Columna Fija (100% Sólido Opaque) */
@@ -406,23 +462,68 @@
         z-index: 100 !important;
         bottom: 0 !important;
         left: 0 !important;
-        background-color: var(--bg-surface-elevated, #1e293b) !important;
-        box-shadow: 2px -2px 6px rgba(0, 0, 0, 0.5) !important;
+        background-color: #1e1b4b !important;
+        color: #ffffff !important;
+        box-shadow: 2px -2px 6px rgba(0, 0, 0, 0.3) !important;
         opacity: 1 !important;
+        text-align: left !important;
+        padding-left: 8px !important;
+        font-weight: 700 !important;
+        font-size: 0.86rem !important;
+    }
+    [data-theme="dark"] #screenTable tfoot td.sticky-col-first {
+        background-color: #0f172a !important;
     }
 
     #screenTable tfoot td.sticky-col-second {
         z-index: 100 !important;
         bottom: 0 !important;
         left: 260px !important;
-        background-color: var(--bg-surface-elevated, #1e293b) !important;
-        box-shadow: 2px -2px 6px rgba(0, 0, 0, 0.5) !important;
+        background-color: #1e1b4b !important;
+        color: #ffffff !important;
+        box-shadow: 2px -2px 6px rgba(0, 0, 0, 0.3) !important;
         opacity: 1 !important;
+    }
+    [data-theme="dark"] #screenTable tfoot td.sticky-col-second {
+        background-color: #0f172a !important;
+    }
+
+    @media (max-width: 1400px) {
+        #screenTable tbody td.sticky-col-first {
+            font-size: 0.78rem !important;
+            height: 22px !important;
+            line-height: 22px !important;
+        }
+        #screenTable tbody td.sticky-col-second {
+            height: 22px !important;
+            line-height: 22px !important;
+        }
+        #screenTable tbody td {
+            font-size: 0.84rem !important;
+            height: 22px !important;
+            line-height: 22px !important;
+        }
+        #screenTable thead th.sticky-col-first {
+            font-size: 0.70rem !important;
+        }
+        #screenTable tfoot td.sticky-col-first {
+            font-size: 0.78rem !important;
+        }
+        #screenTable tfoot td {
+            font-size: 0.84rem !important;
+            height: 22px !important;
+            line-height: 22px !important;
+        }
     }
 
     /* Hover effect */
-    #screenTable tbody tr:hover td {
-        background-color: rgba(77, 124, 254, 0.12) !important;
+    #screenTable tbody tr:hover td.sticky-col-first,
+    #screenTable tbody tr:hover td.sticky-col-second {
+        background-color: #e2e8f0 !important;
+    }
+    [data-theme="dark"] #screenTable tbody tr:hover td.sticky-col-first,
+    [data-theme="dark"] #screenTable tbody tr:hover td.sticky-col-second {
+        background-color: #17253b !important;
     }
 
     #screenTable tbody td.cell-clickable:hover {
