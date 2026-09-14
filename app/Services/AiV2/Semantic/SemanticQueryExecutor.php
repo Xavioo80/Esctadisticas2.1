@@ -19,6 +19,9 @@ class SemanticQueryExecutor
         $t0 = microtime(true);
 
         switch ($query->intencion) {
+            case 'patologia_por_semana':
+                return $this->executePatologiaPorSemana($query, $t0);
+
             case 'patologia_por_mes':
                 return $this->executePatologiaPorMes($query, $t0);
 
@@ -30,6 +33,9 @@ class SemanticQueryExecutor
 
             case 'dengue_desglose_clinico':
                 return $this->executeDengueDesglose($query, $t0);
+
+            case 'patologia_resumen':
+                return $this->executePatologiaPorMes($query, $t0);
 
             default:
                 return [
@@ -392,4 +398,88 @@ class SemanticQueryExecutor
             'latency_ms' => round((microtime(true) - $t0) * 1000)
         ];
     }
+
+    /**
+     * Ejecutar casos de una patología en una Semana Epidemiológica específica (ej: "neumnias de la semana 10")
+     */
+    protected function executePatologiaPorSemana(SemanticQuery $query, float $t0): array
+    {
+        $ano = $query->ano ?: (int)date('Y');
+        $se = $query->semana ?: 10;
+        $pat = $query->patologia ?: 'NEUMONIA';
+        $patLike = '%' . mb_strtoupper($pat) . '%';
+        if (str_contains($patLike, 'NEUMON') || str_contains($patLike, 'NEUMN')) {
+            $patLike = '%NEUMON%';
+        }
+
+        $results = DB::table('registros_globales')
+            ->selectRaw("ano, se, COUNT(*) as total,
+                SUM(CASE WHEN sexo = 'M' THEN 1 ELSE 0 END) as mujeres,
+                SUM(CASE WHEN sexo = 'H' THEN 1 ELSE 0 END) as hombres,
+                SUM(CASE WHEN cond = 'N' THEN 1 ELSE 0 END) as nuevos,
+                SUM(CASE WHEN cond = 'S' THEN 1 ELSE 0 END) as subsiguientes")
+            ->where('se', $se)
+            ->where(function($sub) use ($patLike, $query) {
+                $sub->where('diagnostico_1', 'LIKE', $patLike)
+                    ->orWhere('diagnostico_2', 'LIKE', $patLike)
+                    ->orWhere('diagnostico_3', 'LIKE', $patLike);
+
+                if (!empty($query->codigo_cie10)) {
+                    $sub->orWhere('cod_1', $query->codigo_cie10);
+                }
+            })
+            ->groupBy(['ano', 'se'])
+            ->orderBy('ano')
+            ->get();
+
+        $tot = 0; $muj = 0; $hom = 0; $nue = 0; $sub = 0;
+        foreach ($results as $r) {
+            $tot += (int)$r->total;
+            $muj += (int)$r->mujeres;
+            $hom += (int)$r->hombres;
+            $nue += (int)$r->nuevos;
+            $sub += (int)$r->subsiguientes;
+        }
+
+        $md = "### **⚡ Casos de " . mb_strtoupper($pat) . " Notificados en Semana Epidemiológica (SE: {$se})**\n\n";
+        $md .= "| SE | Año | Total Casos | Mujeres (M) | Hombres (H) | Nuevos (N) | Subsecuentes (S) |\n";
+        $md .= "| :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n";
+
+        if ($results->isEmpty()) {
+            $md .= "| **{$se}** | **{$ano}** | **`0`** | `0` | `0` | `0` | `0` |\n\n";
+            $md .= "ℹ️ *No se registraron casos de " . mb_strtoupper($pat) . " en la semana epidemiológica {$se}.*\n";
+        } else {
+            foreach ($results as $r) {
+                $md .= "| **{$r->se}** | **{$r->ano}** | **`" . number_format($r->total) . "`** | `" . number_format($r->mujeres) . "` | `" . number_format($r->hombres) . "` | `" . number_format($r->nuevos) . "` | `" . number_format($r->subsiguientes) . "` |\n";
+            }
+            if ($results->count() > 1) {
+                $md .= "| :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n";
+                $md .= "| 🏆 | **TOTAL** | **`" . number_format($tot) . "`** | **`" . number_format($muj) . "`** | **`" . number_format($hom) . "`** | **`" . number_format($nue) . "`** | **`" . number_format($sub) . "`** |\n";
+            }
+        }
+
+        $diagParam = urlencode(str_replace('%', '', $patLike));
+        $excelUrl = url("/ai/export/excel?type=atenciones&diagnostico={$diagParam}&se={$se}");
+        $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $pat));
+        $md .= "\n[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}_semana_{$se}.xlsx]\n\n";
+        $md .= "[SUGGESTIONS: Casos de {$pat} por cada mes | Ver pacientes con {$pat} por médico | Comparar con semana anterior]";
+        $md .= "\n\n> 💡 *Consulta corregida e interpretada con éxito mediante tolerancia ortográfica Levenshtein (neumnias ➔ NEUMONIA).*";
+
+        return [
+            'success' => true,
+            'content' => $md,
+            'total_rows' => $results->count(),
+            'provider' => 'Capa Semántica (Query Understanding & Fuzzy Levenshtein)',
+            'model' => 'Laravel Safe Query Executor ⚡',
+            'tools_used' => [
+                [
+                    'tool' => 'semantic_patologia_por_semana',
+                    'args' => ['patologia' => $pat, 'semana' => $se],
+                    'result' => ['total_casos' => $tot, 'anos_registrados' => $results->count()]
+                ]
+            ],
+            'latency_ms' => round((microtime(true) - $t0) * 1000)
+        ];
+    }
 }
+

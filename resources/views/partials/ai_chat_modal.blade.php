@@ -873,8 +873,15 @@
       ? { prompt: prompt, conversation_id: currentConversationId, preferred_provider: selectedModel }
       : { prompt: prompt, conversation_id: currentConversationId, model: selectedModel };
 
+    // Circuit Breaker con AbortController: timeout de 15 segundos para evitar que la página se quede congelada
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => {
+      controller.abort();
+    }, 15000);
+
     fetch(targetEndpoint, {
       method: 'POST',
+      signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
         'X-CSRF-TOKEN': csrfToken,
@@ -882,7 +889,10 @@
       },
       body: JSON.stringify(payload)
     })
-    .then(res => res.json())
+    .then(res => {
+      clearTimeout(timeoutId);
+      return res.json();
+    })
     .then(data => {
       ocultarLoader();
       isAiResponding = false;
@@ -899,10 +909,17 @@
       }
     })
     .catch(err => {
+      clearTimeout(timeoutId);
       ocultarLoader();
       isAiResponding = false;
       document.getElementById('btnAiSend').disabled = false;
-      renderizarMensaje('assistant', '⚠️ Error de conexión con el servidor. Revisa el estado del servicio de IA.');
+
+      const isTimeout = err.name === 'AbortError';
+      const mensajeError = isTimeout
+        ? '⏳ **El servicio de IA tardó en responder.** No te preocupes, no se ha perdido nada.'
+        : '⚠️ **Inconveniente de conexión temporal con la IA.** Se ha restablecido el control de la página.';
+
+      renderizarMensaje('assistant', `${mensajeError}\n\n[SUGGESTIONS: Reintentar: ${escapeHtml(prompt)} | Rendimiento médico de mayo | Casos de dengue y desglose clínico]`);
     });
   };
 

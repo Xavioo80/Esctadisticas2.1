@@ -72,28 +72,16 @@ class InterpreterSkill
         // 2. Extraer Médico con Fuzzy Matching
         $query->medico = $this->resolveFuzzyDoctor($clean);
 
-        // 3. Extraer Patología
-        $patologias = [
-            'resfri' => ['RESFRIADO COMUN', '52'],
-            'resfrio' => ['RESFRIADO COMUN', '52'],
-            'gripe' => ['RESFRIADO COMUN', '52'],
-            'dengue' => ['DENGUE', '330-332'],
-            'diarrea' => ['DIARREA Y GASTROENTERITIS', '009'],
-            'hipertens' => ['HIPERTENSION ARTERIAL', 'I10'],
-            'presion' => ['HIPERTENSION ARTERIAL', 'I10'],
-            'diabet' => ['DIABETES MELLITUS', 'E14'],
-            'asucar' => ['DIABETES MELLITUS', 'E14'],
-            'neumon' => ['NEUMONIA', 'J18'],
-            'asma' => ['ASMA', 'J45'],
-            'parasit' => ['PARASITOSIS INTESTINAL', '127']
-        ];
+        // 3. Extraer Patología con Coincidencia Fonética y Distancia Levenshtein (Tolera errores ortográficos: neumnias, resfrio, diarreas, dengu, etc.)
+        $patologiaDetectada = $this->resolveFuzzyPathology($clean);
+        if ($patologiaDetectada) {
+            $query->patologia = $patologiaDetectada['nombre'];
+            $query->codigo_cie10 = $patologiaDetectada['codigo'];
+        }
 
-        foreach ($patologias as $trigger => $info) {
-            if (str_contains($clean, $trigger)) {
-                $query->patologia = $info[0];
-                $query->codigo_cie10 = $info[1];
-                break;
-            }
+        // 3b. Extraer Semana Epidemiológica (ej: "semana 10", "se 10", "de la semana 10")
+        if (preg_match('/\b(?:semana|se)\s*(\d+)\b/iu', $clean, $mSe)) {
+            $query->semana = (int)$mSe[1];
         }
 
         // 4. Determinar Métrica / Intención
@@ -102,6 +90,7 @@ class InterpreterSkill
         $esHsc = preg_match('/(?:hsc|horas?\s+sin\s+consulta|vacaciones|permiso)/iu', $clean);
         $esPorMes = preg_match('/(?:por\s+cada\s+mes|por\s+mes|cada\s+mes|mensual|mes\s+a\s+mes)/iu', $clean);
         $esPorMedico = preg_match('/(?:por\s+m[eé]dico|por\s+doctor|por\s+cada\s+m[eé]dico|por\s+cada\s+doctor)/iu', $clean);
+        $esPorColonia = preg_match('/(?:por\s+colonia|por\s+barrio|en\s+qu[eé]\s+colonias|distribuci[oó]n\s+por\s+colonia)/iu', $clean);
 
         if ($esRendimiento) {
             $query->intencion = 'rendimiento';
@@ -109,18 +98,6 @@ class InterpreterSkill
             $query->intencion = 'hsc';
         } elseif ($esHoraMedico) {
             $query->intencion = 'hora_medico';
-        } elseif ($query->patologia) {
-            if ($esPorMedico) {
-                $query->intencion = 'patologia_por_medico';
-            } elseif ($esPorMes) {
-                $query->intencion = 'patologia_por_mes';
-            } elseif ($query->patologia === 'DENGUE') {
-                $query->intencion = 'dengue_desglose_clinico';
-            } else {
-                $query->intencion = 'patologia_resumen';
-            }
-        } elseif ($esPorMes) {
-            $query->intencion = 'atenciones_por_mes';
         }
 
         // 5. Continuidad de Hilo: Si faltan datos (intención, mes, año), heredar de la conversación previa
@@ -199,6 +176,56 @@ class InterpreterSkill
 
                 if (preg_match('/\b' . preg_quote($p, '/') . '\b/iu', $clean)) {
                     return $m['nombre'];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Resuelve patologías clínicas incluso con faltas de ortografía o lenguaje informal
+     * Ejemplos: "neumnias" -> NEUMONIA, "resfrio" -> RESFRIADO COMUN, "dengu" -> DENGUE
+     */
+    protected function resolveFuzzyPathology(string $clean): ?array
+    {
+        $catalogo = [
+            'NEUMONIA' => ['codigo' => 'J18', 'triggers' => ['neumon', 'neumnia', 'pulmon', 'bronconeum', 'neumo']],
+            'RESFRIADO COMUN' => ['codigo' => '52', 'triggers' => ['resfri', 'resfrio', 'gripe', 'catarro', 'resfriado', 'rinofarin']],
+            'DENGUE' => ['codigo' => '330-332', 'triggers' => ['dengue', 'dengu', 'quebrantahueso', 'signos de alarma', 'dengue grave']],
+            'DIARREA Y GASTROENTERITIS' => ['codigo' => '009', 'triggers' => ['diarrea', 'diarrea', 'gastroent', 'estomago', 'infeccion estomacal']],
+            'HIPERTENSION ARTERIAL' => ['codigo' => 'I10', 'triggers' => ['hipertens', 'presion alta', 'presion', 'hta', 'presion arterial']],
+            'DIABETES MELLITUS' => ['codigo' => 'E14', 'triggers' => ['diabet', 'asucar', 'azucar', 'glucosa', 'azucar en sangre']],
+            'ASMA' => ['codigo' => 'J45', 'triggers' => ['asma', 'asmat', 'broncoespasmo']],
+            'PARASITOSIS INTESTINAL' => ['codigo' => '127', 'triggers' => ['parasit', 'lombric', 'amiba', 'parasito']],
+            'FARINGITIS AGUDA' => ['codigo' => '462', 'triggers' => ['faringit', 'garganta', 'dolor de garganta']],
+            'AMIGDALITIS AGUDA' => ['codigo' => '463', 'triggers' => ['amigdalit', 'anginas', 'placas']]
+        ];
+
+        // 1. Coincidencia directa por prefijo / trigger
+        foreach ($catalogo as $nombre => $info) {
+            foreach ($info['triggers'] as $trig) {
+                if (str_contains($clean, $trig)) {
+                    return ['nombre' => $nombre, 'codigo' => $info['codigo']];
+                }
+            }
+        }
+
+        // 2. Coincidencia por distancia de Levenshtein palabra por palabra
+        $palabras = preg_split('/[^\p{L}\p{N}]+/u', $clean);
+        foreach ($palabras as $p) {
+            if (mb_strlen($p) < 4) continue;
+
+            foreach ($catalogo as $nombre => $info) {
+                foreach ($info['triggers'] as $trig) {
+                    $dist = levenshtein($p, $trig);
+                    $len = max(mb_strlen($p), mb_strlen($trig));
+                    $similarPct = 1 - ($dist / $len);
+
+                    // Si hay más del 70% de similitud de letras (ej: "neumnia" vs "neumonia" = 87%)
+                    if ($dist <= 2 || $similarPct >= 0.70) {
+                        return ['nombre' => $nombre, 'codigo' => $info['codigo']];
+                    }
                 }
             }
         }

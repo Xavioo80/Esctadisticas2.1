@@ -161,49 +161,116 @@ class SemanticQueryInterpreter
             }
         }
 
+        // Extraer Semana Epidemiológica si se especificó
+        $semanaDetectada = null;
+        if (preg_match('/\b(?:semana|se)\s*(\d+)\b/iu', $clean, $mSe)) {
+            $semanaDetectada = (int)$mSe[1];
+        }
+
+        // B. Detección de Patología Desglosada (con tolerancia a faltas ortográficas mediante similar_text y Levenshtein)
+        $patologiaEncontrada = null;
+
+        // Lista de formas canónicas para cotejar errores ortográficos
+        $formasCanonicas = [
+            'neumonia' => ['NEUMONIA', 'J18'],
+            'neumonias' => ['NEUMONIA', 'J18'],
+            'resfriado' => ['RESFRIADO COMUN', '52'],
+            'resfriados' => ['RESFRIADO COMUN', '52'],
+            'gripe' => ['RESFRIADO COMUN', '52'],
+            'gripes' => ['RESFRIADO COMUN', '52'],
+            'dengue' => ['DENGUE', '330-332'],
+            'dengues' => ['DENGUE', '330-332'],
+            'diarrea' => ['DIARREA Y GASTROENTERITIS', '009'],
+            'diarreas' => ['DIARREA Y GASTROENTERITIS', '009'],
+            'hipertension' => ['HIPERTENSION ARTERIAL', 'I10'],
+            'diabetes' => ['DIABETES MELLITUS', 'E14'],
+            'asma' => ['ASMA', 'J45'],
+            'parasitos' => ['PARASITOSIS INTESTINAL', '127'],
+            'parasitosis' => ['PARASITOSIS INTESTINAL', '127'],
+            'faringitis' => ['FARINGITIS AGUDA', '462'],
+            'amigdalitis' => ['AMIGDALITIS AGUDA', '463']
+        ];
+
+        // 1. Coincidencia directa por prefijo / trigger
         foreach ($patologias as $trigger => $info) {
             if (str_contains($clean, $trigger)) {
-                $query->patologia = $info[0];
-                $query->codigo_cie10 = $info[1];
+                $patologiaEncontrada = $info;
+                break;
+            }
+        }
 
-                if (preg_match('/\b(202[0-9])\b/', $clean, $ym)) {
-                    $query->ano = (int)$ym[1];
-                } else {
-                    $query->ano = $prevYear ?: (int)date('Y');
-                }
-
-                // 1. Desglose de patología por cada médico
-                if ($esPorMedico) {
-                    $query->intencion = 'patologia_por_medico';
-                    $query->explicacion = "Casos de {$info[0]} desglosados por cada médico" . ($query->mes ? " en {$query->mes}" : "") . " {$query->ano}";
-                    $query->confianza = 1.0;
-                    return $query;
-                }
-
-                // 2. Desglose de patología por cada mes (evolución mensual)
-                if ($esPorMes) {
-                    $query->intencion = 'patologia_por_mes';
-                    $query->explicacion = "Evolución mensual de {$info[0]} en el año {$query->ano}";
-                    $query->confianza = 1.0;
-                    return $query;
-                }
-
-                // 3. Desglose de patología por colonia
-                if ($esPorColonia) {
-                    $query->intencion = 'patologia_por_colonia';
-                    $query->explicacion = "Casos de {$info[0]} distribuidos por colonia" . ($query->mes ? " en {$query->mes}" : "") . " {$query->ano}";
-                    $query->confianza = 1.0;
-                    return $query;
-                }
-
-                // 4. Si pide dengue sin especificar por mes ni médico
-                if ($trigger === 'dengue') {
-                    $query->intencion = 'dengue_desglose_clinico';
-                    $query->explicacion = "Desglose clínico de Dengue (DSSA, DCSA, DG)";
-                    $query->confianza = 1.0;
-                    return $query;
+        // 2. Si no hubo coincidencia exacta, buscar similitud fonética/ortográfica (ej: "neumnias" -> 87.5% similar a "neumonia")
+        if (!$patologiaEncontrada) {
+            $palabras = preg_split('/[^\p{L}\p{N}]+/u', $clean);
+            foreach ($palabras as $p) {
+                if (mb_strlen($p) < 4) continue;
+                foreach ($formasCanonicas as $canonica => $info) {
+                    similar_text($p, $canonica, $pct);
+                    $dist = levenshtein($p, $canonica);
+                    if ($dist <= 2 || $pct >= 75.0) {
+                        $patologiaEncontrada = $info;
+                        break 2;
+                    }
                 }
             }
+        }
+
+        if ($patologiaEncontrada) {
+            $query->patologia = $patologiaEncontrada[0];
+            $query->codigo_cie10 = $patologiaEncontrada[1];
+
+            if (preg_match('/\b(202[0-9])\b/', $clean, $ym)) {
+                $query->ano = (int)$ym[1];
+            } else {
+                $query->ano = $prevYear ?: (int)date('Y');
+            }
+
+            // 1. Desglose de patología por semana epidemiológica (ej: "neumnias de la semana 10")
+            if ($semanaDetectada !== null) {
+                $query->semana = $semanaDetectada;
+                $query->intencion = 'patologia_por_semana';
+                $query->explicacion = "Casos de {$patologiaEncontrada[0]} en la semana epidemiológica {$semanaDetectada}";
+                $query->confianza = 1.0;
+                return $query;
+            }
+
+            // 2. Desglose de patología por cada médico
+            if ($esPorMedico) {
+                $query->intencion = 'patologia_por_medico';
+                $query->explicacion = "Casos de {$patologiaEncontrada[0]} desglosados por cada médico" . ($query->mes ? " en {$query->mes}" : "") . " {$query->ano}";
+                $query->confianza = 1.0;
+                return $query;
+            }
+
+            // 3. Desglose de patología por cada mes (evolución mensual)
+            if ($esPorMes) {
+                $query->intencion = 'patologia_por_mes';
+                $query->explicacion = "Evolución mensual de {$patologiaEncontrada[0]} en el año {$query->ano}";
+                $query->confianza = 1.0;
+                return $query;
+            }
+
+            // 4. Desglose de patología por colonia
+            if ($esPorColonia) {
+                $query->intencion = 'patologia_por_colonia';
+                $query->explicacion = "Casos de {$patologiaEncontrada[0]} distribuidos por colonia" . ($query->mes ? " en {$query->mes}" : "") . " {$query->ano}";
+                $query->confianza = 1.0;
+                return $query;
+            }
+
+            // 5. Si pide dengue sin especificar por mes ni médico
+            if (str_contains($patologiaEncontrada[0], 'DENGUE')) {
+                $query->intencion = 'dengue_desglose_clinico';
+                $query->explicacion = "Desglose clínico de Dengue (DSSA, DCSA, DG)";
+                $query->confianza = 1.0;
+                return $query;
+            }
+
+            // Por defecto para una patología sin periodo específico: resumen por mes
+            $query->intencion = 'patologia_por_mes';
+            $query->explicacion = "Casos de {$patologiaEncontrada[0]} por mes";
+            $query->confianza = 0.95;
+            return $query;
         }
 
         // C. Solicitud de Excel del tema anterior ("dame eso en una tabla de excel", "descargar en excel")
