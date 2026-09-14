@@ -16,14 +16,26 @@ class SemanticQuery
     /** @var string|null Patología estandarizada oficial (ej: 'RESFRIADO COMUN', 'DENGUE', 'DIARREA') */
     public ?string $patologia = null;
 
+    /** @var array<string> Lista de patologías para multiconsultas */
+    public array $patologias = [];
+
     /** @var string|null Código CIE-10 o código interno (ej: '52', '330', '331', '332') */
     public ?string $codigo_cie10 = null;
+
+    /** @var array<string> Lista de códigos CIE-10 para multiconsultas */
+    public array $codigos_cie10 = [];
 
     /** @var int|null Año numérico consultado (ej: 2026) */
     public ?int $ano = null;
 
+    /** @var array<int> Lista de años para multiconsultas */
+    public array $anos = [];
+
     /** @var string|null Nombre de mes estandarizado en mayúsculas (ej: 'JUNIO', 'MAYO') */
     public ?string $mes = null;
+
+    /** @var array<string> Lista de meses para multiconsultas */
+    public array $meses = [];
 
     /** @var int|null Número de mes del 1 al 12 */
     public ?int $mes_numero = null;
@@ -31,11 +43,20 @@ class SemanticQuery
     /** @var int|null Semana epidemiológica (1-53) */
     public ?int $semana = null;
 
+    /** @var array<int> Lista de semanas para multiconsultas */
+    public array $semanas = [];
+
     /** @var string|null Nombre del médico o profesional filtrado */
     public ?string $medico = null;
 
+    /** @var array<string> Lista de médicos para multiconsultas */
+    public array $medicos = [];
+
     /** @var string|null Colonia, barrio o comunidad consultada */
     public ?string $colonia = null;
+
+    /** @var array<string> Lista de colonias para multiconsultas */
+    public array $colonias = [];
 
     /** @var string|null Jornada laboral ('MATUTINA', 'VESPERTINA', 'FIN DE SEMANA') */
     public ?string $jornada = null;
@@ -45,6 +66,18 @@ class SemanticQuery
 
     /** @var string|null Condición general o diagnóstico ('N' = Nuevo, 'S' = Subsiguiente) */
     public ?string $condicion = null;
+
+    /** @var string|null Grupo de edad o población ('menores_de_5', 'menores_de_1', 'adulto_mayor', 'embarazadas') */
+    public ?string $grupo_edad = null;
+
+    /** @var bool Solicita desglose por rangos de edad en las tablas */
+    public bool $desglose_por_edad = false;
+
+    /** @var int|null Edad mínima en años */
+    public ?int $edad_min = null;
+
+    /** @var int|null Edad máxima en años */
+    public ?int $edad_max = null;
 
     /** @var string|null Búsqueda de paciente (DNI, Expediente o Nombre) */
     public ?string $busqueda_paciente = null;

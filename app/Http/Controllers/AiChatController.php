@@ -188,7 +188,8 @@ class AiChatController extends Controller
         $mes = $request->input('mes');
         $ano = $request->input('ano');
         $medico = $request->input('medico');
-        $semana = $request->input('semana');
+        $semana = $request->input('semana') ?: $request->input('se');
+        $grupoEdad = $request->input('grupo_edad');
         $diagnostico = $request->input('diagnostico');
 
         $filters = [];
@@ -196,25 +197,46 @@ class AiChatController extends Controller
             $filters['fecha'] = $fecha;
         }
         if (!empty($medico)) {
-            // Resolver médico difuso (ej: isis -> DRA. ISSIS NOHEMY RIVAS ARTILES, motiño -> DR. EDGAR FRANCISCO MOTIÑO)
-            $fuzzy = app(\App\Services\Ai\AiToolsService::class)->buscarMedicosFuzzy($medico, 1);
-            if (!empty($fuzzy)) {
-                $filters['medico'] = $fuzzy[0]['nombre'];
-            } else {
-                $filters['medico'] = $medico;
+            $medList = is_array($medico) ? $medico : explode(',', $medico);
+            $resolvedMedicos = [];
+            $fuzzyService = app(\App\Services\Ai\AiToolsService::class);
+            foreach ($medList as $singleMed) {
+                $singleMed = trim($singleMed);
+                if (empty($singleMed)) continue;
+                $fuzzy = $fuzzyService->buscarMedicosFuzzy($singleMed, 1);
+                if (!empty($fuzzy)) {
+                    $resolvedMedicos[] = $fuzzy[0]['nombre'];
+                } else {
+                    $resolvedMedicos[] = $singleMed;
+                }
+            }
+            if (count($resolvedMedicos) === 1) {
+                $filters['medico'] = $resolvedMedicos[0];
+            } elseif (count($resolvedMedicos) > 1) {
+                $filters['medico'] = $resolvedMedicos;
             }
         }
         if (!empty($semana)) {
-            $filters['semana'] = $semana;
-            $filters['se'] = $semana;
+            $semList = is_array($semana) ? $semana : explode(',', $semana);
+            $semList = array_map(fn($s) => (int)trim($s), $semList);
+            $filters['semana'] = count($semList) === 1 ? $semList[0] : $semList;
+            $filters['se'] = count($semList) === 1 ? $semList[0] : $semList;
+        }
+        if (!empty($grupoEdad)) {
+            $filters['grupo_edad'] = $grupoEdad;
         }
         if (!empty($diagnostico)) {
-            $filters['diagnosticos'] = [$diagnostico];
-            $filters['diagnostico'] = $diagnostico;
-            $filters['global_search'] = $diagnostico;
+            $diagList = is_array($diagnostico) ? $diagnostico : explode(',', $diagnostico);
+            $diagList = array_values(array_filter(array_map('trim', $diagList)));
+            $filters['diagnosticos'] = $diagList;
+            $filters['diagnostico'] = implode(', ', $diagList);
         }
 
-        $anos = !empty($ano) ? (array)$ano : null;
+        $anos = null;
+        if (!empty($ano)) {
+            $anosArr = is_array($ano) ? $ano : explode(',', $ano);
+            $anos = array_map(fn($a) => (int)trim($a), $anosArr);
+        }
 
         $mesesMap = [
             1 => 'ENERO', 2 => 'FEBRERO', 3 => 'MARZO', 4 => 'ABRIL',
@@ -224,10 +246,11 @@ class AiChatController extends Controller
 
         $meses = null;
         if (!empty($mes)) {
-            $mesesArr = (array)$mes;
+            $mesesArr = is_array($mes) ? $mes : explode(',', $mes);
             $expandedMeses = [];
             foreach ($mesesArr as $m) {
                 $mTrim = trim($m);
+                if (empty($mTrim)) continue;
                 $expandedMeses[] = $mTrim;
                 if (is_numeric($mTrim) && isset($mesesMap[(int)$mTrim])) {
                     $expandedMeses[] = $mesesMap[(int)$mTrim];
@@ -426,7 +449,7 @@ class AiChatController extends Controller
             return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\GenericArrayExport($rows, $headings), $filename);
         }
 
-        if ($tipo === 'diagnosticos' || $tipo === 'informes') {
+        if ($tipo === 'diagnosticos' || $tipo === 'informes' || (!empty($diagnostico) && $tipo !== 'atenciones_por_mes')) {
             $filename = "Informes_AT1_{$filenameBase}.xlsx";
             return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\InformesAt1Export($anos, $meses, $filters), $filename);
         }

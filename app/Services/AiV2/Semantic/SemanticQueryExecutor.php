@@ -11,6 +11,10 @@ use Carbon\Carbon;
  *
  * Recibe el SemanticQuery estandarizado y ejecuta consultas blindadas,
  * formateando los resultados en tablas ricas, tarjetas de Excel y sugerencias.
+ * 
+ * Regla de Oro Clínica:
+ * - Busca en las 7 posiciones de diagnóstico (diagnostico_1 a 7 y cod_1 a 7).
+ * - Calcula casos nuevos (N) y subsiguientes (S) asociando cada diagnóstico con su respectiva condición (cond_1 a 7).
  */
 class SemanticQueryExecutor
 {
@@ -21,6 +25,18 @@ class SemanticQueryExecutor
         switch ($query->intencion) {
             case 'patologia_por_semana':
                 return $this->executePatologiaPorSemana($query, $t0);
+
+            case 'patologia_por_grupo_edad':
+                return $this->executePatologiaPorGrupoEdad($query, $t0);
+
+            case 'patologia_en_mes':
+                return $this->executePatologiaEnMes($query, $t0);
+
+            case 'patologia_registros_individuales':
+                return $this->executePatologiaRegistrosIndividuales($query, $t0);
+
+            case 'atenciones_en_mes':
+                return $this->executeAtencionesEnMes($query, $t0);
 
             case 'patologia_por_mes':
                 return $this->executePatologiaPorMes($query, $t0);
@@ -37,6 +53,9 @@ class SemanticQueryExecutor
             case 'patologia_resumen':
                 return $this->executePatologiaPorMes($query, $t0);
 
+            case 'atenciones_por_mes':
+                return $this->executeAtencionesPorMes($query, $t0);
+
             default:
                 return [
                     'success' => false,
@@ -47,83 +66,342 @@ class SemanticQueryExecutor
     }
 
     /**
-     * Ejecutar casos de una patología desglosados por mes (ej: Resfriado común, diarreas)
+     * Resuelve metadatos clínicos de la patología (nombres canónicos, patrones LIKE y códigos SESAL/CIE10)
+     */
+    protected function getPathologyMetadata(string $patologia, ?string $codigoCie10 = null): array
+    {
+        $patUpper = mb_strtoupper(trim($patologia));
+        $likes = [];
+        $codes = [];
+        $displayName = $patUpper;
+
+        if (str_contains($patUpper, 'DIARR') || str_contains($patUpper, 'GASTROENT')) {
+            $displayName = 'DIARREAS';
+            $likes = ['%DIARR%', '%GASTROENT%'];
+            $codes = ['4', '240', '301', '009'];
+        } elseif (str_contains($patUpper, 'RESFRI') || str_contains($patUpper, 'GRIPE') || str_contains($patUpper, 'CATARR') || str_contains($patUpper, 'RINOFARIN')) {
+            $displayName = 'RESFRIADO COMÚN';
+            $likes = ['%RESFRI%', '%GRIPE%', '%CATARR%', '%RINOFARIN%'];
+            $codes = ['52'];
+        } elseif (str_contains($patUpper, 'NEUMON') || str_contains($patUpper, 'NEUMN') || str_contains($patUpper, 'BRONCONEUM')) {
+            $displayName = 'NEUMONÍAS';
+            $likes = ['%NEUMON%', '%BRONCONEUM%'];
+            $codes = ['47', 'J18'];
+        } elseif (str_contains($patUpper, 'DENGUE') || str_contains($patUpper, 'DENGU')) {
+            $displayName = 'DENGUE';
+            $likes = ['%DENGUE%'];
+            $codes = ['330', '331', '332', 'A97'];
+        } elseif (str_contains($patUpper, 'HIPERTENS') || str_contains($patUpper, 'PRESION') || str_contains($patUpper, 'HTA')) {
+            $displayName = 'HIPERTENSIÓN ARTERIAL';
+            $likes = ['%HIPERTENS%', '%PRESION ARTERIAL%'];
+            $codes = ['55', 'I10'];
+        } elseif (str_contains($patUpper, 'DIABET') || str_contains($patUpper, 'AZUCAR') || str_contains($patUpper, 'ASUCAR')) {
+            $displayName = 'DIABETES MELLITUS';
+            $likes = ['%DIABET%'];
+            $codes = ['30', '1029', '1030', 'E14'];
+        } elseif (str_contains($patUpper, 'FARING') || str_contains($patUpper, 'AMIGDAL')) {
+            $displayName = 'FARINGOAMIGDALITIS';
+            $likes = ['%FARING%', '%AMIGDAL%'];
+            $codes = ['48', '50', '51', '462', '463'];
+        } elseif (str_contains($patUpper, 'ASMA')) {
+            $displayName = 'ASMA';
+            $likes = ['%ASMA%'];
+            $codes = ['49', 'J45'];
+        } elseif (str_contains($patUpper, 'PARASIT')) {
+            $displayName = 'PARASITOSIS INTESTINAL';
+            $likes = ['%PARASIT%'];
+            $codes = ['127'];
+        } else {
+            $likes = ['%' . $patUpper . '%'];
+            if (!empty($codigoCie10)) {
+                $codes = [$codigoCie10];
+            }
+        }
+
+        if (!empty($codigoCie10) && !in_array($codigoCie10, $codes)) {
+            $codes[] = $codigoCie10;
+        }
+
+        return [
+            'display_name' => $displayName,
+            'likes' => $likes,
+            'codes' => $codes,
+        ];
+    }
+
+    /**
+     * Construye expresiones SQL robustas evaluando las 7 posiciones diagnósticas
+     * junto con su respectiva condición (cond_1 .. cond_7).
+     * Soporta diagnósticos individuales o múltiples (multiconsultas).
+     */
+    protected function buildDiagnosisSqlExpressions(string|array $patologia, string|array|null $codigoCie10 = null): array
+    {
+        $patologias = is_array($patologia) ? $patologia : [$patologia];
+        $allLikes = [];
+        $allCodes = [];
+        $displayNames = [];
+
+        foreach ($patologias as $p) {
+            $meta = $this->getPathologyMetadata($p, is_array($codigoCie10) ? null : $codigoCie10);
+            $allLikes = array_merge($allLikes, $meta['likes']);
+            $allCodes = array_merge($allCodes, $meta['codes']);
+            $displayNames[] = $meta['display_name'];
+        }
+
+        $allLikes = array_values(array_unique($allLikes));
+        $allCodes = array_values(array_unique($allCodes));
+        $displayNames = array_values(array_unique($displayNames));
+
+        $diagWhereSlots = [];
+        $nuevoSlots = [];
+        $subSlots = [];
+
+        $codesSql = !empty($allCodes) ? implode(',', array_map(fn($c) => "'" . addslashes($c) . "'", $allCodes)) : "''";
+
+        for ($i = 1; $i <= 7; $i++) {
+            $slotLikeParts = [];
+            foreach ($allLikes as $likeStr) {
+                $slotLikeParts[] = "diagnostico_{$i} LIKE '" . addslashes($likeStr) . "'";
+            }
+            if (!empty($allCodes)) {
+                $slotLikeParts[] = "cod_{$i} IN ({$codesSql})";
+            }
+            $slotMatch = "(" . implode(" OR ", $slotLikeParts) . ")";
+            $diagWhereSlots[] = $slotMatch;
+
+            // Condición específica del diagnóstico: N o S (con fallback a la consulta si cond_i viene vacío)
+            $nuevoSlots[] = "({$slotMatch} AND (cond_{$i} = 'N' OR (COALESCE(cond_{$i}, '') = '' AND cond = 'N')))";
+            $subSlots[] = "({$slotMatch} AND (cond_{$i} = 'S' OR (COALESCE(cond_{$i}, '') = '' AND cond = 'S')))";
+        }
+
+        $sqlWhereRaw = "(" . implode(" OR ", $diagWhereSlots) . ")";
+        $sqlNuevos = "SUM(CASE WHEN (" . implode(" OR ", $nuevoSlots) . ") THEN 1 ELSE 0 END) as nuevos";
+        $sqlSubsiguientes = "SUM(CASE WHEN (" . implode(" OR ", $subSlots) . ") THEN 1 ELSE 0 END) as subsiguientes";
+        $sqlMujeres = "SUM(CASE WHEN sexo = 'M' THEN 1 ELSE 0 END) as mujeres";
+        $sqlHombres = "SUM(CASE WHEN sexo = 'H' THEN 1 ELSE 0 END) as hombres";
+
+        return [
+            'meta' => [
+                'display_name' => implode(' Y ', $displayNames),
+                'likes' => $allLikes,
+                'codes' => $allCodes
+            ],
+            'where_raw' => $sqlWhereRaw,
+            'select_raw' => "COUNT(*) as total, {$sqlNuevos}, {$sqlSubsiguientes}, {$sqlMujeres}, {$sqlHombres}",
+        ];
+    }
+
+    /**
+     * Aplica filtros dimensionales cruzados (médicos múltiples, meses múltiples, semanas, grupo etario, colonia, sexo, condición)
+     */
+    protected function applyCrossFilters($queryBuilder, SemanticQuery $query): void
+    {
+        $medicos = !empty($query->medicos) ? $query->medicos : (!empty($query->medico) ? [$query->medico] : []);
+        if (!empty($medicos)) {
+            $queryBuilder->where(function($q) use ($medicos) {
+                foreach ($medicos as $med) {
+                    $nomLimpio = trim(str_replace(['DR.', 'DRA.', 'MSS.', 'G.O.', 'LIC.', 'DR', 'DRA', '.'], '', $med));
+                    $q->orWhere('medico', 'LIKE', "%{$med}%")
+                      ->orWhere('medico', 'LIKE', "%{$nomLimpio}%");
+                }
+            });
+        }
+
+        $meses = !empty($query->meses) ? $query->meses : (!empty($query->mes) ? [$query->mes] : []);
+        if (!empty($meses) && !in_array($query->intencion, ['patologia_por_mes', 'atenciones_por_mes'])) {
+            $queryBuilder->whereIn(DB::raw("UPPER(TRIM(mes))"), array_map('strtoupper', $meses));
+        }
+
+        $semanas = !empty($query->semanas) ? $query->semanas : (!empty($query->semana) ? [$query->semana] : []);
+        if (!empty($semanas) && $query->intencion !== 'patologia_por_semana') {
+            $queryBuilder->whereIn('se', array_map('intval', $semanas));
+        }
+
+        if (!empty($query->grupo_edad)) {
+            $ge = $query->grupo_edad;
+            if ($ge === 'menores_de_5') {
+                $queryBuilder->where(function($sq) {
+                    $sq->where(function($ssq) {
+                        $ssq->where('tipo', 'A')->where('edad', '<', 5);
+                    })->orWhereIn('tipo', ['M', 'D', 'm', 'd']);
+                });
+            } elseif ($ge === 'menores_de_1') {
+                $queryBuilder->where(function($sq) {
+                    $sq->where('tipo', 'D')->orWhere(function($ssq) {
+                        $ssq->where('tipo', 'M')->where('edad', '<', 12);
+                    });
+                });
+            } elseif ($ge === 'adulto_mayor') {
+                $queryBuilder->where(function($sq) {
+                    $sq->where('tipo', 'A')->where('edad', '>=', 60);
+                });
+            } elseif ($ge === '10_a_19') {
+                $queryBuilder->where(function($sq) {
+                    $sq->where('tipo', 'A')->whereBetween('edad', [10, 19]);
+                });
+            }
+        }
+
+        if (!empty($query->colonia)) {
+            $queryBuilder->where('colonia', 'LIKE', "%{$query->colonia}%");
+        }
+
+        if (!empty($query->sexo)) {
+            $queryBuilder->where('sexo', $query->sexo);
+        }
+
+        if (!empty($query->condicion)) {
+            $queryBuilder->where('cond', $query->condicion);
+        }
+    }
+
+    /**
+     * Construye URL de exportación a Excel con todos los filtros activos (soporta multiconsultas)
+     */
+    protected function buildExcelUrl(string $type, SemanticQuery $query, ?string $diagnostico = null): string
+    {
+        $queryArr = ['type' => $type];
+        
+        $diags = !empty($query->patologias) ? $query->patologias : (!empty($query->patologia) ? [$query->patologia] : []);
+        if ($diagnostico) $queryArr['diagnostico'] = $diagnostico;
+        elseif (!empty($diags)) $queryArr['diagnostico'] = implode(',', $diags);
+
+        if ($query->ano) $queryArr['ano'] = $query->ano;
+        
+        $meses = !empty($query->meses) ? $query->meses : (!empty($query->mes) ? [$query->mes] : []);
+        if (!empty($meses)) $queryArr['mes'] = implode(',', $meses);
+
+        $semanas = !empty($query->semanas) ? $query->semanas : (!empty($query->semana) ? [$query->semana] : []);
+        if (!empty($semanas)) $queryArr['se'] = implode(',', $semanas);
+
+        $medicos = !empty($query->medicos) ? $query->medicos : (!empty($query->medico) ? [$query->medico] : []);
+        if (!empty($medicos)) $queryArr['medico'] = implode(',', $medicos);
+
+        if ($query->grupo_edad) $queryArr['grupo_edad'] = $query->grupo_edad;
+        if ($query->colonia) $queryArr['colonia'] = $query->colonia;
+
+        return '/ai/export/excel?' . http_build_query($queryArr);
+    }
+
+    /**
+     * Ejecutar casos de una o más patologías desglosados por mes (ej: Diarreas y Neumonías)
      */
     protected function executePatologiaPorMes(SemanticQuery $query, float $t0): array
     {
         $ano = $query->ano ?: (int)date('Y');
-        $pat = $query->patologia ?: 'RESFRIADO COMUN';
-        $patLike = '%' . mb_strtoupper($pat) . '%';
-        if (str_contains($patLike, 'RESFRI')) {
-            $patLike = '%RESFRI%';
+        $patologias = !empty($query->patologias) ? $query->patologias : (!empty($query->patologia) ? [$query->patologia] : ['DIARREAS']);
+        $medicos = !empty($query->medicos) ? $query->medicos : (!empty($query->medico) ? [$query->medico] : []);
+        $mesesFiltro = !empty($query->meses) ? $query->meses : (!empty($query->mes) ? [$query->mes] : []);
+        $porEdad = $query->desglose_por_edad;
+
+        $exprs = $this->buildDiagnosisSqlExpressions($patologias, $query->codigos_cie10);
+        $displayName = $exprs['meta']['display_name'];
+
+        $selectCols = "UPPER(TRIM(mes)) as mes, " . $exprs['select_raw'];
+        if ($porEdad) {
+            $selectCols .= ",
+                SUM(CASE WHEN ((tipo = 'D' OR (tipo = 'M' AND edad = 0) OR (tipo = 'A' AND edad = 0))) THEN 1 ELSE 0 END) as m_menor_1_mes,
+                SUM(CASE WHEN ((tipo = 'M' AND edad >= 1 AND edad <= 11)) THEN 1 ELSE 0 END) as m_1_a_11_meses,
+                SUM(CASE WHEN ((tipo = 'A' AND edad >= 1 AND edad <= 4)) THEN 1 ELSE 0 END) as m_1_a_4_anos,
+                SUM(CASE WHEN ((tipo = 'A' AND edad >= 5 AND edad <= 14)) THEN 1 ELSE 0 END) as m_5_a_14_anos,
+                SUM(CASE WHEN ((tipo = 'A' AND edad >= 15 AND edad <= 49)) THEN 1 ELSE 0 END) as m_15_a_49_anos,
+                SUM(CASE WHEN ((tipo = 'A' AND edad >= 50)) THEN 1 ELSE 0 END) as m_50_mas";
         }
 
-        $results = DB::table('registros_globales')
-            ->selectRaw("UPPER(TRIM(mes)) as mes, 
-                COUNT(*) as total, 
-                SUM(CASE WHEN sexo = 'M' THEN 1 ELSE 0 END) as mujeres, 
-                SUM(CASE WHEN sexo = 'H' THEN 1 ELSE 0 END) as hombres, 
-                SUM(CASE WHEN cond = 'N' THEN 1 ELSE 0 END) as nuevos, 
-                SUM(CASE WHEN cond = 'S' THEN 1 ELSE 0 END) as subsiguientes")
+        $dbQuery = DB::table('registros_globales')
+            ->selectRaw($selectCols)
             ->where('ano', $ano)
-            ->where(function($sub) use ($patLike, $query) {
-                $sub->where('diagnostico_1', 'LIKE', $patLike)
-                    ->orWhere('diagnostico_2', 'LIKE', $patLike)
-                    ->orWhere('diagnostico_3', 'LIKE', $patLike);
-
-                if (!empty($query->codigo_cie10)) {
-                    $sub->orWhere('cod_1', $query->codigo_cie10);
-                } elseif (str_contains($patLike, 'RESFRI')) {
-                    $sub->orWhere('cod_1', '52');
-                }
-            })
+            ->whereRaw($exprs['where_raw'])
             ->whereNotNull('mes')
-            ->where('mes', '!=', '')
-            ->groupBy('mes')
-            ->get();
+            ->where('mes', '!=', '');
+
+        if (!empty($mesesFiltro)) {
+            $dbQuery->whereIn(DB::raw("UPPER(TRIM(mes))"), array_map('strtoupper', $mesesFiltro));
+        }
+
+        $this->applyCrossFilters($dbQuery, $query);
+
+        $results = $dbQuery->groupBy('mes')->get();
 
         $mesesOrden = [
             'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO',
             'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
         ];
 
+        // Si se especificaron meses específicos, solo iterar sobre ellos
+        if (!empty($mesesFiltro)) {
+            $mesesOrden = array_values(array_filter($mesesOrden, fn($m) => in_array($m, array_map('strtoupper', $mesesFiltro))));
+        }
+
         $rowsKeyed = [];
         foreach ($results as $r) {
             $rowsKeyed[$r->mes] = $r;
         }
 
-        $md = "### **⚡ Casos de " . mb_strtoupper($pat) . " Desglosados por Cada Mes (Año: {$ano})**\n\n";
-        $md .= "| Mes | Total Casos | Mujeres (M) | Hombres (H) | Pacientes Nuevos (N) | Subsecuentes (S) |\n";
-        $md .= "| :--- | :---: | :---: | :---: | :---: | :---: |\n";
+        $tituloMedico = !empty($medicos) ? " de " . implode(', ', $medicos) : "";
+        $tituloMeses = !empty($mesesFiltro) ? " (" . implode(', ', array_map('ucfirst', array_map('strtolower', $mesesFiltro))) . ")" : "";
+        $subtituloTipo = $porEdad ? "Desglosados por Rangos de Edad" : "Desglosados por Mes";
+        $md = "### **⚡ Casos de " . mb_strtoupper($displayName) . "{$tituloMedico} {$subtituloTipo} {$tituloMeses} (Año: {$ano})**\n\n";
 
-        $totG = 0; $mujG = 0; $homG = 0; $nueG = 0; $subG = 0;
+        if ($porEdad) {
+            $md .= "| Mes | Total | < 1 Mes | 1-11 Meses | 1-4 Años | 5-14 Años | 15-49 Años | 50+ Años | Nuevos (N) | Subsecuentes (S) |\n";
+            $md .= "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n";
 
-        foreach ($mesesOrden as $m) {
-            if (!isset($rowsKeyed[$m])) continue;
-            $r = $rowsKeyed[$m];
-            $mesNom = ucfirst(strtolower($m));
-            $tot = (int)$r->total;
-            $muj = (int)$r->mujeres;
-            $hom = (int)$r->hombres;
-            $nue = (int)$r->nuevos;
-            $sub = (int)$r->subsiguientes;
+            $totG = 0; $m1G = 0; $m11G = 0; $a4G = 0; $a14G = 0; $a49G = 0; $a50G = 0; $nueG = 0; $subG = 0;
+            foreach ($mesesOrden as $m) {
+                if (!isset($rowsKeyed[$m])) continue;
+                $r = $rowsKeyed[$m];
+                $mesNom = ucfirst(strtolower($m));
+                $tot = (int)$r->total;
+                $m1 = (int)($r->m_menor_1_mes ?? 0);
+                $m11 = (int)($r->m_1_a_11_meses ?? 0);
+                $a4 = (int)($r->m_1_a_4_anos ?? 0);
+                $a14 = (int)($r->m_5_a_14_anos ?? 0);
+                $a49 = (int)($r->m_15_a_49_anos ?? 0);
+                $a50 = (int)($r->m_50_mas ?? 0);
+                $nue = (int)$r->nuevos;
+                $sub = (int)$r->subsiguientes;
 
-            $totG += $tot; $mujG += $muj; $homG += $hom; $nueG += $nue; $subG += $sub;
+                $totG += $tot; $m1G += $m1; $m11G += $m11; $a4G += $a4; $a14G += $a14; $a49G += $a49; $a50G += $a50; $nueG += $nue; $subG += $sub;
 
-            $md .= "| 📅 **{$mesNom}** | **`" . number_format($tot) . "`** | `" . number_format($muj) . "` | `" . number_format($hom) . "` | `" . number_format($nue) . "` | `" . number_format($sub) . "` |\n";
+                $md .= "| 📅 **{$mesNom}** | **`" . number_format($tot) . "`** | `" . number_format($m1) . "` | `" . number_format($m11) . "` | `" . number_format($a4) . "` | `" . number_format($a14) . "` | `" . number_format($a49) . "` | `" . number_format($a50) . "` | `" . number_format($nue) . "` | `" . number_format($sub) . "` |\n";
+            }
+
+            $md .= "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n";
+            $md .= "| 🏆 **TOTAL CONSULTADO** | **`" . number_format($totG) . "`** | **`" . number_format($m1G) . "`** | **`" . number_format($m11G) . "`** | **`" . number_format($a4G) . "`** | **`" . number_format($a14G) . "`** | **`" . number_format($a49G) . "`** | **`" . number_format($a50G) . "`** | **`" . number_format($nueG) . "`** | **`" . number_format($subG) . "`** |\n\n";
+        } else {
+            $md .= "| Mes | Total Casos | Mujeres (M) | Hombres (H) | Pacientes Nuevos (N) | Subsecuentes (S) |\n";
+            $md .= "| :--- | :---: | :---: | :---: | :---: | :---: |\n";
+
+            $totG = 0; $mujG = 0; $homG = 0; $nueG = 0; $subG = 0;
+
+            foreach ($mesesOrden as $m) {
+                if (!isset($rowsKeyed[$m])) continue;
+                $r = $rowsKeyed[$m];
+                $mesNom = ucfirst(strtolower($m));
+                $tot = (int)$r->total;
+                $muj = (int)$r->mujeres;
+                $hom = (int)$r->hombres;
+                $nue = (int)$r->nuevos;
+                $sub = (int)$r->subsiguientes;
+
+                $totG += $tot; $mujG += $muj; $homG += $hom; $nueG += $nue; $subG += $sub;
+
+                $md .= "| 📅 **{$mesNom}** | **`" . number_format($tot) . "`** | `" . number_format($muj) . "` | `" . number_format($hom) . "` | `" . number_format($nue) . "` | `" . number_format($sub) . "` |\n";
+            }
+
+            $md .= "| :--- | :--- | :--- | :--- | :--- | :--- |\n";
+            $md .= "| 🏆 **TOTAL CONSULTADO** | **`" . number_format($totG) . "`** | **`" . number_format($mujG) . "`** | **`" . number_format($homG) . "`** | **`" . number_format($nueG) . "`** | **`" . number_format($subG) . "`** |\n\n";
         }
 
-        $md .= "| :--- | :--- | :--- | :--- | :--- | :--- |\n";
-        $md .= "| 🏆 **TOTAL ANUAL** | **`" . number_format($totG) . "`** | **`" . number_format($mujG) . "`** | **`" . number_format($homG) . "`** | **`" . number_format($nueG) . "`** | **`" . number_format($subG) . "`** |\n\n";
-
         // Tarjeta de Descarga Excel filtrada exactamente
-        $diagParam = urlencode(str_replace('%', '', $patLike));
-        $excelUrl = "/ai/export/excel?type=atenciones_por_mes&diagnostico={$diagParam}&ano={$ano}";
-        $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $pat));
-        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}_por_mes_{$ano}.xlsx]\n\n";
+        $excelUrl = $this->buildExcelUrl('diagnosticos', $query, $displayName);
+        $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $displayName));
+        $fileNom = !empty($medicos) ? '_' . preg_replace('/[^a-zA-Z0-9]/', '_', strtolower(trim(str_replace(['DR.', 'DRA.'], '', implode('_', $medicos))))) : '';
+        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}{$fileNom}_por_mes_{$ano}.xlsx]\n\n";
 
         $md .= "[SUGGESTIONS: ¿Cuáles son las colonias con más casos? | Ver casos en menores de 5 años | ¿Qué médicos atendieron más casos? | Descargar tabla en Excel]";
-        $md .= "\n\n> 💡 *Consulta traducida semánticamente y ejecutada de forma segura por Laravel (0% ambigüedad).*";
+        $md .= "\n\n> 💡 *Consulta multidimensional ejecutada de forma segura por Laravel (100% filtros cruzados).*";
 
         return [
             'success' => true,
@@ -134,7 +412,7 @@ class SemanticQueryExecutor
             'tools_used' => [
                 [
                     'tool' => 'semantic_patologia_por_mes',
-                    'args' => ['patologia' => $pat, 'ano' => $ano],
+                    'args' => ['patologia' => $displayName, 'ano' => $ano, 'medicos' => $medicos, 'desglose_por_edad' => $porEdad],
                     'result' => ['total_anual' => $totG, 'meses_registrados' => count($results)]
                 ]
             ],
@@ -158,9 +436,10 @@ class SemanticQueryExecutor
                 SUM(CASE WHEN sexo = 'M' THEN 1 ELSE 0 END) as mujeres,
                 SUM(CASE WHEN sexo = 'H' THEN 1 ELSE 0 END) as hombres")
             ->where(function($sub) {
-                $sub->whereIn('cod_1', ['330', '331', '332'])
-                    ->orWhere('diagnostico_1', 'LIKE', '%DENGUE%')
-                    ->orWhere('diagnostico_2', 'LIKE', '%DENGUE%');
+                for ($i = 1; $i <= 7; $i++) {
+                    $sub->orWhereIn("cod_{$i}", ['330', '331', '332'])
+                        ->orWhere("diagnostico_{$i}", 'LIKE', '%DENGUE%');
+                }
             })
             ->where('ano', $ano);
 
@@ -230,32 +509,15 @@ class SemanticQueryExecutor
     {
         $ano = $query->ano ?: (int)date('Y');
         $mes = $query->mes;
-        $pat = $query->patologia ?: 'PATOLOGÍA';
-        $patLike = '%' . mb_strtoupper($pat) . '%';
-        if (str_contains($patLike, 'RESFRI')) {
-            $patLike = '%RESFRI%';
-        }
+        $pat = $query->patologia ?: 'DIARREAS';
+
+        $exprs = $this->buildDiagnosisSqlExpressions($pat, $query->codigo_cie10);
+        $displayName = $exprs['meta']['display_name'];
 
         $q = DB::table('registros_globales')
-            ->selectRaw("medico, prof, COUNT(*) as total,
-                SUM(CASE WHEN sexo = 'M' THEN 1 ELSE 0 END) as mujeres,
-                SUM(CASE WHEN sexo = 'H' THEN 1 ELSE 0 END) as hombres,
-                SUM(CASE WHEN cond = 'N' THEN 1 ELSE 0 END) as nuevos,
-                SUM(CASE WHEN cond = 'S' THEN 1 ELSE 0 END) as subsiguientes")
+            ->selectRaw("medico, prof, " . $exprs['select_raw'])
             ->where('ano', $ano)
-            ->where(function($sub) use ($patLike, $query) {
-                $sub->where('diagnostico_1', 'LIKE', $patLike)
-                    ->orWhere('diagnostico_2', 'LIKE', $patLike)
-                    ->orWhere('diagnostico_3', 'LIKE', $patLike);
-
-                if (!empty($query->codigo_cie10)) {
-                    $sub->orWhere('cod_1', $query->codigo_cie10);
-                } elseif (str_contains($patLike, 'RESFRI')) {
-                    $sub->orWhere('cod_1', '52');
-                } elseif (str_contains($patLike, 'DENGUE')) {
-                    $sub->orWhereIn('cod_1', ['330', '331', '332']);
-                }
-            })
+            ->whereRaw($exprs['where_raw'])
             ->whereNotNull('medico')
             ->where('medico', '!=', '');
 
@@ -268,7 +530,7 @@ class SemanticQueryExecutor
         $results = $q->groupBy('medico', 'prof')->orderByDesc('total')->get();
 
         $periodoStr = ($mes ? "Mes: " . ucfirst(strtolower($mes)) . " | " : "") . "Año: {$ano}";
-        $md = "### **🩺 Casos de " . mb_strtoupper($pat) . " Atendidos por Cada Médico ({$periodoStr})**\n\n";
+        $md = "### **🩺 Casos de " . mb_strtoupper($displayName) . " Atendidos por Cada Médico ({$periodoStr})**\n\n";
         $md .= "| # | Profesional Médico | Cargo / Especialidad | Total Casos | Mujeres (M) | Hombres (H) | Nuevos (N) | Subsiguientes (S) |\n";
         $md .= "| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |\n";
 
@@ -295,12 +557,12 @@ class SemanticQueryExecutor
 
         $anoParam = "&ano={$ano}";
         $mesParam = $mes ? "&mes=" . urlencode($mes) : "";
-        $diagParam = urlencode(str_replace('%', '', $patLike));
+        $diagParam = urlencode($displayName);
         $excelUrl = "/ai/export/excel?type=atenciones&diagnostico={$diagParam}{$anoParam}{$mesParam}";
-        $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $pat));
+        $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $displayName));
         $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}_por_medico_{$ano}.xlsx]\n\n";
 
-        $md .= "[SUGGESTIONS: ¿Cuáles son los resfriados comunes por mes? | Ver resfriados en menores de 5 años | Ver informe de Hora Médico de mayo | Descargar lista en Excel]";
+        $md .= "[SUGGESTIONS: ¿Cuáles son los resfriados comunes por mes? | Ver casos en menores de 5 años | Ver informe de Hora Médico de mayo | Descargar lista en Excel]";
         $md .= "\n\n> 💡 *Desglose individual por profesional servido con 100% de exactitud médica.*";
 
         return [
@@ -312,7 +574,7 @@ class SemanticQueryExecutor
             'tools_used' => [
                 [
                     'tool' => 'semantic_patologia_por_medico',
-                    'args' => ['patologia' => $pat, 'mes' => $mes, 'ano' => $ano],
+                    'args' => ['patologia' => $displayName, 'mes' => $mes, 'ano' => $ano],
                     'result' => ['total_casos' => $totG, 'medicos_involucrados' => count($results)]
                 ]
             ],
@@ -327,28 +589,15 @@ class SemanticQueryExecutor
     {
         $ano = $query->ano ?: (int)date('Y');
         $mes = $query->mes;
-        $pat = $query->patologia ?: 'PATOLOGÍA';
-        $patLike = '%' . mb_strtoupper($pat) . '%';
-        if (str_contains($patLike, 'RESFRI')) {
-            $patLike = '%RESFRI%';
-        }
+        $pat = $query->patologia ?: 'DIARREAS';
+
+        $exprs = $this->buildDiagnosisSqlExpressions($pat, $query->codigo_cie10);
+        $displayName = $exprs['meta']['display_name'];
 
         $q = DB::table('registros_globales')
-            ->selectRaw("colonia, COUNT(*) as total,
-                SUM(CASE WHEN sexo = 'M' THEN 1 ELSE 0 END) as mujeres,
-                SUM(CASE WHEN sexo = 'H' THEN 1 ELSE 0 END) as hombres")
+            ->selectRaw("colonia, " . $exprs['select_raw'])
             ->where('ano', $ano)
-            ->where(function($sub) use ($patLike, $query) {
-                $sub->where('diagnostico_1', 'LIKE', $patLike)
-                    ->orWhere('diagnostico_2', 'LIKE', $patLike)
-                    ->orWhere('diagnostico_3', 'LIKE', $patLike);
-
-                if (!empty($query->codigo_cie10)) {
-                    $sub->orWhere('cod_1', $query->codigo_cie10);
-                } elseif (str_contains($patLike, 'RESFRI')) {
-                    $sub->orWhere('cod_1', '52');
-                }
-            })
+            ->whereRaw($exprs['where_raw'])
             ->whereNotNull('colonia')
             ->where('colonia', '!=', '');
 
@@ -361,9 +610,9 @@ class SemanticQueryExecutor
         $results = $q->groupBy('colonia')->orderByDesc('total')->limit(15)->get();
 
         $periodoStr = ($mes ? "Mes: " . ucfirst(strtolower($mes)) . " | " : "") . "Año: {$ano}";
-        $md = "### **📍 Distribución de Casos de " . mb_strtoupper($pat) . " por Colonia ({$periodoStr})**\n\n";
-        $md .= "| # | Colonia / Barrio | Total Pacientes | Mujeres (M) | Hombres (H) |\n";
-        $md .= "| :---: | :--- | :---: | :---: | :---: |\n";
+        $md = "### **📍 Distribución de Casos de " . mb_strtoupper($displayName) . " por Colonia ({$periodoStr})**\n\n";
+        $md .= "| # | Colonia / Barrio | Total Pacientes | Mujeres (M) | Hombres (H) | Nuevos (N) | Subsiguientes (S) |\n";
+        $md .= "| :---: | :--- | :---: | :---: | :---: | :---: | :---: |\n";
 
         foreach ($results as $idx => $r) {
             $pos = $idx + 1;
@@ -371,14 +620,16 @@ class SemanticQueryExecutor
             $tot = number_format($r->total);
             $muj = number_format($r->mujeres);
             $hom = number_format($r->hombres);
-            $md .= "| **{$pos}** | 📍 **{$col}** | **`{$tot}`** | `{$muj}` | `{$hom}` |\n";
+            $nue = number_format($r->nuevos);
+            $sub = number_format($r->subsiguientes);
+            $md .= "| **{$pos}** | 📍 **{$col}** | **`{$tot}`** | `{$muj}` | `{$hom}` | `{$nue}` | `{$sub}` |\n";
         }
 
         $anoParam = "&ano={$ano}";
         $mesParam = $mes ? "&mes=" . urlencode($mes) : "";
-        $diagParam = urlencode(str_replace('%', '', $patLike));
+        $diagParam = urlencode($displayName);
         $excelUrl = "/ai/export/excel?type=atenciones&diagnostico={$diagParam}{$anoParam}{$mesParam}";
-        $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $pat));
+        $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $displayName));
         $md .= "\n[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}_por_colonia_{$ano}.xlsx]\n\n";
         $md .= "[SUGGESTIONS: Ver casos por médico | Ver casos por cada mes | Descargar tabla en Excel]";
 
@@ -391,7 +642,7 @@ class SemanticQueryExecutor
             'tools_used' => [
                 [
                     'tool' => 'semantic_patologia_por_colonia',
-                    'args' => ['patologia' => $pat, 'mes' => $mes, 'ano' => $ano],
+                    'args' => ['patologia' => $displayName, 'mes' => $mes, 'ano' => $ano],
                     'result' => ['total_colonias' => count($results)]
                 ]
             ],
@@ -400,86 +651,653 @@ class SemanticQueryExecutor
     }
 
     /**
-     * Ejecutar casos de una patología en una Semana Epidemiológica específica (ej: "neumnias de la semana 10")
+     * Ejecutar casos de una patología en una Semana Epidemiológica específica (ej: "diarreas de la semana 32")
      */
     protected function executePatologiaPorSemana(SemanticQuery $query, float $t0): array
     {
         $ano = $query->ano ?: (int)date('Y');
         $se = $query->semana ?: 10;
-        $pat = $query->patologia ?: 'NEUMONIA';
-        $patLike = '%' . mb_strtoupper($pat) . '%';
-        if (str_contains($patLike, 'NEUMON') || str_contains($patLike, 'NEUMN')) {
-            $patLike = '%NEUMON%';
+        $pat = $query->patologia ?: 'DIARREAS';
+        $grupoEdad = $query->grupo_edad;
+
+        $exprs = $this->buildDiagnosisSqlExpressions($pat, $query->codigo_cie10);
+        $displayName = $exprs['meta']['display_name'];
+
+        $q = DB::table('registros_globales')
+            ->selectRaw("ano, se, " . $exprs['select_raw'] . ",
+                SUM(CASE WHEN ((tipo = 'D' OR (tipo = 'M' AND edad = 0) OR (tipo = 'A' AND edad = 0))) THEN 1 ELSE 0 END) as menores_1_mes,
+                SUM(CASE WHEN ((tipo = 'M' AND edad >= 1 AND edad <= 11)) THEN 1 ELSE 0 END) as de_1_a_11_meses,
+                SUM(CASE WHEN ((tipo = 'A' AND edad >= 1 AND edad <= 4)) THEN 1 ELSE 0 END) as de_1_a_4_anos")
+            ->where('se', $se)
+            ->whereRaw($exprs['where_raw']);
+
+        if (!empty($ano)) {
+            $q->where('ano', $ano);
         }
 
-        $results = DB::table('registros_globales')
-            ->selectRaw("ano, se, COUNT(*) as total,
-                SUM(CASE WHEN sexo = 'M' THEN 1 ELSE 0 END) as mujeres,
-                SUM(CASE WHEN sexo = 'H' THEN 1 ELSE 0 END) as hombres,
-                SUM(CASE WHEN cond = 'N' THEN 1 ELSE 0 END) as nuevos,
-                SUM(CASE WHEN cond = 'S' THEN 1 ELSE 0 END) as subsiguientes")
-            ->where('se', $se)
-            ->where(function($sub) use ($patLike, $query) {
-                $sub->where('diagnostico_1', 'LIKE', $patLike)
-                    ->orWhere('diagnostico_2', 'LIKE', $patLike)
-                    ->orWhere('diagnostico_3', 'LIKE', $patLike);
+        $this->applyCrossFilters($q, $query);
 
-                if (!empty($query->codigo_cie10)) {
-                    $sub->orWhere('cod_1', $query->codigo_cie10);
-                }
-            })
-            ->groupBy(['ano', 'se'])
+        $grupoTitulo = "";
+        if ($grupoEdad === 'menores_de_5') {
+            $grupoTitulo = " en Menores de 5 Años (< 5 años / Pediátrico)";
+        } elseif ($grupoEdad === 'menores_de_1') {
+            $grupoTitulo = " en Menores de 1 Año (Lactantes)";
+        } elseif ($grupoEdad === 'adulto_mayor') {
+            $grupoTitulo = " en Adultos Mayores (≥ 60 años)";
+        }
+
+        $results = $q->groupBy(['ano', 'se'])
             ->orderBy('ano')
             ->get();
 
-        $tot = 0; $muj = 0; $hom = 0; $nue = 0; $sub = 0;
+        $tot = 0; $muj = 0; $hom = 0; $nue = 0; $sub = 0; $m1 = 0; $m11 = 0; $a4 = 0;
         foreach ($results as $r) {
             $tot += (int)$r->total;
             $muj += (int)$r->mujeres;
             $hom += (int)$r->hombres;
             $nue += (int)$r->nuevos;
             $sub += (int)$r->subsiguientes;
+            $m1 += (int)($r->menores_1_mes ?? 0);
+            $m11 += (int)($r->de_1_a_11_meses ?? 0);
+            $a4 += (int)($r->de_1_a_4_anos ?? 0);
         }
 
-        $md = "### **⚡ Casos de " . mb_strtoupper($pat) . " Notificados en Semana Epidemiológica (SE: {$se})**\n\n";
-        $md .= "| SE | Año | Total Casos | Mujeres (M) | Hombres (H) | Nuevos (N) | Subsecuentes (S) |\n";
-        $md .= "| :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n";
+        $md = "### **⚡ Casos de " . mb_strtoupper($displayName) . "{$grupoTitulo} (Semana Epidemiológica SE: {$se}, Año: {$ano})**\n\n";
 
-        if ($results->isEmpty()) {
-            $md .= "| **{$se}** | **{$ano}** | **`0`** | `0` | `0` | `0` | `0` |\n\n";
-            $md .= "ℹ️ *No se registraron casos de " . mb_strtoupper($pat) . " en la semana epidemiológica {$se}.*\n";
+        if ($results->isEmpty() || $tot === 0) {
+            $md .= "| **SE {$se}** | **{$ano}** | **`0`** | `0` | `0` | `0` | `0` |\n\n";
+            $md .= "ℹ️ *No se registraron casos de " . mb_strtoupper($displayName) . "{$grupoTitulo} en la semana epidemiológica {$se} para el año {$ano}.*\n";
         } else {
-            foreach ($results as $r) {
-                $md .= "| **{$r->se}** | **{$r->ano}** | **`" . number_format($r->total) . "`** | `" . number_format($r->mujeres) . "` | `" . number_format($r->hombres) . "` | `" . number_format($r->nuevos) . "` | `" . number_format($r->subsiguientes) . "` |\n";
-            }
-            if ($results->count() > 1) {
+            $md .= "📊 **Resumen Semana {$se}:** **`" . number_format($tot) . " casos`** | 👩 Niñas/Mujeres: `" . number_format($muj) . "` | 👦 Niños/Hombres: `" . number_format($hom) . "`\n";
+            $md .= "🩺 **Condición Clínica:** 🟢 Pacientes Nuevos: **`" . number_format($nue) . "`** | 🔵 Subsecuentes / Control: **`" . number_format($sub) . "`**\n\n";
+
+            if ($grupoEdad === 'menores_de_5') {
+                $md .= "| Semana (SE) | Año | Total Pediátrico | < 1 Mes | 1 a 11 Meses | 1 a 4 Años | Nuevos (N) | Subsecuentes (S) |\n";
+                $md .= "| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n";
+                $md .= "| **SE {$se}** | **{$ano}** | **`" . number_format($tot) . "`** | `" . number_format($m1) . "` | `" . number_format($m11) . "` | `" . number_format($a4) . "` | `" . number_format($nue) . "` | `" . number_format($sub) . "` |\n\n";
+            } else {
+                $md .= "| Semana (SE) | Año | Total Casos | Mujeres (M) | Hombres (H) | Nuevos (N) | Subsecuentes (S) |\n";
                 $md .= "| :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n";
-                $md .= "| 🏆 | **TOTAL** | **`" . number_format($tot) . "`** | **`" . number_format($muj) . "`** | **`" . number_format($hom) . "`** | **`" . number_format($nue) . "`** | **`" . number_format($sub) . "`** |\n";
+                $md .= "| **SE {$se}** | **{$ano}** | **`" . number_format($tot) . "`** | `" . number_format($muj) . "` | `" . number_format($hom) . "` | `" . number_format($nue) . "` | `" . number_format($sub) . "` |\n\n";
+
+                // Distribución etaria general
+                $edades = DB::table('registros_globales')
+                    ->selectRaw("
+                        SUM(CASE WHEN ((tipo = 'A' AND edad < 5) OR tipo IN ('M', 'D', 'm', 'd')) THEN 1 ELSE 0 END) as menores_5,
+                        SUM(CASE WHEN (tipo = 'A' AND edad >= 5 AND edad <= 14) THEN 1 ELSE 0 END) as de_5_a_14,
+                        SUM(CASE WHEN (tipo = 'A' AND edad >= 15 AND edad <= 49) THEN 1 ELSE 0 END) as de_15_a_49,
+                        SUM(CASE WHEN (tipo = 'A' AND edad >= 50) THEN 1 ELSE 0 END) as de_50_mas
+                    ")
+                    ->where('se', $se)
+                    ->where('ano', $ano)
+                    ->whereRaw($exprs['where_raw'])
+                    ->first();
+
+                if ($edades) {
+                    $m5 = number_format($edades->menores_5 ?? 0);
+                    $d5_14 = number_format($edades->de_5_a_14 ?? 0);
+                    $d15_49 = number_format($edades->de_15_a_49 ?? 0);
+                    $d50 = number_format($edades->de_50_mas ?? 0);
+                    $md .= "👥 **Distribución por Grupos de Edad en Semana {$se}:**\n";
+                    $md .= "- 👶 **Menores de 5 años:** `{$m5} casos`\n";
+                    $md .= "- 🧒 **5 a 14 años:** `{$d5_14} casos`\n";
+                    $md .= "- 🧑 **15 a 49 años:** `{$d15_49} casos`\n";
+                    $md .= "- 👴 **50 años o más:** `{$d50} casos`\n\n";
+                }
             }
         }
 
-        $diagParam = urlencode(str_replace('%', '', $patLike));
-        $excelUrl = "/ai/export/excel?type=atenciones&diagnostico={$diagParam}&se={$se}";
-        $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $pat));
-        $md .= "\n[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}_semana_{$se}.xlsx]\n\n";
-        $md .= "[SUGGESTIONS: Casos de {$pat} por cada mes | Ver pacientes con {$pat} por médico | Comparar con semana anterior]";
-        $md .= "\n\n> 💡 *Consulta corregida e interpretada con éxito mediante tolerancia ortográfica Levenshtein (neumnias ➔ NEUMONIA).*";
+        $diagParam = urlencode($displayName);
+        $excelUrl = "/ai/export/excel?type=diagnosticos&diagnostico={$diagParam}&se={$se}&ano={$ano}" . ($grupoEdad ? "&grupo_edad={$grupoEdad}" : "");
+        $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $displayName));
+        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}_semana_{$se}_{$ano}.xlsx]\n\n";
+        $md .= "[SUGGESTIONS: Registros individuales de {$displayName} en SE {$se} | Casos de {$displayName} en menores de 5 años por mes | Comparar SE {$se} con semana anterior | Descargar tabla en Excel]";
+        $md .= "\n\n> 💡 *Consulta ejecutada con mapeo diagnóstico exhaustivo (posiciones 1 a 7) y condición clínica exacta (Nuevos vs Subsiguientes).*";
 
         return [
             'success' => true,
             'content' => $md,
             'total_rows' => $results->count(),
-            'provider' => 'Capa Semántica (Query Understanding & Fuzzy Levenshtein)',
+            'provider' => 'Capa Semántica (Query Understanding & Pediatric Demographics)',
             'model' => 'Laravel Safe Query Executor ⚡',
             'tools_used' => [
                 [
                     'tool' => 'semantic_patologia_por_semana',
-                    'args' => ['patologia' => $pat, 'semana' => $se],
+                    'args' => ['patologia' => $displayName, 'semana' => $se, 'ano' => $ano, 'grupo_edad' => $grupoEdad],
                     'result' => ['total_casos' => $tot, 'anos_registrados' => $results->count()]
                 ]
             ],
             'latency_ms' => round((microtime(true) - $t0) * 1000)
         ];
     }
-}
 
+    /**
+     * Ejecutar casos de una patología en un grupo de edad específico (ej: menores de 5 años)
+     */
+    protected function executePatologiaPorGrupoEdad(SemanticQuery $query, float $t0): array
+    {
+        $ano = $query->ano ?: (int)date('Y');
+        $pat = $query->patologia ?: 'DIARREAS';
+        $grupoEdad = $query->grupo_edad ?: 'menores_de_5';
+        $medico = $query->medico;
+
+        $exprs = $this->buildDiagnosisSqlExpressions($pat, $query->codigo_cie10);
+        $displayName = $exprs['meta']['display_name'];
+
+        $q = DB::table('registros_globales')
+            ->selectRaw("UPPER(TRIM(mes)) as mes, " . $exprs['select_raw'] . ",
+                SUM(CASE WHEN ((tipo = 'D' OR (tipo = 'M' AND edad = 0) OR (tipo = 'A' AND edad = 0))) THEN 1 ELSE 0 END) as menores_1_mes,
+                SUM(CASE WHEN ((tipo = 'M' AND edad >= 1 AND edad <= 11)) THEN 1 ELSE 0 END) as de_1_a_11_meses,
+                SUM(CASE WHEN ((tipo = 'A' AND edad >= 1 AND edad <= 4)) THEN 1 ELSE 0 END) as de_1_a_4_anos")
+            ->where('ano', $ano)
+            ->whereRaw($exprs['where_raw'])
+            ->whereNotNull('mes')
+            ->where('mes', '!=', '');
+
+        $this->applyCrossFilters($q, $query);
+
+        if ($grupoEdad === 'menores_de_5') {
+            $q->where(function($sq) {
+                $sq->where(function($ssq) {
+                    $ssq->where('tipo', 'A')->where('edad', '<', 5);
+                })->orWhereIn('tipo', ['M', 'D', 'm', 'd']);
+            });
+            $grupoNombre = "Menores de 5 Años (< 5 años / Pediátrico)";
+        } elseif ($grupoEdad === 'menores_de_1') {
+            $q->where(function($sq) {
+                $sq->where('tipo', 'D')->orWhere(function($ssq) {
+                    $ssq->where('tipo', 'M')->where('edad', '<', 12);
+                });
+            });
+            $grupoNombre = "Menores de 1 Año (Lactantes / Neonatos)";
+        } elseif ($grupoEdad === 'adulto_mayor') {
+            $q->where(function($sq) {
+                $sq->where('tipo', 'A')->where('edad', '>=', 60);
+            });
+            $grupoNombre = "Adultos Mayores (≥ 60 años)";
+        } else {
+            $grupoNombre = "Población Seleccionada";
+        }
+
+        $results = $q->groupBy('mes')->get();
+
+        $mesesOrden = [
+            'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO',
+            'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
+        ];
+
+        $rowsKeyed = [];
+        foreach ($results as $r) {
+            $rowsKeyed[$r->mes] = $r;
+        }
+
+        $tituloMedico = !empty($medico) ? " del **{$medico}**" : "";
+        $md = "### **👶 Casos de " . mb_strtoupper($displayName) . "{$tituloMedico} en {$grupoNombre} (Año: {$ano})**\n\n";
+        $md .= "| Mes | Total Casos | < 1 Mes | 1 a 11 Meses | 1 a 4 Años | Nuevos (N) | Subsecuentes (S) |\n";
+        $md .= "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |\n";
+
+        $totG = 0; $m1G = 0; $m11G = 0; $a4G = 0; $nueG = 0; $subG = 0; $mujG = 0; $homG = 0;
+
+        foreach ($mesesOrden as $m) {
+            if (!isset($rowsKeyed[$m])) continue;
+            $r = $rowsKeyed[$m];
+            $mesNom = ucfirst(strtolower($m));
+            $tot = (int)$r->total;
+            $m1 = (int)($r->menores_1_mes ?? 0);
+            $m11 = (int)($r->de_1_a_11_meses ?? 0);
+            $a4 = (int)($r->de_1_a_4_anos ?? 0);
+            $nue = (int)$r->nuevos;
+            $sub = (int)$r->subsiguientes;
+            $mujG += (int)$r->mujeres;
+            $homG += (int)$r->hombres;
+
+            $totG += $tot; $m1G += $m1; $m11G += $m11; $a4G += $a4; $nueG += $nue; $subG += $sub;
+
+            $md .= "| 📅 **{$mesNom}** | **`" . number_format($tot) . "`** | `" . number_format($m1) . "` | `" . number_format($m11) . "` | `" . number_format($a4) . "` | `" . number_format($nue) . "` | `" . number_format($sub) . "` |\n";
+        }
+
+        $md .= "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |\n";
+        $md .= "| 🏆 **TOTAL ANUAL** | **`" . number_format($totG) . "`** | **`" . number_format($m1G) . "`** | **`" . number_format($m11G) . "`** | **`" . number_format($a4G) . "`** | **`" . number_format($nueG) . "`** | **`" . number_format($subG) . "`** |\n\n";
+
+        $md .= "👥 **Distribución por Sexo:** 👩 Niñas / Mujeres: `" . number_format($mujG) . "` | 👦 Niños / Hombres: `" . number_format($homG) . "`\n\n";
+
+        $excelUrl = $this->buildExcelUrl('diagnosticos', $query, $displayName);
+        $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $displayName));
+        $fileNom = !empty($medico) ? '_' . preg_replace('/[^a-zA-Z0-9]/', '_', strtolower(trim(str_replace(['DR.', 'DRA.'], '', $medico)))) : '';
+        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}{$fileNom}_{$grupoEdad}_{$ano}.xlsx]\n\n";
+
+        $md .= "[SUGGESTIONS: ¿Cuáles son las diarreas en mayores de 5 años? | Ver diarreas de la semana 32 | ¿Qué médicos atendieron más casos pediátricos? | Descargar reporte en Excel]";
+        $md .= "\n\n> 💡 *Consulta filtrada por grupo etario oficial SESAL y condiciones clínicas asociadas.*";
+
+        return [
+            'success' => true,
+            'content' => $md,
+            'total_rows' => count($results),
+            'provider' => 'Capa Semántica (Query Understanding & Pediatric Demographics)',
+            'model' => 'Laravel Safe Query Executor ⚡',
+            'tools_used' => [
+                [
+                    'tool' => 'semantic_patologia_por_grupo_edad',
+                    'args' => ['patologia' => $displayName, 'grupo_edad' => $grupoEdad, 'ano' => $ano, 'medico' => $medico],
+                    'result' => ['total_casos' => $totG, 'meses_registrados' => count($results)]
+                ]
+            ],
+            'latency_ms' => round((microtime(true) - $t0) * 1000)
+        ];
+    }
+
+    /**
+     * Ejecutar resumen general de atenciones médicas por mes
+     */
+    protected function executeAtencionesPorMes(SemanticQuery $query, float $t0): array
+    {
+        $ano = $query->ano ?: (int)date('Y');
+        $medico = $query->medico;
+
+        $dbQuery = DB::table('registros_globales')
+            ->selectRaw("UPPER(TRIM(mes)) as mes, 
+                COUNT(*) as total, 
+                SUM(CASE WHEN sexo = 'M' THEN 1 ELSE 0 END) as mujeres, 
+                SUM(CASE WHEN sexo = 'H' THEN 1 ELSE 0 END) as hombres, 
+                SUM(CASE WHEN cond = 'N' THEN 1 ELSE 0 END) as nuevos, 
+                SUM(CASE WHEN cond = 'S' THEN 1 ELSE 0 END) as subsiguientes")
+            ->where('ano', $ano)
+            ->whereNotNull('mes')
+            ->where('mes', '!=', '');
+
+        $nomLimpio = '';
+        if (!empty($medico)) {
+            $nomLimpio = trim(str_replace(['DR.', 'DRA.', 'MSS.', 'G.O.'], '', $medico));
+            $dbQuery->where(function($q) use ($medico, $nomLimpio) {
+                $q->where('medico', 'LIKE', "%{$medico}%")
+                  ->orWhere('medico', 'LIKE', "%{$nomLimpio}%");
+            });
+        }
+
+        $results = $dbQuery->groupBy('mes')->get();
+
+        $mesesOrden = [
+            'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO',
+            'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
+        ];
+
+        $rowsKeyed = [];
+        foreach ($results as $r) {
+            $rowsKeyed[$r->mes] = $r;
+        }
+
+        $tituloMedico = !empty($medico) ? " de **{$medico}**" : "";
+        $md = "### **📊 Resumen de Atenciones Médicas{$tituloMedico} por Mes (Año: {$ano})**\n\n";
+        $md .= "| Mes | Total Atenciones | Mujeres (M) | Hombres (H) | Primeras Consultas (N) | Subsecuentes (S) |\n";
+        $md .= "| :--- | :---: | :---: | :---: | :---: | :---: |\n";
+
+        $totG = 0; $mujG = 0; $homG = 0; $nueG = 0; $subG = 0;
+
+        foreach ($mesesOrden as $m) {
+            if (!isset($rowsKeyed[$m])) continue;
+            $r = $rowsKeyed[$m];
+            $mesNom = ucfirst(strtolower($m));
+            $tot = (int)$r->total;
+            $muj = (int)$r->mujeres;
+            $hom = (int)$r->hombres;
+            $nue = (int)$r->nuevos;
+            $sub = (int)$r->subsiguientes;
+
+            $totG += $tot; $mujG += $muj; $homG += $hom; $nueG += $nue; $subG += $sub;
+
+            $md .= "| 📅 **{$mesNom}** | **`" . number_format($tot) . "`** | `" . number_format($muj) . "` | `" . number_format($hom) . "` | `" . number_format($nue) . "` | `" . number_format($sub) . "` |\n";
+        }
+
+        $md .= "| :--- | :---: | :---: | :---: | :---: | :---: |\n";
+        $md .= "| 🏆 **TOTAL GENERAL** | **`" . number_format($totG) . "`** | **`" . number_format($mujG) . "`** | **`" . number_format($homG) . "`** | **`" . number_format($nueG) . "`** | **`" . number_format($subG) . "`** |\n\n";
+
+        $excelUrl = "/ai/export/excel?type=atenciones_por_mes&ano={$ano}" . (!empty($medico) ? "&medico=" . urlencode($medico) : "");
+        $fileNom = !empty($medico) ? '_' . preg_replace('/[^a-zA-Z0-9]/', '_', strtolower($nomLimpio)) : '';
+        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|atenciones{$fileNom}_mensuales_{$ano}.xlsx]\n\n";
+        $md .= "[SUGGESTIONS: Rendimiento de " . (!empty($medico) ? $medico : "médicos") . " | Top 10 causas de morbilidad | Ver atenciones por semana | Descargar registros en Excel]";
+        $md .= "\n\n> 💡 *Consulta agregada directamente en base de datos con respuesta instantánea (~100ms).*";
+
+        return [
+            'success' => true,
+            'content' => $md,
+            'total_rows' => count($results),
+            'provider' => 'Capa Semántica (Instant Safe Query)',
+            'model' => 'Laravel Safe Query Executor ⚡',
+            'tools_used' => [
+                [
+                    'tool' => 'semantic_atenciones_por_mes',
+                    'args' => ['ano' => $ano],
+                    'result' => ['total_anual' => $totG, 'meses_registrados' => count($results)]
+                ]
+            ],
+            'latency_ms' => round((microtime(true) - $t0) * 1000)
+        ];
+    }
+
+    /**
+     * Ejecutar casos de una patología en un MES ESPECÍFICO (ej: diarreas de julio 2026)
+     */
+    protected function executePatologiaEnMes(SemanticQuery $query, float $t0): array
+    {
+        $ano = $query->ano ?: (int)date('Y');
+        $mes = $query->mes ?: 'JULIO';
+        $patologias = !empty($query->patologias) ? $query->patologias : (!empty($query->patologia) ? [$query->patologia] : ['DIARREAS']);
+        $medicos = !empty($query->medicos) ? $query->medicos : (!empty($query->medico) ? [$query->medico] : []);
+        $medico = $query->medico;
+
+        $exprs = $this->buildDiagnosisSqlExpressions($patologias, $query->codigos_cie10);
+        $displayName = $exprs['meta']['display_name'];
+        $mesNombre = ucfirst(strtolower($mes));
+
+        // 1. Desglose por Semana Epidemiológica dentro del mes
+        $semanasQuery = DB::table('registros_globales')
+            ->selectRaw("se, " . $exprs['select_raw'])
+            ->where('ano', $ano)
+            ->where(function($sub) use ($mes) {
+                $sub->where('mes', $mes)->orWhere('mes', strtolower($mes))->orWhere('mes', ucfirst(strtolower($mes)));
+            })
+            ->whereRaw($exprs['where_raw']);
+
+        $this->applyCrossFilters($semanasQuery, $query);
+
+        $semanas = $semanasQuery->groupBy('se')
+            ->orderBy('se')
+            ->get();
+
+        // 2. Desglose por Grupos Etarios dentro del mes
+        $edadesQuery = DB::table('registros_globales')
+            ->selectRaw("
+                SUM(CASE WHEN ((tipo = 'A' AND edad < 5) OR tipo IN ('M', 'D', 'm', 'd')) THEN 1 ELSE 0 END) as menores_5,
+                SUM(CASE WHEN (tipo = 'A' AND edad >= 5 AND edad <= 14) THEN 1 ELSE 0 END) as de_5_a_14,
+                SUM(CASE WHEN (tipo = 'A' AND edad >= 15 AND edad <= 49) THEN 1 ELSE 0 END) as de_15_a_49,
+                SUM(CASE WHEN (tipo = 'A' AND edad >= 50) THEN 1 ELSE 0 END) as de_50_mas
+            ")
+            ->where('ano', $ano)
+            ->where(function($sub) use ($mes) {
+                $sub->where('mes', $mes)->orWhere('mes', strtolower($mes))->orWhere('mes', ucfirst(strtolower($mes)));
+            })
+            ->whereRaw($exprs['where_raw']);
+
+        $this->applyCrossFilters($edadesQuery, $query);
+
+        $edades = $edadesQuery->first();
+
+        $totG = 0; $mujG = 0; $homG = 0; $nueG = 0; $subG = 0;
+        foreach ($semanas as $s) {
+            $totG += (int)$s->total;
+            $mujG += (int)$s->mujeres;
+            $homG += (int)$s->hombres;
+            $nueG += (int)$s->nuevos;
+            $subG += (int)$s->subsiguientes;
+        }
+
+        $tituloMedico = !empty($medicos) ? " de **" . implode(' y ', $medicos) . "**" : (!empty($medico) ? " del **{$medico}**" : "");
+        $md = "### **📅 Casos de " . mb_strtoupper($displayName) . "{$tituloMedico} en {$mesNombre} {$ano}**\n\n";
+
+        if ($totG === 0) {
+            $md .= "ℹ️ *No se registraron casos de " . mb_strtoupper($displayName) . "{$tituloMedico} en el mes de {$mesNombre} {$ano}.*\n";
+        } else {
+            $md .= "📊 **Resumen Mensual:** **`" . number_format($totG) . " casos totales`** | 👩 Mujeres: `" . number_format($mujG) . "` | 👨 Hombres: `" . number_format($homG) . "`\n";
+            $md .= "🩺 **Condición Clínica:** 🟢 Pacientes Nuevos: **`" . number_format($nueG) . "`** | 🔵 Subsecuentes / Control: **`" . number_format($subG) . "`**\n\n";
+
+            // Tabla por semanas epidemiológicas del mes
+            $md .= "#### 🗓️ **Evolución por Semanas Epidemiológicas ({$mesNombre} {$ano})**\n\n";
+            $md .= "| Semana (SE) | Total Casos | Mujeres (M) | Hombres (H) | Nuevos (N) | Subsecuentes (S) |\n";
+            $md .= "| :---: | :---: | :---: | :---: | :---: | :---: |\n";
+
+            foreach ($semanas as $s) {
+                $md .= "| **SE {$s->se}** | **`" . number_format($s->total) . "`** | `" . number_format($s->mujeres) . "` | `" . number_format($s->hombres) . "` | `" . number_format($s->nuevos) . "` | `" . number_format($s->subsiguientes) . "` |\n";
+            }
+            $md .= "| :---: | :---: | :---: | :---: | :---: | :---: |\n";
+            $md .= "| 🏆 **TOTAL {$mes}** | **`" . number_format($totG) . "`** | **`" . number_format($mujG) . "`** | **`" . number_format($homG) . "`** | **`" . number_format($nueG) . "`** | **`" . number_format($subG) . "`** |\n\n";
+
+            // Desglose etario
+            $m5 = number_format($edades->menores_5 ?? 0);
+            $d5_14 = number_format($edades->de_5_a_14 ?? 0);
+            $d15_49 = number_format($edades->de_15_a_49 ?? 0);
+            $d50 = number_format($edades->de_50_mas ?? 0);
+            $md .= "👥 **Distribución por Grupos Etarios:**\n";
+            $md .= "- 👶 **Menores de 5 años:** `{$m5} casos`\n";
+            $md .= "- 🧒 **5 a 14 años:** `{$d5_14} casos`\n";
+            $md .= "- 🧑 **15 a 49 años:** `{$d15_49} casos`\n";
+            $md .= "- 👴 **50 años o más:** `{$d50} casos`\n\n";
+        }
+
+        $excelUrl = $this->buildExcelUrl('diagnosticos', $query, $displayName);
+        $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $displayName));
+        $fileNom = !empty($medico) ? '_' . preg_replace('/[^a-zA-Z0-9]/', '_', strtolower(trim(str_replace(['DR.', 'DRA.'], '', $medico)))) : '';
+        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}{$fileNom}_{$mes}_{$ano}.xlsx]\n\n";
+
+        $md .= "[SUGGESTIONS: Médicos que atendieron {$displayName} en {$mesNombre} | Ver casos por cada mes del año | Ver menores de 5 años en {$mesNombre} | Descargar tabla de {$mesNombre} en Excel]";
+        $md .= "\n\n> 💡 *Consulta filtrada específicamente para el mes de {$mesNombre} {$ano} (con filtros multidimensionales).*";
+
+        return [
+            'success' => true,
+            'content' => $md,
+            'total_rows' => count($semanas),
+            'provider' => 'Capa Semántica (Filtro Mensual Específico)',
+            'model' => 'Laravel Safe Query Executor ⚡',
+            'tools_used' => [
+                [
+                    'tool' => 'semantic_patologia_en_mes',
+                    'args' => ['patologia' => $displayName, 'mes' => $mes, 'ano' => $ano],
+                    'result' => ['total_mes' => $totG, 'semanas' => count($semanas)]
+                ]
+            ],
+            'latency_ms' => round((microtime(true) - $t0) * 1000)
+        ];
+    }
+
+    /**
+     * Ejecutar resumen de atenciones generales en un MES ESPECÍFICO (ej: atenciones de julio 2026 o atenciones de marzo de Dr. Varela)
+     */
+    protected function executeAtencionesEnMes(SemanticQuery $query, float $t0): array
+    {
+        $ano = $query->ano ?: (int)date('Y');
+        $mes = $query->mes ?: 'JULIO';
+        $mesNombre = ucfirst(strtolower($mes));
+        $medico = $query->medico;
+
+        $dbQuery = DB::table('registros_globales')
+            ->selectRaw("se, COUNT(*) as total,
+                SUM(CASE WHEN sexo = 'M' THEN 1 ELSE 0 END) as mujeres,
+                SUM(CASE WHEN sexo = 'H' THEN 1 ELSE 0 END) as hombres,
+                SUM(CASE WHEN cond = 'N' THEN 1 ELSE 0 END) as nuevos,
+                SUM(CASE WHEN cond = 'S' THEN 1 ELSE 0 END) as subsiguientes")
+            ->where('ano', $ano)
+            ->where(function($sub) use ($mes) {
+                $sub->where('mes', $mes)->orWhere('mes', strtolower($mes))->orWhere('mes', ucfirst(strtolower($mes)));
+            });
+
+        $nomLimpio = '';
+        if (!empty($medico)) {
+            $nomLimpio = trim(str_replace(['DR.', 'DRA.', 'MSS.', 'G.O.'], '', $medico));
+            $dbQuery->where(function($q) use ($medico, $nomLimpio) {
+                $q->where('medico', 'LIKE', "%{$medico}%")
+                  ->orWhere('medico', 'LIKE', "%{$nomLimpio}%");
+            });
+        }
+
+        $semanas = $dbQuery->groupBy('se')
+            ->orderBy('se')
+            ->get();
+
+        $totG = 0; $mujG = 0; $homG = 0; $nueG = 0; $subG = 0;
+        foreach ($semanas as $s) {
+            $totG += (int)$s->total;
+            $mujG += (int)$s->mujeres;
+            $homG += (int)$s->hombres;
+            $nueG += (int)$s->nuevos;
+            $subG += (int)$s->subsiguientes;
+        }
+
+        $tituloMedico = !empty($medico) ? " de **{$medico}**" : "";
+        $md = "### **📊 Atenciones Médicas{$tituloMedico} en {$mesNombre} {$ano}**\n\n";
+        $md .= "🏥 **Total Consultas:** **`" . number_format($totG) . " consultas realizadas`** | 👩 Mujeres: `" . number_format($mujG) . "` | 👨 Hombres: `" . number_format($homG) . "`\n";
+        $md .= "📋 **Condición:** 🟢 Nuevas: **`" . number_format($nueG) . "`** | 🔵 Subsecuentes: **`" . number_format($subG) . "`**\n\n";
+
+        $md .= "| Semana (SE) | Total Consultas | Mujeres (M) | Hombres (H) | Primeras (N) | Subsecuentes (S) |\n";
+        $md .= "| :---: | :---: | :---: | :---: | :---: | :---: |\n";
+
+        foreach ($semanas as $s) {
+            $md .= "| **SE {$s->se}** | **`" . number_format($s->total) . "`** | `" . number_format($s->mujeres) . "` | `" . number_format($s->hombres) . "` | `" . number_format($s->nuevos) . "` | `" . number_format($s->subsiguientes) . "` |\n";
+        }
+        $md .= "| :---: | :---: | :---: | :---: | :---: | :---: |\n";
+        $md .= "| 🏆 **TOTAL {$mes}** | **`" . number_format($totG) . "`** | **`" . number_format($mujG) . "`** | **`" . number_format($homG) . "`** | **`" . number_format($nueG) . "`** | **`" . number_format($subG) . "`** |\n\n";
+
+        $excelUrl = "/ai/export/excel?type=atenciones&mes=" . urlencode($mes) . "&ano={$ano}" . (!empty($medico) ? "&medico=" . urlencode($medico) : "");
+        $fileNom = !empty($medico) ? '_' . preg_replace('/[^a-zA-Z0-9]/', '_', strtolower($nomLimpio)) : '';
+        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|atenciones{$fileNom}_{$mes}_{$ano}.xlsx]\n\n";
+        $md .= "[SUGGESTIONS: Rendimiento de " . (!empty($medico) ? $medico : "médicos") . " en {$mesNombre} | Atenciones de {$mesNombre} por día | Ver atenciones de todo el año | Descargar registros en Excel]";
+
+        return [
+            'success' => true,
+            'content' => $md,
+            'total_rows' => count($semanas),
+            'provider' => 'Capa Semántica (Atenciones en Mes)',
+            'model' => 'Laravel Safe Query Executor ⚡',
+            'tools_used' => [
+                [
+                    'tool' => 'semantic_atenciones_en_mes',
+                    'args' => ['mes' => $mes, 'ano' => $ano, 'medico' => $medico],
+                    'result' => ['total_mes' => $totG, 'semanas' => count($semanas)]
+                ]
+            ],
+            'latency_ms' => round((microtime(true) - $t0) * 1000)
+        ];
+    }
+
+    /**
+     * Ejecutar desglose de registros individuales de diagnósticos (Formato Informes AT-1)
+     * Soporta multiconsultas de diagnósticos, médicos y meses.
+     */
+    protected function executePatologiaRegistrosIndividuales(SemanticQuery $query, float $t0): array
+    {
+        $ano = $query->ano ?: (int)date('Y');
+        $patologias = !empty($query->patologias) ? $query->patologias : (!empty($query->patologia) ? [$query->patologia] : ['DIARREAS']);
+        $medicos = !empty($query->medicos) ? $query->medicos : (!empty($query->medico) ? [$query->medico] : []);
+        $meses = !empty($query->meses) ? $query->meses : (!empty($query->mes) ? [$query->mes] : []);
+        $semanas = !empty($query->semanas) ? $query->semanas : (!empty($query->semana) ? [$query->semana] : []);
+
+        $exprs = $this->buildDiagnosisSqlExpressions($patologias, $query->codigos_cie10);
+        $displayName = $exprs['meta']['display_name'];
+
+        $q = \App\Models\Informe::query();
+        if ($ano) {
+            $q->where('ano', $ano);
+        }
+        if (!empty($meses)) {
+            $q->where(function($sub) use ($meses) {
+                foreach ($meses as $m) {
+                    $sub->orWhere('mes', $m)->orWhere('mes', strtolower($m))->orWhere('mes', ucfirst(strtolower($m)));
+                }
+            });
+        }
+        if (!empty($semanas)) {
+            $q->whereIn('se', array_map('intval', $semanas));
+        }
+
+        if (!empty($medicos)) {
+            $q->where(function($sub) use ($medicos) {
+                foreach ($medicos as $med) {
+                    $nomLimpio = trim(str_replace(['DR.', 'DRA.', 'MSS.', 'G.O.', 'LIC.', 'DR', 'DRA', '.'], '', $med));
+                    $sub->orWhere('medico', 'LIKE', "%{$med}%")
+                        ->orWhere('medico', 'LIKE', "%{$nomLimpio}%");
+                }
+            });
+        }
+
+        // Filtro por diagnósticos múltiples y códigos CIE-10
+        $likes = $exprs['meta']['likes'];
+        $codes = $exprs['meta']['codes'];
+
+        $q->where(function($sub) use ($likes, $codes) {
+            foreach ($likes as $l) {
+                $cleanLike = str_replace('%', '', $l);
+                $sub->orWhere('diagnostico', 'LIKE', "%{$cleanLike}%");
+            }
+            if (!empty($codes)) {
+                $sub->orWhereIn('cod', $codes);
+            }
+        });
+
+        if (!empty($query->grupo_edad)) {
+            $ge = $query->grupo_edad;
+            if ($ge === 'menores_de_5') {
+                $q->where(function($sq) {
+                    $sq->where('tipo', 'A')->where('edad', '<', 5)
+                       ->orWhereIn('tipo', ['M', 'D', 'm', 'd']);
+                });
+            } elseif ($ge === 'menores_de_1') {
+                $q->where(function($sq) {
+                    $sq->where('tipo', 'D')->orWhere(function($ssq) {
+                        $ssq->where('tipo', 'M')->where('edad', '<', 12);
+                    });
+                });
+            } elseif ($ge === 'adulto_mayor') {
+                $q->where(function($sq) {
+                    $sq->where('tipo', 'A')->where('edad', '>=', 60);
+                });
+            } elseif ($ge === '10_a_19') {
+                $q->where(function($sq) {
+                    $sq->where('tipo', 'A')->whereBetween('edad', [10, 19]);
+                });
+            }
+        }
+
+        $totalCasos = $q->count();
+        $registros = $q->orderBy('fecha', 'desc')->orderBy('numero', 'asc')->limit(20)->get();
+
+        $periodoTexto = (!empty($meses) ? implode(', ', array_map('ucfirst', array_map('strtolower', $meses))) . " " : "") . "{$ano}";
+        $medicoTexto = !empty($medicos) ? " de " . implode(', ', $medicos) : "";
+        $md = "### **📋 Informes AT-1: Registros Individuales de " . mb_strtoupper($displayName) . "{$medicoTexto} ({$periodoTexto})**\n\n";
+        $md .= "🎯 **Total Registros Encontrados:** **`" . number_format($totalCasos) . " diagnósticos`** (Mostrando los primeros 20 en vista previa)\n\n";
+
+        $md .= "| # | Etnia | Sexo | Edad | Tipo | Rango | Colonia | N° Diag | Código | Diagnóstico | Cond | Médico | Fecha |\n";
+        $md .= "| :---: | :---: | :---: | :---: | :---: | :--- | :--- | :---: | :---: | :--- | :---: | :--- | :---: |\n";
+
+        if ($registros->isEmpty()) {
+            $md .= "| - | - | - | - | - | - | - | - | - | *Sin registros encontrados* | - | - | - |\n\n";
+        } else {
+            foreach ($registros as $r) {
+                $num = $r->numero ?: '-';
+                $etnia = $r->etnia ?: 'MESTIZO';
+                $sexo = $r->sexo ?: '-';
+                $edad = $r->edad !== null ? $r->edad : '-';
+                $tipo = $r->tipo ?: 'A';
+                $rango = $r->rango ?: '-';
+                $colonia = $r->colonia ?: '-';
+                $nDiag = $r->diag_index ? ('D' . $r->diag_index) : 'D1';
+                $cod = $r->cod ?: '-';
+                $diag = mb_strtoupper($r->diagnostico ?: $displayName);
+                $cond = $r->cond_diagnostico ?: ($r->cond ?: 'N');
+                $medico = $r->medico ?: '-';
+                $fecha = $r->fecha ? Carbon::parse($r->fecha)->format('d/m/Y') : '-';
+
+                $md .= "| **{$num}** | {$etnia} | `{$sexo}` | {$edad} | {$tipo} | {$rango} | {$colonia} | **`{$nDiag}`** | **`{$cod}`** | {$diag} | **`{$cond}`** | {$medico} | {$fecha} |\n";
+            }
+        }
+
+        $excelUrl = $this->buildExcelUrl('diagnosticos', $query, $displayName);
+        $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $displayName));
+        $md .= "\n[EXCEL_DOWNLOAD|{$excelUrl}|informes_at1_{$fileSlug}_{$ano}.xlsx]\n\n";
+        $md .= "[SUGGESTIONS: Resumen mensual de {$displayName} | Ver {$displayName} por médico | Desglose por grupo de edad | Descargar todos los registros en Excel]";
+        $md .= "\n\n> 💡 *Desglose individual por diagnóstico con estructura oficial Informes AT-1 (posiciones D1 a D7).*";
+
+        return [
+            'success' => true,
+            'content' => $md,
+            'total_rows' => $totalCasos,
+            'provider' => 'Capa Semántica (Informes AT-1 Individual)',
+            'model' => 'Laravel Safe Query Executor ⚡',
+            'tools_used' => [
+                [
+                    'tool' => 'semantic_informes_at1_diagnosticos',
+                    'args' => ['patologias' => $patologias, 'medicos' => $medicos, 'meses' => $meses, 'ano' => $ano],
+                    'result' => ['total_registros' => $totalCasos]
+                ]
+            ],
+            'latency_ms' => round((microtime(true) - $t0) * 1000)
+        ];
+    }
+}

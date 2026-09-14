@@ -87,6 +87,10 @@
                   <i class="bi bi-question-circle text-warning"></i>
                   <span>¿Cómo se calcula la proporción de primeras consultas vs subsecuentes?</span>
                 </div>
+                <div class="ai-suggestion-chip" style="border: 1px solid rgba(139, 92, 246, 0.4); background: rgba(139, 92, 246, 0.08);" onclick="window.enviarSugerenciaIA('entrenar')">
+                  <i class="bi bi-cpu-fill text-primary"></i>
+                  <span class="fw-bold">🧪 Modo Entrenamiento Semántico ('entrenar')</span>
+                </div>
               </div>
             </div>
           </div>
@@ -459,6 +463,466 @@
     });
   }
 
+  // ── Renderizador y Lógica del Estudio de Entrenamiento Semántico (Select2 Universal) ──
+  window.studioCatalogs = window.studioCatalogs || {};
+  window.studioStates = window.studioStates || {};
+
+  function buildTrainingStudioHtml(config, studioId) {
+    const patologias = config.patologias || [];
+    const medicos = config.medicos || [];
+    const colonias = config.colonias || [];
+    const meses = config.meses || [];
+    const anos = config.anos || [2024, 2025, 2026, 2027];
+    const semanas = config.semanas || Array.from({length: 52}, (_, i) => i + 1);
+    const gruposEdad = config.grupos_edad || [];
+    const condiciones = config.condiciones || [
+      { key: 'N', label: 'Nuevos (N)' },
+      { key: 'S', label: 'Subsiguientes (S)' }
+    ];
+    const sexos = config.sexos || [
+      { key: 'M', label: 'Femenino / Mujeres (M)' },
+      { key: 'H', label: 'Masculino / Hombres (H)' }
+    ];
+
+    // Registrar catálogos en memoria para este studioId
+    window.studioCatalogs[studioId] = {
+      patologia: patologias.map(p => ({ val: p.nombre, label: p.display || p.nombre, codigo: p.codigo || '' })),
+      medico: medicos.map(m => ({ val: m.nombre, label: `${m.nombre} (${m.jornada || 'General'})` })),
+      mes: meses.map(m => ({ val: m, label: m })),
+      ano: anos.map(a => ({ val: a.toString(), label: a.toString() })),
+      semana: semanas.map(s => ({ val: s.toString(), label: `Semana ${s}` })),
+      colonia: colonias.map(c => ({ val: c.nombre, label: c.nombre })),
+      grupo_edad: gruposEdad.map(g => ({ val: g.key, label: g.label })),
+      condicion: condiciones.filter(c => c.key).map(c => ({ val: c.key, label: c.label })),
+      sexo: sexos.filter(s => s.key).map(s => ({ val: s.key, label: s.label }))
+    };
+
+    // Estado inicial por defecto
+    window.studioStates[studioId] = {
+      patologia: [{ val: 'DIARREAS', label: 'Diarreas', codigo: '4' }],
+      medico: [],
+      mes: [{ val: 'FEBRERO', label: 'FEBRERO' }],
+      ano: [{ val: '2026', label: '2026' }],
+      semana: [],
+      colonia: [],
+      grupo_edad: [],
+      condicion: [],
+      sexo: [],
+      desglose_por_edad: true,
+      formato: 'informes_at1'
+    };
+
+    function renderFieldHtml(fieldKey, iconClass, label, placeholder) {
+      return `
+        <div class="ai-training-field" data-field="${fieldKey}">
+          <label><i class="${iconClass}"></i> ${escapeHtml(label)}</label>
+          <div class="ai-searchable-multiselect" id="ms-${escapeHtml(studioId)}-${fieldKey}">
+            <div class="ai-ms-control" onclick="window.toggleMsDropdown(event, '${escapeHtml(studioId)}', '${fieldKey}')">
+              <div class="ai-ms-tags-container" id="tags-${escapeHtml(studioId)}-${fieldKey}"></div>
+              <input type="text" 
+                     class="ai-ms-input" 
+                     id="inp-${escapeHtml(studioId)}-${fieldKey}"
+                     placeholder="${escapeHtml(placeholder)}" 
+                     oninput="window.filterMsOptions('${escapeHtml(studioId)}', '${fieldKey}', this.value)" 
+                     onfocus="window.openMsDropdown('${escapeHtml(studioId)}', '${fieldKey}')" 
+                     onclick="event.stopPropagation()" />
+              <i class="bi bi-chevron-down ai-ms-arrow"></i>
+            </div>
+            <div class="ai-ms-dropdown" id="dd-${escapeHtml(studioId)}-${fieldKey}" style="display:none;" onclick="event.stopPropagation()">
+              <div class="ai-ms-options-list" id="list-${escapeHtml(studioId)}-${fieldKey}"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="ai-training-card my-3 shadow" id="${escapeHtml(studioId)}">
+        <div class="ai-training-header">
+          <div class="ai-training-title">
+            <i class="bi bi-cpu-fill text-primary" style="font-size:1.2rem;"></i>
+            <span>Estudio de Entrenamiento Semántico</span>
+          </div>
+          <span class="ai-training-badge">IA Learning Studio Multiconsultas</span>
+        </div>
+        <div class="ai-training-desc">
+          Todos los campos cuentan con <strong>buscador tipo Select2 y multiselección</strong>. Escribe o selecciona múltiples variables para entrenar consultas compuestas en tiempo real:
+        </div>
+
+        <div class="ai-training-grid">
+          ${renderFieldHtml('patologia', 'bi bi-virus text-danger', 'Patologías / Diagnósticos (Multi)', '🔍 Buscar o seleccionar diagnósticos...')}
+          ${renderFieldHtml('medico', 'bi bi-person-badge text-info', 'Médicos Tratantes (Multi)', '🔍 Buscar o seleccionar médicos...')}
+          ${renderFieldHtml('mes', 'bi bi-calendar3 text-warning', 'Meses de Consulta (Multi)', '🔍 Buscar o seleccionar meses...')}
+          ${renderFieldHtml('ano', 'bi bi-calendar-event text-secondary', 'Años (Multi)', '🔍 Seleccionar años...')}
+          ${renderFieldHtml('semana', 'bi bi-clock-history text-primary', 'Semanas Epidemiológicas (Multi)', '🔍 Buscar semana (1-52)...')}
+          ${renderFieldHtml('colonia', 'bi bi-geo-alt-fill text-success', 'Colonias / Sectores (Multi)', '🔍 Buscar o seleccionar colonias...')}
+          ${renderFieldHtml('grupo_edad', 'bi bi-people text-success', 'Filtro Grupos de Edad (Multi)', '🔍 Seleccionar grupos de edad...')}
+          ${renderFieldHtml('condicion', 'bi bi-shield-check text-warning', 'Condición N/S (Multi)', '🔍 Nuevos / Subsiguientes...')}
+          ${renderFieldHtml('sexo', 'bi bi-gender-ambiguous text-danger', 'Sexo M/H (Multi)', '🔍 Mujeres / Hombres...')}
+
+          <!-- Desglose por Edad -->
+          <div class="ai-training-field">
+            <label><i class="bi bi-bar-chart-steps text-info"></i> ¿Desglose por Rangos de Edad?</label>
+            <select class="ai-training-select ts-desglose-edad" onchange="window.onSettingChange('${escapeHtml(studioId)}', 'desglose_por_edad', this.value === 'true')">
+              <option value="false">No - Agrupado Normal</option>
+              <option value="true" selected>Sí - Desglosar por Rangos Etarios</option>
+            </select>
+          </div>
+
+          <!-- Formato de Salida -->
+          <div class="ai-training-field">
+            <label><i class="bi bi-file-earmark-spreadsheet text-success"></i> Formato de Salida</label>
+            <select class="ai-training-select ts-formato" onchange="window.onSettingChange('${escapeHtml(studioId)}', 'formato', this.value)">
+              <option value="informes_at1" selected>Registros Individuales (Desglose AT-1)</option>
+              <option value="tabla">Tabla Resumen Agrupada</option>
+              <option value="grafico">Gráfico Estadístico (ApexCharts)</option>
+              <option value="excel">Exportación Directa a Excel (.xlsx)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ai-training-prompt-section">
+          <label class="d-flex align-items-center gap-1 mb-1 fw-bold" style="font-size:0.78rem; color:var(--text-secondary);">
+            <i class="bi bi-chat-left-quote-fill text-primary"></i>
+            <span>Frase / Pregunta de Entrenamiento (¿Cómo lo preguntaría el usuario?):</span>
+          </label>
+          <input type="text" 
+                 class="ai-training-input ts-prompt-input" 
+                 placeholder="Ej: diarreas y neumonias de la dra sosa y el dr varela en enero y febrero 2026 con rangos de edad" 
+                 oninput="this.removeAttribute('data-auto-generated')" />
+        </div>
+
+        <div class="mb-2">
+          <label class="d-flex align-items-center gap-1 mb-1 fw-bold" style="font-size:0.75rem; color:var(--text-muted);">
+            <i class="bi bi-code-slash text-info"></i>
+            <span>Previsualización de Consulta Semántica (JSON en Vivo):</span>
+          </label>
+          <pre class="ai-training-json-preview"><code class="ts-json-code">{\n  "cargando": "esperando seleccion..."\n}</code></pre>
+        </div>
+
+        <div class="ai-training-actions">
+          <button type="button" class="btn-training-test" onclick="window.probarConsultaEntrenada('${escapeHtml(studioId)}')">
+            <i class="bi bi-play-fill"></i> Probar Consulta en Vivo
+          </button>
+          <button type="button" class="btn-training-save" onclick="window.guardarEntrenamientoSemantico('${escapeHtml(studioId)}')">
+            <i class="bi bi-floppy-fill"></i> Guardar y Entrenar IA
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function initAllTrainingStudios(container) {
+    if (!container) return;
+    const studios = container.querySelectorAll('.ai-training-card');
+    studios.forEach(s => {
+      if (s.id) {
+        window.renderAllStudioFields(s.id);
+        window.actualizarPreviewEntrenamiento(s.id);
+      }
+    });
+  }
+
+  window.renderAllStudioFields = function(studioId) {
+    const state = window.studioStates[studioId];
+    if (!state) return;
+    const fields = ['patologia', 'medico', 'mes', 'ano', 'semana', 'colonia', 'grupo_edad', 'condicion', 'sexo'];
+    fields.forEach(f => {
+      window.renderMsTags(studioId, f);
+    });
+  };
+
+  window.renderMsTags = function(studioId, fieldKey) {
+    const state = window.studioStates[studioId];
+    if (!state) return;
+    const container = document.getElementById(`tags-${studioId}-${fieldKey}`);
+    if (!container) return;
+
+    const items = state[fieldKey] || [];
+    container.innerHTML = '';
+
+    items.forEach(item => {
+      const chip = document.createElement('span');
+      chip.className = `ai-chip-pill chip-${fieldKey.substring(0, 3)}`;
+      chip.setAttribute('data-val', item.val);
+      chip.innerHTML = `<span>${escapeHtml(item.label || item.val)}</span><i class="bi bi-x-circle-fill ai-chip-remove" onclick="window.removerMsChip('${escapeHtml(studioId)}', '${fieldKey}', '${escapeHtml(item.val)}', event)"></i>`;
+      container.appendChild(chip);
+    });
+  };
+
+  window.openMsDropdown = function(studioId, fieldKey) {
+    window.closeAllMsDropdowns();
+    const ctrl = document.querySelector(`#ms-${studioId}-${fieldKey} .ai-ms-control`);
+    const dd = document.getElementById(`dd-${studioId}-${fieldKey}`);
+    if (ctrl) ctrl.classList.add('is-open');
+    if (dd) {
+      dd.style.display = 'block';
+      const inp = document.getElementById(`inp-${studioId}-${fieldKey}`);
+      window.renderMsDropdownList(studioId, fieldKey, inp ? inp.value : '');
+    }
+  };
+
+  window.toggleMsDropdown = function(event, studioId, fieldKey) {
+    event.stopPropagation();
+    const dd = document.getElementById(`dd-${studioId}-${fieldKey}`);
+    if (dd && dd.style.display !== 'none') {
+      window.closeAllMsDropdowns();
+    } else {
+      window.openMsDropdown(studioId, fieldKey);
+      const inp = document.getElementById(`inp-${studioId}-${fieldKey}`);
+      if (inp) inp.focus();
+    }
+  };
+
+  window.closeAllMsDropdowns = function() {
+    document.querySelectorAll('.ai-ms-dropdown').forEach(d => d.style.display = 'none');
+    document.querySelectorAll('.ai-ms-control').forEach(c => c.classList.remove('is-open'));
+  };
+
+  window.filterMsOptions = function(studioId, fieldKey, query) {
+    window.openMsDropdown(studioId, fieldKey);
+    window.renderMsDropdownList(studioId, fieldKey, query);
+  };
+
+  window.renderMsDropdownList = function(studioId, fieldKey, query) {
+    const listEl = document.getElementById(`list-${studioId}-${fieldKey}`);
+    if (!listEl) return;
+
+    const catalogs = window.studioCatalogs[studioId] || {};
+    const allOptions = catalogs[fieldKey] || [];
+    const state = window.studioStates[studioId] || {};
+    const selectedItems = state[fieldKey] || [];
+    const selectedVals = selectedItems.map(i => i.val);
+
+    const cleanQuery = (query || '').toLowerCase().trim();
+    const filtered = allOptions.filter(opt => {
+      if (!cleanQuery) return true;
+      return (opt.label || opt.val).toLowerCase().includes(cleanQuery);
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div class="ai-ms-empty">No se encontraron opciones para "${escapeHtml(cleanQuery)}"</div>`;
+      return;
+    }
+
+    let html = '';
+    filtered.forEach(opt => {
+      const isSel = selectedVals.includes(opt.val);
+      const selClass = isSel ? 'is-selected' : '';
+      const checkHtml = isSel ? '<i class="bi bi-check-lg ai-ms-option-check"></i>' : '';
+      const safeLabel = escapeHtml(opt.label || opt.val);
+      const safeVal = escapeHtml(opt.val);
+      const safeCod = escapeHtml(opt.codigo || '');
+      html += `
+        <div class="ai-ms-option ${selClass}" onclick="window.toggleMsItem('${escapeHtml(studioId)}', '${fieldKey}', '${safeVal}', '${safeLabel}', '${safeCod}')">
+          <span>${safeLabel}</span>
+          ${checkHtml}
+        </div>
+      `;
+    });
+
+    listEl.innerHTML = html;
+  };
+
+  window.toggleMsItem = function(studioId, fieldKey, val, label, codigo) {
+    const state = window.studioStates[studioId];
+    if (!state) return;
+
+    const existingIdx = (state[fieldKey] || []).findIndex(i => i.val === val);
+    if (existingIdx >= 0) {
+      state[fieldKey].splice(existingIdx, 1);
+    } else {
+      if (!state[fieldKey]) state[fieldKey] = [];
+      state[fieldKey].push({ val: val, label: label || val, codigo: codigo || '' });
+    }
+
+    window.renderMsTags(studioId, fieldKey);
+    const inp = document.getElementById(`inp-${studioId}-${fieldKey}`);
+    if (inp) {
+      window.renderMsDropdownList(studioId, fieldKey, inp.value);
+    }
+    window.actualizarPreviewEntrenamiento(studioId);
+  };
+
+  window.removerMsChip = function(studioId, fieldKey, val, event) {
+    if (event) event.stopPropagation();
+    const state = window.studioStates[studioId];
+    if (!state || !state[fieldKey]) return;
+
+    const idx = state[fieldKey].findIndex(i => i.val === val);
+    if (idx >= 0) {
+      state[fieldKey].splice(idx, 1);
+      window.renderMsTags(studioId, fieldKey);
+      window.actualizarPreviewEntrenamiento(studioId);
+    }
+  };
+
+  window.onSettingChange = function(studioId, settingKey, val) {
+    const state = window.studioStates[studioId];
+    if (!state) return;
+    state[settingKey] = val;
+    window.actualizarPreviewEntrenamiento(studioId);
+  };
+
+  window.actualizarPreviewEntrenamiento = function(studioId) {
+    const card = document.getElementById(studioId);
+    if (!card) return;
+
+    const state = window.studioStates[studioId];
+    if (!state) return;
+
+    const promptEl = card.querySelector('.ts-prompt-input');
+    const jsonPreviewEl = card.querySelector('.ts-json-code');
+
+    const patologias = (state.patologia || []).map(i => i.val);
+    const codigosCie10 = (state.patologia || []).map(i => i.codigo).filter(Boolean);
+    const medicos = (state.medico || []).map(i => i.val);
+    const meses = (state.mes || []).map(i => i.val);
+    const anos = (state.ano || []).map(i => parseInt(i.val)).filter(Boolean);
+    const semanas = (state.semana || []).map(i => parseInt(i.val)).filter(Boolean);
+    const colonias = (state.colonia || []).map(i => i.val);
+    const gruposEdad = (state.grupo_edad || []).map(i => i.val);
+    const condiciones = (state.condicion || []).map(i => i.val);
+    const sexos = (state.sexo || []).map(i => i.val);
+
+    const formato = state.formato || 'informes_at1';
+    const desglosePorEdad = state.desglose_por_edad !== false;
+
+    const sq = {
+      intencion: formato === 'informes_at1' ? 'patologia_registros_individuales' : (semanas.length > 0 ? 'patologia_por_semana' : 'patologia_por_mes'),
+      patologias: patologias.length > 0 ? patologias : null,
+      patologia: patologias.length > 0 ? patologias[0] : null,
+      codigos_cie10: codigosCie10.length > 0 ? codigosCie10 : null,
+      codigo_cie10: codigosCie10.length > 0 ? codigosCie10[0] : null,
+      medicos: medicos.length > 0 ? medicos : null,
+      medico: medicos.length > 0 ? medicos[0] : null,
+      meses: meses.length > 0 ? meses : null,
+      mes: meses.length > 0 ? meses[0] : null,
+      anos: anos.length > 0 ? anos : [2026],
+      ano: anos.length > 0 ? anos[0] : 2026,
+      semanas: semanas.length > 0 ? semanas : null,
+      semana: semanas.length > 0 ? semanas[0] : null,
+      colonias: colonias.length > 0 ? colonias : null,
+      colonia: colonias.length > 0 ? colonias[0] : null,
+      grupos_edad: gruposEdad.length > 0 ? gruposEdad : null,
+      grupo_edad: gruposEdad.length > 0 ? gruposEdad[0] : null,
+      desglose_por_edad: desglosePorEdad,
+      condiciones: condiciones.length > 0 ? condiciones : null,
+      condicion: condiciones.length > 0 ? condiciones[0] : null,
+      sexos: sexos.length > 0 ? sexos : null,
+      sexo: sexos.length > 0 ? sexos[0] : null,
+      formato: formato
+    };
+
+    if (jsonPreviewEl) {
+      jsonPreviewEl.textContent = JSON.stringify(sq, null, 2);
+    }
+
+    // Auto-generar sugerencia en el prompt si no tiene texto manual
+    if (promptEl && (!promptEl.value || promptEl.getAttribute('data-auto-generated') === 'true')) {
+      const parts = [];
+      if (patologias.length > 0) parts.push(patologias.join(' y ').toLowerCase());
+      if (medicos.length > 0) parts.push('del ' + medicos.join(' y '));
+      if (colonias.length > 0) parts.push('en la colonia ' + colonias.join(' y '));
+      if (semanas.length > 0) parts.push('semana ' + semanas.join(' y '));
+      else if (meses.length > 0) parts.push('en ' + meses.join(' y ').toLowerCase());
+      if (anos.length > 0) parts.push(anos.join(' y '));
+      if (gruposEdad.length > 0) parts.push('en ' + gruposEdad.join(' y '));
+      if (desglosePorEdad) parts.push('con rangos de edad');
+      if (formato === 'informes_at1') parts.push('registros individuales');
+
+      const suggestedPrompt = parts.join(' ');
+      promptEl.value = suggestedPrompt;
+      promptEl.setAttribute('data-auto-generated', 'true');
+    }
+  };
+
+  // Cerrar dropdowns de multiselect al hacer clic afuera
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('.ai-searchable-multiselect')) {
+      window.closeAllMsDropdowns();
+    }
+  });
+
+  window.guardarEntrenamientoSemantico = function(studioId) {
+    const card = document.getElementById(studioId);
+    if (!card) return;
+
+    const promptEl = card.querySelector('.ts-prompt-input');
+    const jsonPreviewEl = card.querySelector('.ts-json-code');
+    const btnSave = card.querySelector('.btn-training-save');
+
+    const promptText = promptEl ? promptEl.value.trim() : '';
+    if (!promptText) {
+      alert('Por favor escribe o ajusta la frase/pregunta de entrenamiento.');
+      if (promptEl) promptEl.focus();
+      return;
+    }
+
+    let semanticQueryObj = {};
+    try {
+      semanticQueryObj = JSON.parse(jsonPreviewEl.textContent);
+    } catch (e) {
+      alert('Error al leer el JSON estructurado.');
+      return;
+    }
+
+    if (btnSave) {
+      btnSave.disabled = true;
+      btnSave.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> Guardando...';
+    }
+
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
+    fetch('{{ route("ai.v2.training_save") }}', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: JSON.stringify({
+        prompt: promptText,
+        semantic_query: semanticQueryObj
+      })
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (btnSave) {
+        btnSave.disabled = false;
+        btnSave.innerHTML = '<i class="bi bi-check-circle-fill"></i> ¡Regla Aprendida!';
+        btnSave.classList.remove('btn-training-save');
+        btnSave.classList.add('btn', 'btn-sm', 'btn-success');
+      }
+      alert('✅ ' + (data.message || 'Regla de entrenamiento semántico guardada con éxito en el modelo.'));
+    })
+    .catch(err => {
+      console.error('Error al guardar regla:', err);
+      if (btnSave) {
+        btnSave.disabled = false;
+        btnSave.innerHTML = '<i class="bi bi-floppy-fill"></i> Guardar y Entrenar IA';
+      }
+      alert('Error al conectar con el servidor para guardar la regla.');
+    });
+  };
+
+  window.probarConsultaEntrenada = function(studioId) {
+    const card = document.getElementById(studioId);
+    if (!card) return;
+    const promptEl = card.querySelector('.ts-prompt-input');
+    const promptText = promptEl ? promptEl.value.trim() : '';
+    if (!promptText) return;
+
+    const chatInput = document.getElementById('aiChatInput');
+    if (chatInput) {
+      chatInput.value = promptText;
+      const form = document.getElementById('aiChatForm');
+      if (form) {
+        form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      }
+    }
+  };
+
   // ── Adaptador de Tema Oscuro/Claro para Gráficos en Tiempo Real ──
   function initThemeObserver() {
     const observer = new MutationObserver(() => {
@@ -698,7 +1162,10 @@
 
     container.appendChild(msgEl);
     if (!isUser) {
-      setTimeout(() => renderAllApexCharts(msgEl), 60);
+      setTimeout(() => {
+        renderAllApexCharts(msgEl);
+        initAllTrainingStudios(msgEl);
+      }, 60);
     }
     scrollAlFinal();
   }
@@ -760,10 +1227,13 @@
 
     const contentBox = msgEl.querySelector('.ai-msg-content');
 
-    // Si tiene tablas o gráficos, renderizar directo con entrada suave para no romper el layout
-    if (content.includes('|') || content.includes('[APEX_CHART:') || content.includes('[QUICK_ACTIONS:')) {
+    // Si tiene tablas, gráficos o estudio de entrenamiento, renderizar directo con entrada suave para no romper el layout
+    if (content.includes('|') || content.includes('[APEX_CHART:') || content.includes('[QUICK_ACTIONS:') || content.includes('[TRAINING_STUDIO:')) {
       contentBox.innerHTML = parseMarkdown(content);
-      setTimeout(() => renderAllApexCharts(msgEl), 80);
+      setTimeout(() => {
+        renderAllApexCharts(msgEl);
+        initAllTrainingStudios(msgEl);
+      }, 80);
       scrollAlFinal();
       return;
     }
@@ -777,7 +1247,10 @@
       if (currentWordIdx >= words.length) {
         clearInterval(streamTimer);
         contentBox.innerHTML = parseMarkdown(content);
-        setTimeout(() => renderAllApexCharts(msgEl), 60);
+        setTimeout(() => {
+          renderAllApexCharts(msgEl);
+          initAllTrainingStudios(msgEl);
+        }, 60);
         scrollAlFinal();
         return;
       }
@@ -873,11 +1346,11 @@
       ? { prompt: prompt, conversation_id: currentConversationId, preferred_provider: selectedModel }
       : { prompt: prompt, conversation_id: currentConversationId, model: selectedModel };
 
-    // Circuit Breaker con AbortController: timeout de 15 segundos para evitar que la página se quede congelada
+    // Circuit Breaker con AbortController: timeout de 60 segundos para permitir consultas analíticas profundas
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
       controller.abort();
-    }, 15000);
+    }, 60000);
 
     fetch(targetEndpoint, {
       method: 'POST',
@@ -1084,14 +1557,57 @@
     // Extraer tarjetas de descarga Excel previas al procesamiento de líneas
     const excelCards = [];
 
-    // 1. Extraer tags explícitos [EXCEL_DOWNLOAD|url|filename]
+    // 1. Extraer tags JSON [EXCEL_CARD: {...}]
+    while (raw.includes('[EXCEL_CARD:')) {
+      const startIdx = raw.indexOf('[EXCEL_CARD:');
+      const jsonStart = raw.indexOf('{', startIdx);
+      if (jsonStart === -1) break;
+      let braceCount = 0, jsonEnd = -1, inString = false, escape = false;
+      for (let i = jsonStart; i < raw.length; i++) {
+        const char = raw[i];
+        if (escape) { escape = false; continue; }
+        if (char === '\\') { escape = true; continue; }
+        if (char === '"') { inString = !inString; continue; }
+        if (!inString) {
+          if (char === '{') braceCount++;
+          else if (char === '}') {
+            braceCount--;
+            if (braceCount === 0) { jsonEnd = i + 1; break; }
+          }
+        }
+      }
+      if (jsonEnd === -1) break;
+      const tagEnd = raw.indexOf(']', jsonEnd);
+      if (tagEnd === -1) break;
+      const jsonStr = raw.substring(jsonStart, jsonEnd);
+      const fullTag = raw.substring(startIdx, tagEnd + 1);
+      try {
+        const cardData = JSON.parse(jsonStr);
+        let url = cardData.url || '';
+        if (!url && cardData.params) {
+          const params = new URLSearchParams();
+          params.set('type', 'hora_medico');
+          if (cardData.params.ano) params.set('ano', cardData.params.ano);
+          if (cardData.params.mes) params.set('mes', cardData.params.mes);
+          if (cardData.params.medico) params.set('medico', cardData.params.medico);
+          url = '/ai/export/excel?' + params.toString();
+        }
+        const id = '___EXCEL_CARD_' + excelCards.length + '___';
+        excelCards.push(buildExcelCardHtml(url, cardData.filename || 'reporte.xlsx', cardData.title || 'Reporte de Rendimiento'));
+        raw = raw.replace(fullTag, '\n\n' + id + '\n\n');
+      } catch(e) {
+        raw = raw.replace(fullTag, '');
+      }
+    }
+
+    // 2. Extraer tags explícitos [EXCEL_DOWNLOAD|url|filename]
     raw = raw.replace(/\[EXCEL_DOWNLOAD[|:]([\s\S]*?)[|:]([^|\]]+\.xlsx?)\]/gi, function(match, url, filename) {
       const id = '___EXCEL_CARD_' + excelCards.length + '___';
       excelCards.push(buildExcelCardHtml(url, filename, filename));
       return '\n\n' + id + '\n\n';
     });
 
-    // 2. Extraer enlaces Markdown a Excel: **[Texto]**(url) o [Texto](url) donde url contenga /ai/export/excel
+    // 3. Extraer enlaces Markdown a Excel: **[Texto]**(url) o [Texto](url) donde url contenga /ai/export/excel
     raw = raw.replace(/(?:\*\*|__)?\[(?:\*\*|__)?([\s\S]*?)(?:\*\*|__)?\](?:\*\*|__)?\s*\(\s*(https?:\/\/[^\s\)]*\/ai\/export\/excel[^\s\)]*|\/ai\/export\/excel[^\s\)]*)\s*\)(?:\*\*|__)?/gi, function(match, text, url) {
       const id = '___EXCEL_CARD_' + excelCards.length + '___';
       const cleanText = text.replace(/[*_#`]/g, '').trim();
@@ -1099,14 +1615,14 @@
       return '\n\n' + id + '\n\n';
     });
 
-    // 3. Extraer URLs sueltas http.../ai/export/excel?... en sus propias líneas
+    // 4. Extraer URLs sueltas http.../ai/export/excel?... en sus propias líneas
     raw = raw.replace(/(?:^|\n)\s*(https?:\/\/[^\s<]*\/ai\/export\/excel[^\s<]*|\/ai\/export\/excel\?[^\s<]+)\s*(?:$|\n)/gi, function(match, url) {
       const id = '___EXCEL_CARD_' + excelCards.length + '___';
       excelCards.push(buildExcelCardHtml(url, 'reporte_atenciones.xlsx', 'Descargar Reporte Excel'));
       return '\n\n' + id + '\n\n';
     });
 
-    // 4. Extraer bloques de sugerencias interactivas: [SUGGESTIONS: opcion1 | opcion2 | ...]
+    // 5. Extraer bloques de sugerencias interactivas: [SUGGESTIONS: opcion1 | opcion2 | ...]
     const suggestionBlocks = [];
     raw = raw.replace(/\[SUGGESTIONS:\s*([\s\S]*?)\]/gi, function(match, inner) {
       const id = '___SUGGESTIONS_BLOCK_' + suggestionBlocks.length + '___';
@@ -1136,9 +1652,31 @@
       return '\n\n' + id + '\n\n';
     });
 
-    // 5. Extraer gráficos interactivos ApexCharts: [APEX_CHART: {...}]
+    // 6. Extraer gráficos interactivos ApexCharts: [APEX_CHART: {...}] con parser balanceado
     const chartBlocks = [];
-    raw = raw.replace(/\[APEX_CHART:\s*(\{[\s\S]*?\})\]/gi, function(match, jsonStr) {
+    while (raw.includes('[APEX_CHART:')) {
+      const startIdx = raw.indexOf('[APEX_CHART:');
+      const jsonStart = raw.indexOf('{', startIdx);
+      if (jsonStart === -1) break;
+      let braceCount = 0, jsonEnd = -1, inString = false, escape = false;
+      for (let i = jsonStart; i < raw.length; i++) {
+        const char = raw[i];
+        if (escape) { escape = false; continue; }
+        if (char === '\\') { escape = true; continue; }
+        if (char === '"') { inString = !inString; continue; }
+        if (!inString) {
+          if (char === '{') braceCount++;
+          else if (char === '}') {
+            braceCount--;
+            if (braceCount === 0) { jsonEnd = i + 1; break; }
+          }
+        }
+      }
+      if (jsonEnd === -1) break;
+      const tagEnd = raw.indexOf(']', jsonEnd);
+      if (tagEnd === -1) break;
+      const jsonStr = raw.substring(jsonStart, jsonEnd);
+      const fullTag = raw.substring(startIdx, tagEnd + 1);
       const id = '___APEX_CHART_' + chartBlocks.length + '___';
       try {
         const config = JSON.parse(jsonStr);
@@ -1153,19 +1691,45 @@
           </div>
         `;
         chartBlocks.push(html);
-        return '\n\n' + id + '\n\n';
+        raw = raw.replace(fullTag, '\n\n' + id + '\n\n');
       } catch (e) {
-        return '';
+        console.error('Error parsing APEX_CHART:', e);
+        raw = raw.replace(fullTag, '');
       }
-    });
+    }
 
-    // 6. Extraer botones de acciones rápidas directas: [QUICK_ACTIONS: [...]]
+    // 7. Extraer botones de acciones rápidas directas: [QUICK_ACTIONS: [...]] con parser balanceado
     const actionBlocks = [];
-    raw = raw.replace(/\[QUICK_ACTIONS:\s*(\[[\s\S]*?\])\]/gi, function(match, jsonStr) {
+    while (raw.includes('[QUICK_ACTIONS:')) {
+      const startIdx = raw.indexOf('[QUICK_ACTIONS:');
+      const jsonStart = raw.indexOf('[', startIdx + 14);
+      if (jsonStart === -1) break;
+      let bracketCount = 0, jsonEnd = -1, inString = false, escape = false;
+      for (let i = jsonStart; i < raw.length; i++) {
+        const char = raw[i];
+        if (escape) { escape = false; continue; }
+        if (char === '\\') { escape = true; continue; }
+        if (char === '"') { inString = !inString; continue; }
+        if (!inString) {
+          if (char === '[') bracketCount++;
+          else if (char === ']') {
+            bracketCount--;
+            if (bracketCount === 0) { jsonEnd = i + 1; break; }
+          }
+        }
+      }
+      if (jsonEnd === -1) break;
+      const tagEnd = raw.indexOf(']', jsonEnd);
+      if (tagEnd === -1) break;
+      const jsonStr = raw.substring(jsonStart, jsonEnd);
+      const fullTag = raw.substring(startIdx, tagEnd + 1);
       const id = '___QUICK_ACTIONS_' + actionBlocks.length + '___';
       try {
         const actions = JSON.parse(jsonStr);
-        if (!Array.isArray(actions) || actions.length === 0) return '';
+        if (!Array.isArray(actions) || actions.length === 0) {
+          raw = raw.replace(fullTag, '');
+          continue;
+        }
         let html = '<div class="ai-quick-actions-bar my-3">';
         actions.forEach(act => {
           html += `
@@ -1177,11 +1741,50 @@
         });
         html += '</div>';
         actionBlocks.push(html);
-        return '\n\n' + id + '\n\n';
+        raw = raw.replace(fullTag, '\n\n' + id + '\n\n');
       } catch (e) {
-        return '';
+        console.error('Error parsing QUICK_ACTIONS:', e);
+        raw = raw.replace(fullTag, '');
       }
-    });
+    }
+
+    // 8. Extraer Estudio de Entrenamiento Semántico: [TRAINING_STUDIO: {...}] con parser balanceado
+    const studioBlocks = [];
+    while (raw.includes('[TRAINING_STUDIO:')) {
+      const startIdx = raw.indexOf('[TRAINING_STUDIO:');
+      const jsonStart = raw.indexOf('{', startIdx);
+      if (jsonStart === -1) break;
+      let braceCount = 0, jsonEnd = -1, inString = false, escape = false;
+      for (let i = jsonStart; i < raw.length; i++) {
+        const char = raw[i];
+        if (escape) { escape = false; continue; }
+        if (char === '\\') { escape = true; continue; }
+        if (char === '"') { inString = !inString; continue; }
+        if (!inString) {
+          if (char === '{') braceCount++;
+          else if (char === '}') {
+            braceCount--;
+            if (braceCount === 0) { jsonEnd = i + 1; break; }
+          }
+        }
+      }
+      if (jsonEnd === -1) break;
+      const tagEnd = raw.indexOf(']', jsonEnd);
+      if (tagEnd === -1) break;
+      const jsonStr = raw.substring(jsonStart, jsonEnd);
+      const fullTag = raw.substring(startIdx, tagEnd + 1);
+      const id = '___TRAINING_STUDIO_' + studioBlocks.length + '___';
+      try {
+        const config = JSON.parse(jsonStr);
+        const studioId = 'studio_ts_' + Math.random().toString(36).substr(2, 9);
+        const html = buildTrainingStudioHtml(config, studioId);
+        studioBlocks.push(html);
+        raw = raw.replace(fullTag, '\n\n' + id + '\n\n');
+      } catch (e) {
+        console.error('Error parsing TRAINING_STUDIO:', e);
+        raw = raw.replace(fullTag, '');
+      }
+    }
 
     const lines = raw.split('\n');
     const processed = [];
@@ -1240,7 +1843,7 @@
       const trimmed = line.trim();
 
       // Si es un placeholder de tarjeta de descarga Excel, bloque de sugerencias, gráfico o acciones rápidas
-      if (/^___(?:EXCEL_CARD|SUGGESTIONS_BLOCK|APEX_CHART|QUICK_ACTIONS)_\d+___$/.test(trimmed)) {
+      if (/^___(?:EXCEL_CARD|SUGGESTIONS_BLOCK|APEX_CHART|QUICK_ACTIONS|TRAINING_STUDIO)_\d+___$/.test(trimmed)) {
         if (inTable) flushTable();
         processed.push(trimmed);
         continue;
@@ -1335,6 +1938,11 @@
       finalHtml = finalHtml.replace(new RegExp('___QUICK_ACTIONS_' + idx + '___', 'g'), actionHtml);
     });
 
+    // Restaurar Estudio de Entrenamiento Semántico
+    studioBlocks.forEach((studioHtml, idx) => {
+      finalHtml = finalHtml.replace(new RegExp('___TRAINING_STUDIO_' + idx + '___', 'g'), studioHtml);
+    });
+
     return finalHtml;
   }
 
@@ -1345,7 +1953,7 @@
 
     // Proteger placeholders especiales contra markdown
     const protectedPlaceholders = [];
-    s = s.replace(/___(?:EXCEL_CARD|SUGGESTIONS_BLOCK|CODE_BLOCK|APEX_CHART|QUICK_ACTIONS)_\d+___/g, function(match) {
+    s = s.replace(/___(?:EXCEL_CARD|SUGGESTIONS_BLOCK|CODE_BLOCK|APEX_CHART|QUICK_ACTIONS|TRAINING_STUDIO)_\d+___/g, function(match) {
       const pid = '@@@SPECIALPH' + protectedPlaceholders.length + '@@@';
       protectedPlaceholders.push(match);
       return pid;

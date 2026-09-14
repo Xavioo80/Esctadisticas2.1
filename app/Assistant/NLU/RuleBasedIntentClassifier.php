@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Assistant\NLU;
+
+use App\Assistant\Contracts\IntentClassifierInterface;
+use App\Assistant\DTO\UserMessage;
+use App\Assistant\DTO\IntentResult;
+use App\Assistant\DTO\ConversationContext;
+use App\Assistant\Enums\IntentType;
+
+class RuleBasedIntentClassifier implements IntentClassifierInterface
+{
+    public function classify(UserMessage $message, ?ConversationContext $context = null): IntentResult
+    {
+        $clean = $message->cleanText;
+
+        // 1. Saludos y Cortesía
+        if (preg_match('/^(hola|buenos d[ií]as|buenas tardes|buenas noches|qu[eé] tal|saludos|chao|adi[oó]s)[\s\.,!¡?¿]*$/iu', $clean)) {
+            return new IntentResult(IntentType::SALUDO, 1.0, 'Saludo o cortesía detectada', 'RuleBased');
+        }
+
+        // 2. Ayuda / Qué puedes hacer
+        if (preg_match('/^(?:ayuda|qu[eé] puedes hacer|mostrar datos|ver opciones|comandos|men[uú])[\s\.,!¡?¿]*$/iu', $clean)) {
+            return new IntentResult(IntentType::AYUDA, 1.0, 'Solicitud explícita de ayuda', 'RuleBased');
+        }
+
+        // 2.1 Estudio de Entrenamiento Semántico
+        if (preg_match('/^(?:entrenar|entrenamiento|modo\s+entrenamiento|estudio\s+sem[aá]ntico|aprender\s+consulta|alimentar\s+sem[aá]ntica)[\s\.,!¡?¿]*$/iu', $clean)) {
+            return new IntentResult(IntentType::ENTRENAR, 1.0, 'Solicitud de apertura del Estudio de Entrenamiento Semántico', 'RuleBased');
+        }
+
+        // 3. Reglas de Negocio / Aprendizaje en Memoria
+        if (preg_match('/^(?:recuerda que|toma en cuenta que|aprende que|guarda esta regla:|a partir de ahora|regla de negocio:)\s+(.+)/iu', $clean)) {
+            return new IntentResult(IntentType::APRENDIZAJE_MEMORIA, 1.0, 'Comando de aprendizaje autónomo', 'RuleBased');
+        }
+
+        // 4. Detección de Patologías / Morbilidad / Diagnósticos
+        $tieneDiagnostico = preg_match('/(?:diarrea|gastroenterit|resfri|gripe|catarro|dengue|hipertens|presion alta|diabet|azucar|asucar|neumon|asma|parasit|faringit|amigdalit)/iu', $clean);
+        $esInformesAt1 = preg_match('/(?:individual(?:es)?|detalle|registros|lista|informes?\s*at-?1|tabla\s+at-?1)/iu', $clean);
+        $esMorbilidadTerm = preg_match('/(?:morbilidad|patolog[ií]as?|diagn[oó]sticos?|casos|enfermedad(?:es)?)/iu', $clean);
+
+        if ($tieneDiagnostico || $esMorbilidadTerm) {
+            if ($esInformesAt1) {
+                return new IntentResult(IntentType::CONSULTAR_INFORMES_AT1, 0.98, 'Consulta de registros individuales formato AT-1', 'RuleBased');
+            }
+
+            // Si es una sola palabra diagnóstica ambigua (ej: "diarreas"), confianza moderada para evaluar si se aclara o se resume
+            if (preg_match('/^(?:diarreas?|dengue|resfrios?|neumonias?|diabetes|hipertension)[\s\.,?!]*$/iu', $clean)) {
+                return new IntentResult(IntentType::CONSULTAR_MORBILIDAD, 0.75, 'Término diagnóstico aislado (puede requerir aclaración)', 'RuleBased');
+            }
+
+            return new IntentResult(IntentType::CONSULTAR_MORBILIDAD, 0.95, 'Consulta de morbilidad o diagnóstico clínico', 'RuleBased');
+        }
+
+        // 5. Rendimiento y Productividad Médica
+        if (preg_match('/(?:rendimiento|productividad|cumplimiento|meta\s+de\s+consultas|cu[aá]nto\s+rindi[oó])/iu', $clean)) {
+            return new IntentResult(IntentType::CONSULTAR_RENDIMIENTO, 0.96, 'Consulta sobre rendimiento o productividad médica', 'RuleBased');
+        }
+
+        // 6. Horas Sin Consulta (HSC) y permisos
+        if (preg_match('/(?:hsc|horas?\s+sin\s+consulta|vacaciones|permisos?\s+m[eé]dico|incapacidad)/iu', $clean)) {
+            return new IntentResult(IntentType::CONSULTAR_HSC, 0.96, 'Consulta de horas sin consulta (HSC)', 'RuleBased');
+        }
+
+        // 7. Horas Médico / Horas Contratadas
+        if (preg_match('/(?:hora\s+m[eé]dico|horas\s+contratadas|horas\s+cumplidas|d[ií]as\s+contratados)/iu', $clean)) {
+            return new IntentResult(IntentType::CONSULTAR_HORA_MEDICO, 0.95, 'Consulta de reporte Hora Médico', 'RuleBased');
+        }
+
+        // 8. Atenciones y Consultas Médicas Generales
+        if (preg_match('/(?:atenciones|consultas\s+m[eé]dicas|pacientes\s+atendidos|total\s+de\s+consultas)/iu', $clean) ||
+            preg_match('/^(?:quiero\s+(?:las\s+)?)?atenciones(?:\s+por\s+mes)?(?:\s+(?:del?\s+)?(202[0-9]))?[\s\.,?!]*$/iu', $clean)) {
+            return new IntentResult(IntentType::CONSULTAR_ATENCIONES, 0.92, 'Consulta de volumen general de atenciones médicas', 'RuleBased');
+        }
+
+        // 9. Búsqueda de Pacientes
+        if (preg_match('/(?:expediente|identidad|paciente|qui[eé]n\s+atendi[oó]\s+a|historial\s+de)/iu', $clean)) {
+            return new IntentResult(IntentType::CONSULTAR_PACIENTE, 0.90, 'Búsqueda de expediente o paciente', 'RuleBased');
+        }
+
+        // 10. Si es una continuación temporal corta ("¿y en abril?", "solo el mes de julio")
+        if (preg_match('/^[¿¡]?(?:ahora\s+(?:en|para)|y\s+(?:en|para)|en|para|qu[eé]\s+tal\s+(?:en|para)|y|pero\s+en|solo\s+(?:el\s+)?(?:mes\s+de\s+)?|[uú]nicamente\s+(?:el\s+)?(?:mes\s+de\s+)?|del\s+mes\s+de\s+)?\s*(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)(?:\s+(?:del?\s+)?202[0-9])?[\s\.,?!¿¡]*$/iu', $clean)) {
+            // Se clasifica preliminarmente como ACLARAR o HEREDAR según contexto en el ContextResolver
+            return new IntentResult(IntentType::ACLARAR, 0.85, 'Modificador temporal relativo (requiere contexto selectivo)', 'RuleBased');
+        }
+
+        return new IntentResult(IntentType::DESCONOCIDO, 0.30, 'No se encontró patrón de reglas coincidente', 'RuleBased');
+    }
+}

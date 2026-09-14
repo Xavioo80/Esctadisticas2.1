@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Assistant\Context;
+
+use App\Assistant\DTO\UserMessage;
+use App\Assistant\DTO\IntentResult;
+use App\Assistant\DTO\EntityCollection;
+use App\Assistant\DTO\ConversationContext;
+use App\Assistant\Enums\IntentType;
+
+class TopicChangeDetector
+{
+    /**
+     * Determina si el mensaje actual representa un cambio de tema o una continuación legítima.
+     */
+    public function detect(
+        UserMessage $message,
+        IntentResult $currentIntent,
+        EntityCollection $currentEntities,
+        ConversationContext $context
+    ): bool {
+        // 1. Si no hay contexto previo o es el primer mensaje, no hay cambio de tema
+        if (!$context->previousIntent && $context->activeEntities->isEmpty()) {
+            return false;
+        }
+
+        $prevIntent = $context->previousIntent;
+
+        // 2. Si el mensaje actual es un saludo, ayuda o aprendizaje, es un nuevo tema
+        if (in_array($currentIntent->intent, [IntentType::SALUDO, IntentType::AYUDA, IntentType::APRENDIZAJE_MEMORIA])) {
+            return true;
+        }
+
+        // 3. REGLA CLAVE: De Operativo/Médico a Clínico/Epidemiológico
+        // Ejemplo: Estaba en rendimiento/HSC y ahora menciona DIARREAS, DENGUE, NEUMONIAS, MENORES DE 5
+        $intencionesOperativas = [IntentType::CONSULTAR_RENDIMIENTO, IntentType::CONSULTAR_HSC, IntentType::CONSULTAR_HORA_MEDICO];
+        $intencionesClinicas = [IntentType::CONSULTAR_MORBILIDAD, IntentType::CONSULTAR_INFORMES_AT1];
+
+        if (in_array($prevIntent, $intencionesOperativas) && ($currentEntities->has('diagnostico') || in_array($currentIntent->intent, $intencionesClinicas))) {
+            return true;
+        }
+
+        // 4. REGLA CLAVE: De Clínico/Epidemiológico a Operativo/Médico
+        // Ejemplo: Estaba en diarreas y ahora escribe "¿y el rendimiento?" o "¿cuántas horas trabajó?"
+        if (in_array($prevIntent, $intencionesClinicas) && in_array($currentIntent->intent, $intencionesOperativas)) {
+            return true;
+        }
+
+        // 5. Cambio explícito de patología
+        // Ejemplo: Estaba en DENGUE y ahora escribe "ahora resfriados comunes"
+        if ($context->activeEntities->has('diagnostico') && $currentEntities->has('diagnostico')) {
+            $prevDiag = $context->activeEntities->getValue('diagnostico');
+            $currDiag = $currentEntities->getValue('diagnostico');
+            if ($prevDiag !== $currDiag) {
+                return true;
+            }
+        }
+
+        // 6. Si el mensaje es una frase de continuación temporal explícita ("¿y en abril?", "solo el mes de julio", "y en la semana 31")
+        $esModificadorTemporal = preg_match('/^[¿¡]?(?:ahora\s+(?:en|para)|y\s+(?:en|para)|en|para|qu[eé]\s+tal\s+(?:en|para)|y|pero\s+en|solo\s+(?:el\s+)?(?:mes\s+de\s+)?|[uú]nicamente\s+(?:el\s+)?(?:mes\s+de\s+)?|del\s+mes\s+de\s+)?\s*(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|semana\s*\d+|se\s*\d+)(?:\s+(?:del?\s+)?202[0-9])?[\s\.,?!¿¡]*$/iu', $message->cleanText);
+
+        if ($esModificadorTemporal) {
+            return false; // Es continuación del tema previo
+        }
+
+        // 7. Si el intent detectado coincide con el previo y tiene alta confianza
+        if ($currentIntent->intent === $prevIntent) {
+            return false;
+        }
+
+        // 8. Si la intención actual es desconocida o baja, no forzar cambio radical pero tampoco heredar ciegamente
+        if ($currentIntent->intent === IntentType::DESCONOCIDO) {
+            // Si tiene entidades que no cuadran con el tema previo, marcar cambio de tema
+            if ($currentEntities->has('diagnostico') && in_array($prevIntent, $intencionesOperativas)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

@@ -336,12 +336,14 @@ Route::middleware('auth')->group(function () {
         Route::get('/export/excel', [\App\Http\Controllers\AiChatController::class, 'exportExcel'])->name('export_excel');
         Route::get('/typeahead-data', [\App\Http\Controllers\AiChatController::class, 'typeaheadData'])->name('typeahead_data');
 
-        // ── Módulo V2 Enterprise SDK (Multi-Provider Failover, MCP, Stream, Queues) ──
+        // ── Módulo V2 Enterprise SDK (Multi-Provider Failover, MCP, Stream, Queues, Training) ──
         Route::prefix('v2')->name('v2.')->group(function () {
             Route::get('/status', [\App\Http\Controllers\AiV2Controller::class, 'status'])->name('status');
             Route::post('/chat', [\App\Http\Controllers\AiV2Controller::class, 'chat'])->name('chat');
             Route::get('/stream', [\App\Http\Controllers\AiV2Controller::class, 'stream'])->name('stream');
             Route::post('/async-task', [\App\Http\Controllers\AiV2Controller::class, 'dispatchBackgroundTask'])->name('async_task');
+            Route::post('/training/save', [\App\Http\Controllers\AiV2Controller::class, 'saveTrainingRule'])->name('training_save');
+            Route::get('/training/catalogs', [\App\Http\Controllers\AiV2Controller::class, 'getTrainingCatalogs'])->name('training_catalogs');
         });
     });
 

@@ -161,7 +161,10 @@ class PresenterSkill
         $md .= "[QUICK_ACTIONS: {$actions}]\n\n";
 
         $nombreCorto = trim(str_replace(['DR.', 'DRA.', 'MSS.', 'G.O.'], '', $nom));
-        $md .= "[EXCEL_CARD: {\"title\": \"Rendimiento Individual - {$nom} ({$mesStr} {$ano})\", \"route\": \"export.excel.rendimiento\", \"params\": {\"ano\": {$ano}, \"mes\": \"{$mes}\", \"medico\": \"{$nom}\"}, \"filename\": \"Rendimiento_{$nombreCorto}_{$mesStr}_{$ano}.xlsx\"}]\n\n";
+        $fileNom = preg_replace('/[^a-zA-Z0-9]/', '_', strtolower($nombreCorto));
+        $fileMes = strtolower($mesStr);
+        $excelUrl = "/ai/export/excel?type=hora_medico&ano={$ano}&mes=" . urlencode($mesStr) . "&medico=" . urlencode($nom);
+        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|rendimiento_{$fileNom}_{$fileMes}_{$ano}.xlsx]\n\n";
 
         $md .= "[SUGGESTIONS: Ver desglose de HSC de {$nom} en {$mesStr} | Ver atenciones por día de {$nom} | Ver ranking general de todos los médicos en {$mesStr} | Descargar reporte completo de {$mesStr} en Excel]";
 
@@ -265,7 +268,9 @@ class PresenterSkill
         ]);
         $md .= "[QUICK_ACTIONS: {$actionsGlobal}]\n\n";
 
-        $md .= "[EXCEL_CARD: {\"title\": \"Informe Consolidado de Rendimiento Médico ({$mesStr} {$ano})\", \"route\": \"export.excel.rendimiento\", \"params\": {\"ano\": {$ano}, \"mes\": \"{$mes}\"}, \"filename\": \"Rendimiento_Medicos_{$mesStr}_{$ano}.xlsx\"}]\n\n";
+        $fileMes = strtolower($mesStr);
+        $excelUrl = "/ai/export/excel?type=hora_medico&ano={$ano}&mes=" . urlencode($mesStr);
+        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|rendimiento_consolidado_{$fileMes}_{$ano}.xlsx]\n\n";
 
         $primerMedico = $items[0]['medico'] ?? 'Dr. Varela';
         $md .= "[SUGGESTIONS: Ver rendimiento individual de {$primerMedico} | Ver desglose de HSC de Mayo | Médicos con más del 100% de cumplimiento | Descargar reporte consolidado en Excel]";

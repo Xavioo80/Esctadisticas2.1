@@ -163,52 +163,12 @@ class AiV2Orchestrator
             ];
         }
 
-        // 5. Pipeline Especializado de 3 Etapas (Intérprete -> Buscador -> Presentador)
-        // Resuelve de forma infalible consultas individuales vs globales, rendimiento médico, horas contratadas, HSC y patologías
-        $pipelineInterpreter = app(\App\Services\AiV2\Pipeline\InterpreterSkill::class);
-        $pipelineSemanticQuery = $pipelineInterpreter->interpret($trimmedPrompt, $memory);
+        // 5. Arquitectura Centralizada de Asistente: NLU -> Context Decision -> Router -> Skills
+        $assistantService = app(\App\Assistant\Services\AssistantService::class);
+        $assistantResult = $assistantService->handle($trimmedPrompt, $conversation->id, Auth::id() ?? 1);
 
-        if ($pipelineSemanticQuery->intencion !== 'desconocido') {
-            $pipelineQuery = app(\App\Services\AiV2\Pipeline\QuerySkill::class);
-            $queryData = $pipelineQuery->execute($pipelineSemanticQuery);
-
-            if (!empty($queryData['items']) || ($queryData['scope'] ?? '') !== 'UNKNOWN') {
-                $pipelinePresenter = app(\App\Services\AiV2\Pipeline\PresenterSkill::class);
-                $pipelineResult = $pipelinePresenter->present($pipelineSemanticQuery, $queryData, $t0);
-
-                if (!empty($pipelineResult['success'])) {
-                    $memory->remember('user', $trimmedPrompt);
-                    $memory->remember('assistant', $pipelineResult['content'], [
-                        'pipeline_intent' => $pipelineSemanticQuery->intencion,
-                        'scope' => $pipelineSemanticQuery->scope,
-                        'medico' => $pipelineSemanticQuery->medico,
-                        'ano' => $pipelineSemanticQuery->ano,
-                        'mes' => $pipelineSemanticQuery->mes
-                    ]);
-                    $pipelineResult['conversation_id'] = $conversation->id;
-                    return $pipelineResult;
-                }
-            }
-        }
-
-        // 5b. Capa de Traducción Semántica (Query Understanding) & Continuidad de Hilos
-        $semanticInterpreter = app(\App\Services\AiV2\Semantic\SemanticQueryInterpreter::class);
-        $semanticQuery = $semanticInterpreter->interpret($trimmedPrompt, $memory);
-
-        if ($semanticQuery->intencion !== 'desconocido' && $semanticQuery->confianza >= 0.9) {
-            $semanticExecutor = app(\App\Services\AiV2\Semantic\SemanticQueryExecutor::class);
-            $semanticResult = $semanticExecutor->execute($semanticQuery);
-            if (!empty($semanticResult['success'])) {
-                $memory->remember('user', $trimmedPrompt);
-                $memory->remember('assistant', $semanticResult['content'], [
-                    'semantic_intent' => $semanticQuery->intencion,
-                    'patologia' => $semanticQuery->patologia,
-                    'ano' => $semanticQuery->ano,
-                    'mes' => $semanticQuery->mes
-                ]);
-                $semanticResult['conversation_id'] = $conversation->id;
-                return $semanticResult;
-            }
+        if (!empty($assistantResult['success'])) {
+            return $assistantResult;
         }
 
         // 5b. Enriquecimiento de Contexto de Hilo Conversacional

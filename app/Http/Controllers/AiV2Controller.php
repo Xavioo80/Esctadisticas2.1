@@ -130,4 +130,34 @@ class AiV2Controller extends Controller
             'queue' => 'default',
         ]);
     }
+
+    /**
+     * Guardar regla de entrenamiento semántico
+     */
+    public function saveTrainingRule(Request $request, \App\Assistant\Services\SemanticTrainingService $trainingService): JsonResponse
+    {
+        $request->validate([
+            'prompt' => 'required|string|max:500',
+            'semantic_query' => 'required|array',
+        ]);
+
+        $prompt = $request->input('prompt');
+        $semanticQuery = $request->input('semantic_query');
+
+        $result = $trainingService->saveRule($prompt, $semanticQuery);
+
+        return response()->json($result);
+    }
+
+    /**
+     * Obtener catálogos para el Estudio de Entrenamiento
+     */
+    public function getTrainingCatalogs(\App\Assistant\Services\SemanticTrainingService $trainingService): JsonResponse
+    {
+        $catalogs = $trainingService->getCatalogs();
+        return response()->json([
+            'success' => true,
+            'catalogs' => $catalogs
+        ]);
+    }
 }
