@@ -357,8 +357,32 @@ EOT;
                         'result' => $toolResult,
                     ];
 
-                    // Formatear respuesta directa desde la herramienta (Respuesta instantánea sin segundo roundtrip)
-                    $finalMarkdown = $tool->formatMarkdown($toolResult, $toolArgs);
+                    if ($toolName === 'solicitar_exportacion_excel') {
+                        $finalMarkdown = $tool->formatMarkdown($toolResult, $toolArgs);
+                    } else {
+                        // Síntesis inteligente con el LLM para responder con exactitud analítica
+                        try {
+                            $synthesisSystem = "Eres el Asistente IA de Estadísticas CIS San Miguel. Tu misión es responder DIRECTA Y ESPECÍFICAMENTE a la pregunta del usuario usando los datos oficiales obtenidos de la base de datos. Utiliza formato Markdown elegante, negritas, emojis y tablas o listas. Si el usuario preguntó por médicos específicos, lista los médicos con sus cantidades exactas. Si preguntó por totales, semanas epidemiológicas o colonias, responde con precisión. Si hay descargas o enlaces de Excel, incluye el tag [EXCEL_DOWNLOAD|URL|nombre_archivo.xlsx]. Sé analítico, claro y profesional.";
+                            $synthesisPrompt = "PREGUNTA DEL USUARIO: \"{$prompt}\"\n\n" .
+                                "DATOS REALES OBTENIDOS DE LA BASE DE DATOS:\n" .
+                                json_encode($toolResult, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n\n" .
+                                "INSTRUCCIÓN: Redacta la respuesta completa en español que responda exactamente a la pregunta del usuario con los datos de arriba.";
+
+                            $synthesisMessages = [
+                                ['role' => 'system', 'content' => $synthesisSystem],
+                                ['role' => 'user', 'content' => $synthesisPrompt]
+                            ];
+
+                            $synthesisResult = $this->providerManager->chatWithFailover($synthesisMessages, $preferredProvider, [], ['temperature' => 0.2]);
+                            $finalMarkdown = trim($synthesisResult['content'] ?? '');
+                        } catch (\Throwable $e) {
+                            $finalMarkdown = $tool->formatMarkdown($toolResult, $toolArgs);
+                        }
+                    }
+
+                    if (empty($finalMarkdown)) {
+                        $finalMarkdown = $tool->formatMarkdown($toolResult, $toolArgs);
+                    }
                 }
             } elseif ($accion === 'respuesta_directa' && !empty($data['respuesta'])) {
                 $finalMarkdown = $data['respuesta'];

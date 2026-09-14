@@ -17,11 +17,18 @@ class SemanticQueryInterpreter
 {
     protected ?string $apiKey;
     protected string $model;
+    protected array $fallbackModels;
 
     public function __construct()
     {
         $this->apiKey = config('services.gemini.key') ?? env('GEMINI_API_KEY');
-        $this->model = config('services.gemini.model', 'gemini-2.5-flash');
+        $this->model = config('services.gemini.model') ?? env('GEMINI_MODEL', 'gemini-3-flash-preview');
+        $this->fallbackModels = [
+            'gemini-3-flash-preview',
+            'gemini-3.1-flash-lite',
+            'gemini-3.6-flash',
+            'gemini-1.5-flash'
+        ];
     }
 
     /**
@@ -145,9 +152,9 @@ class SemanticQueryInterpreter
             'amigdalit' => ['AMIGDALITIS AGUDA', '463']
         ];
 
-        $esPorMes = preg_match('/(?:por\s+cada\s+mes|por\s+mes|cada\s+mes|mensual|mes\s+a\s+mes)/iu', $clean);
-        $esPorMedico = preg_match('/(?:por\s+m[eé]dico|por\s+doctor|por\s+cada\s+m[eé]dico|por\s+cada\s+doctor|por\s+profesional|por\s+m[eé]dicos)/iu', $clean);
-        $esPorColonia = preg_match('/(?:por\s+colonia|por\s+barrio|en\s+qu[eé]\s+colonias|distribuci[oó]n\s+por\s+colonia|por\s+comunidad)/iu', $clean);
+        $esPorMes = preg_match('/(?:por\s+cada\s+mes|por\s+mes|cada\s+mes|mensual|mes\s+a\s+mes|en\s+qu[eé]\s+mes|cu[aá]l\s+mes|meses)/iu', $clean);
+        $esPorMedico = preg_match('/(?:qui[eé]n|qui[eé]nes|qu[eé]\s+m[eé]dico|qu[eé]\s+doctor|cu[aá]l\s+m[eé]dico|cu[aá]l\s+doctor|por\s+m[eé]dico|por\s+doctor|por\s+cada\s+m[eé]dico|por\s+cada\s+doctor|por\s+profesional|por\s+m[eé]dicos|atendido\s+por|m[eé]dico\s+con\s+m[aá]s|doctor\s+con\s+m[aá]s)/iu', $clean);
+        $esPorColonia = preg_match('/(?:d[oó]nde|en\s+d[oó]nde|qu[eé]\s+colonia|cu[aá]l\s+colonia|en\s+qu[eé]\s+colonia|por\s+colonia|por\s+barrio|en\s+qu[eé]\s+colonias|distribuci[oó]n\s+por\s+colonia|por\s+comunidad|colonias\s+con\s+m[aá]s)/iu', $clean);
 
         // Detectar mes explícito en la consulta (ej: "de mayo", "en junio")
         $mesesNombres = [
@@ -314,54 +321,75 @@ REGLAS DE ORO:
 3. Normaliza errores como "resfriaos", "dengues", "presion", "asucar".
 SYS;
 
-        $response = Http::withHeaders(['Content-Type' => 'application/json'])
-            ->post("https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent?key={$this->apiKey}", [
-                'systemInstruction' => [
-                    'parts' => [['text' => $systemPrompt]]
-                ],
-                'contents' => [
-                    [
-                        'role' => 'user',
-                        'parts' => [['text' => "Historial reciente: " . json_encode($context) . "\nConsulta del usuario: " . $prompt]]
-                    ]
-                ],
-                'generationConfig' => [
-                    'responseMimeType' => 'application/json',
-                    'responseSchema' => [
-                        'type' => 'OBJECT',
-                        'properties' => [
-                            'intencion' => [
-                                'type' => 'STRING',
-                                'enum' => [
-                                    'patologia_por_mes',
-                                    'dengue_desglose_clinico',
-                                    'hora_medico',
-                                    'rendimientos',
-                                    'hsc',
-                                    'morbilidad',
-                                    'atenciones_por_mes',
-                                    'buscar_paciente',
-                                    'desconocido'
-                                ]
-                            ],
-                            'patologia' => ['type' => 'STRING'],
-                            'codigo_cie10' => ['type' => 'STRING'],
-                            'ano' => ['type' => 'INTEGER'],
-                            'mes' => ['type' => 'STRING'],
-                            'es_continuacion_hilo' => ['type' => 'BOOLEAN'],
-                            'formato' => ['type' => 'STRING', 'enum' => ['tabla', 'resumen', 'excel']],
-                            'explicacion' => ['type' => 'STRING']
-                        ],
-                        'required' => ['intencion', 'explicacion']
-                    ]
-                ]
-            ]);
+        $modelsToTry = array_unique(array_merge([$this->model], $this->fallbackModels));
 
-        if ($response->successful()) {
-            $text = $response->json('candidates.0.content.parts.0.text');
-            $data = json_decode($text, true);
-            if (is_array($data)) {
-                return SemanticQuery::fromArray($data);
+        $schema = [
+            'type' => 'OBJECT',
+            'properties' => [
+                'intencion' => [
+                    'type' => 'STRING',
+                    'enum' => [
+                        'patologia_por_mes',
+                        'patologia_por_semana',
+                        'patologia_por_medico',
+                        'patologia_por_colonia',
+                        'dengue_desglose_clinico',
+                        'hora_medico',
+                        'rendimientos',
+                        'hsc',
+                        'morbilidad',
+                        'atenciones_por_mes',
+                        'buscar_paciente',
+                        'exportar_excel',
+                        'desconocido'
+                    ]
+                ],
+                'patologia' => ['type' => 'STRING'],
+                'codigo_cie10' => ['type' => 'STRING'],
+                'ano' => ['type' => 'INTEGER'],
+                'mes' => ['type' => 'STRING'],
+                'semana' => ['type' => 'INTEGER'],
+                'medico' => ['type' => 'STRING'],
+                'colonia' => ['type' => 'STRING'],
+                'condicion' => ['type' => 'STRING', 'enum' => ['N', 'S', 'TODOS']],
+                'sexo' => ['type' => 'STRING', 'enum' => ['M', 'H', 'TODOS']],
+                'es_continuacion_hilo' => ['type' => 'BOOLEAN'],
+                'formato' => ['type' => 'STRING', 'enum' => ['tabla', 'resumen', 'excel']],
+                'explicacion' => ['type' => 'STRING']
+            ],
+            'required' => ['intencion', 'explicacion']
+        ];
+
+        foreach ($modelsToTry as $targetModel) {
+            try {
+                $response = Http::timeout(10)
+                    ->withHeaders(['Content-Type' => 'application/json'])
+                    ->post("https://generativelanguage.googleapis.com/v1beta/models/{$targetModel}:generateContent?key={$this->apiKey}", [
+                        'systemInstruction' => [
+                            'parts' => [['text' => $systemPrompt]]
+                        ],
+                        'contents' => [
+                            [
+                                'role' => 'user',
+                                'parts' => [['text' => "Historial reciente: " . json_encode($context, JSON_UNESCAPED_UNICODE) . "\nConsulta del usuario: " . $prompt]]
+                            ]
+                        ],
+                        'generationConfig' => [
+                            'responseMimeType' => 'application/json',
+                            'responseSchema' => $schema
+                        ]
+                    ]);
+
+                if ($response->successful()) {
+                    $text = $response->json('candidates.0.content.parts.0.text');
+                    $data = json_decode($text, true);
+                    if (is_array($data) && isset($data['intencion'])) {
+                        return SemanticQuery::fromArray($data);
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::warning("SemanticQueryInterpreter: fallo con {$targetModel}: " . $e->getMessage());
+                continue;
             }
         }
 

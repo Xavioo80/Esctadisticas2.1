@@ -118,7 +118,7 @@ class SemanticQueryExecutor
 
         // Tarjeta de Descarga Excel filtrada exactamente
         $diagParam = urlencode(str_replace('%', '', $patLike));
-        $excelUrl = url("/ai/export/excel?type=atenciones_por_mes&diagnostico={$diagParam}&ano={$ano}");
+        $excelUrl = "/ai/export/excel?type=atenciones_por_mes&diagnostico={$diagParam}&ano={$ano}";
         $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $pat));
         $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}_por_mes_{$ano}.xlsx]\n\n";
 
@@ -201,7 +201,7 @@ class SemanticQueryExecutor
 
         $anoParam = "&ano={$ano}";
         $mesParam = $mes ? "&mes=" . urlencode($mes) : "";
-        $excelUrl = url("/ai/export/excel?patologia=DENGUE{$anoParam}{$mesParam}");
+        $excelUrl = "/ai/export/excel?patologia=DENGUE{$anoParam}{$mesParam}";
         $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|reporte_dengue_consolidado.xlsx]\n\n";
 
         $md .= "[SUGGESTIONS: Ver solo Dengue Grave | Ver Dengue con Signos de Alarma | Ver dengue por colonia | Ver casos por médico | Descargar registros en Excel]";
@@ -296,7 +296,7 @@ class SemanticQueryExecutor
         $anoParam = "&ano={$ano}";
         $mesParam = $mes ? "&mes=" . urlencode($mes) : "";
         $diagParam = urlencode(str_replace('%', '', $patLike));
-        $excelUrl = url("/ai/export/excel?type=atenciones&diagnostico={$diagParam}{$anoParam}{$mesParam}");
+        $excelUrl = "/ai/export/excel?type=atenciones&diagnostico={$diagParam}{$anoParam}{$mesParam}";
         $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $pat));
         $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}_por_medico_{$ano}.xlsx]\n\n";
 
@@ -377,7 +377,7 @@ class SemanticQueryExecutor
         $anoParam = "&ano={$ano}";
         $mesParam = $mes ? "&mes=" . urlencode($mes) : "";
         $diagParam = urlencode(str_replace('%', '', $patLike));
-        $excelUrl = url("/ai/export/excel?type=atenciones&diagnostico={$diagParam}{$anoParam}{$mesParam}");
+        $excelUrl = "/ai/export/excel?type=atenciones&diagnostico={$diagParam}{$anoParam}{$mesParam}";
         $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $pat));
         $md .= "\n[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}_por_colonia_{$ano}.xlsx]\n\n";
         $md .= "[SUGGESTIONS: Ver casos por médico | Ver casos por cada mes | Descargar tabla en Excel]";
@@ -459,7 +459,7 @@ class SemanticQueryExecutor
         }
 
         $diagParam = urlencode(str_replace('%', '', $patLike));
-        $excelUrl = url("/ai/export/excel?type=atenciones&diagnostico={$diagParam}&se={$se}");
+        $excelUrl = "/ai/export/excel?type=atenciones&diagnostico={$diagParam}&se={$se}";
         $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $pat));
         $md .= "\n[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}_semana_{$se}.xlsx]\n\n";
         $md .= "[SUGGESTIONS: Casos de {$pat} por cada mes | Ver pacientes con {$pat} por médico | Comparar con semana anterior]";

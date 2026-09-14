@@ -13,8 +13,9 @@ class MultiProviderManager
 
     public function __construct()
     {
-        // Registro de proveedores 100% Cloud (Cero consumo local)
+        // Registro de proveedores Cloud & Prism SDK
         $this->providers = [
+            'prism' => app(PrismProvider::class),
             'gemini' => app(GeminiProvider::class),
             'groq' => app(GroqProvider::class),
         ];
