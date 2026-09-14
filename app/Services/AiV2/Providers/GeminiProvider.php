@@ -18,14 +18,12 @@ class GeminiProvider implements AiProviderInterface
     public function __construct()
     {
         $this->apiKey = env('GEMINI_API_KEY');
-        $this->model = env('GEMINI_MODEL', 'gemini-3-flash-preview');
-        $this->timeout = (int) env('GEMINI_TIMEOUT', 20);
+        $this->model = env('GEMINI_MODEL', 'gemini-3.5-flash');
+        $this->timeout = (int) env('GEMINI_TIMEOUT', 8);
         $this->baseUrl = 'https://generativelanguage.googleapis.com/v1beta';
         $this->fallbackModels = [
-            'gemini-3-flash-preview',
-            'gemini-3.1-flash-lite',
+            'gemini-3.5-flash',
             'gemini-3.6-flash',
-            'gemini-3.5-flash-lite',
         ];
     }
 

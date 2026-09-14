@@ -322,7 +322,7 @@ class HoraMedicoController extends Controller
         return 3;
     }
 
-    private function getJornadaData($ano, $mesNombre, $jornada, $nombreBusqueda, $diasLaborables, $diasFinSemana, $onlySS = false)
+    public function getJornadaData($ano, $mesNombre, $jornada, $nombreBusqueda, $diasLaborables, $diasFinSemana, $onlySS = false)
     {
         $mesVariants = array_unique(array_filter([
             strtoupper($mesNombre),

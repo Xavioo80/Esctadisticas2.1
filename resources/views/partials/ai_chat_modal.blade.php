@@ -26,10 +26,10 @@
             </button>
           </div>
 
-          <!-- Indicador de Estado Ollama / Cloud -->
-          <div id="aiStatusBadge" class="ai-status-indicator ai-status-offline" title="Verificando estado de Ollama...">
+          <!-- Indicador de Estado Cloud AI -->
+          <div id="aiStatusBadge" class="ai-status-indicator ai-status-offline" title="Verificando conexión Cloud...">
             <span class="ai-status-dot"></span>
-            <span id="aiStatusText">Ollama</span>
+            <span id="aiStatusText">Gemini Cloud</span>
           </div>
 
           <!-- Botón Cerrar Modal con diseño personalizado -->
@@ -92,12 +92,24 @@
           </div>
 
           <!-- Footer con Input de Texto -->
-          <div class="ai-chat-footer">
+          <div class="ai-chat-footer position-relative">
+            <!-- Banner de Estado de Reconocimiento de Voz -->
+            <div id="aiVoiceBanner" class="ai-voice-status-banner d-none">
+              <span><i class="bi bi-mic-fill me-2"></i> Escuchando tu voz... habla con claridad</span>
+              <button type="button" class="btn btn-sm btn-light py-0 px-2 fw-bold" onclick="window.stopSpeechRecognition()">Terminar</button>
+            </div>
+
+            <!-- Contenedor de Autocompletado Predictivo (Typeahead Chips) -->
+            <div id="aiTypeaheadContainer" class="ai-typeahead-container d-none"></div>
+
             <form id="aiChatForm" class="ai-input-form" onsubmit="window.handleAiSubmit(event)">
+              <button type="button" class="btn-ai-mic me-1" id="btnAiMic" onclick="window.toggleSpeechRecognition()" title="Dictar por voz (Web Speech API)">
+                <i class="bi bi-mic-fill"></i>
+              </button>
               <input type="text" 
                      id="aiChatInput" 
                      class="ai-chat-input" 
-                     placeholder="Escribe tu consulta aquí... (ej. '¿cuántas atenciones tiene la Dra. Isis Rivas el 24 de julio?')" 
+                     placeholder="Escribe o habla aquí... (ej. 'rendimiento de mayo de Varela' o 'casos de dengue')" 
                      autocomplete="off">
               <button type="submit" class="btn-ai-send" id="btnAiSend" title="Enviar mensaje">
                 <i class="bi bi-send-fill"></i>
@@ -129,7 +141,7 @@
 
   // ── Inicialización y Carga de Estado ──
   document.addEventListener('DOMContentLoaded', function() {
-    verificarEstadoOllama();
+    verificarEstadoIA();
     cargarHistorialConversaciones();
 
     // Event listener para el botón de nuevo chat
@@ -166,13 +178,298 @@
     }
 
     // Foco en el input cuando se abre el modal
-    $('#aiChatModal').on('shown.bs.modal', function () {
-      $('#aiChatInput').trigger('focus');
-    });
+    const aiModalEl = document.getElementById('aiChatModal');
+    if (aiModalEl) {
+      aiModalEl.addEventListener('shown.bs.modal', function () {
+        const input = document.getElementById('aiChatInput');
+        if (input) input.focus();
+      });
+
+      // Listener para botones de cierre (BS4 / BS5 / Vanilla fallback)
+      aiModalEl.querySelectorAll('[data-bs-dismiss="modal"], [data-dismiss="modal"], .btn-ai-modal-close').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          window.cerrarChatIA();
+        });
+      });
+    }
+
+    // Inicializar Motor de Autocompletado Predictivo y Observador de Tema
+    initTypeaheadEngine();
+    initThemeObserver();
   });
 
-  // ── Verificar conexión con Ollama ──
-  function verificarEstadoOllama() {
+  // ── Autocompletado Predictivo Inteligente (Typeahead Chips) ──
+  let typeaheadDataCache = null;
+
+  function initTypeaheadEngine() {
+    const input = document.getElementById('aiChatInput');
+    const container = document.getElementById('aiTypeaheadContainer');
+    if (!input || !container) return;
+
+    fetch('{{ route("ai.typeahead_data") }}', {
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(res => res.json())
+    .then(data => {
+      typeaheadDataCache = data;
+    })
+    .catch(() => {});
+
+    input.addEventListener('input', function() {
+      const q = this.value.trim().toLowerCase();
+      if (!typeaheadDataCache || q.length < 2) {
+        container.classList.add('d-none');
+        container.innerHTML = '';
+        return;
+      }
+
+      const matches = [];
+
+      // Buscar médicos
+      (typeaheadDataCache.medicos || []).forEach(m => {
+        if (m.nombre.toLowerCase().includes(q)) {
+          matches.push({
+            tipo: 'Médico',
+            texto: m.nombre,
+            query: `Rendimiento de mayo de ${m.nombre}`,
+            icon: 'bi-person-badge-fill text-info'
+          });
+        }
+      });
+
+      // Buscar patologías
+      (typeaheadDataCache.patologias || []).forEach(p => {
+        if (p.nombre.toLowerCase().includes(q)) {
+          matches.push({
+            tipo: 'CIE-10',
+            texto: p.nombre,
+            query: `Casos de ${p.nombre} por mes`,
+            icon: 'bi-clipboard2-pulse-fill text-danger'
+          });
+        }
+      });
+
+      // Buscar consultas rápidas
+      (typeaheadDataCache.consultas_rapidas || []).forEach(cr => {
+        if (cr.toLowerCase().includes(q)) {
+          matches.push({
+            tipo: 'Reporte',
+            texto: cr,
+            query: cr,
+            icon: 'bi-lightning-charge-fill text-warning'
+          });
+        }
+      });
+
+      if (matches.length === 0) {
+        container.classList.add('d-none');
+        container.innerHTML = '';
+        return;
+      }
+
+      container.innerHTML = '';
+      container.classList.remove('d-none');
+
+      matches.slice(0, 5).forEach(item => {
+        const chip = document.createElement('div');
+        chip.className = 'ai-typeahead-chip';
+        chip.innerHTML = `
+          <i class="bi ${item.icon}"></i>
+          <span>${escapeHtml(item.texto)}</span>
+          <span class="ai-typeahead-badge">${escapeHtml(item.tipo)}</span>
+        `;
+        chip.onclick = function() {
+          input.value = item.query;
+          container.classList.add('d-none');
+          window.handleAiSubmit();
+        };
+        container.appendChild(chip);
+      });
+    });
+
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('.ai-chat-footer')) {
+        container.classList.add('d-none');
+      }
+    });
+  }
+
+  // ── Dictado por Voz Nativo (Web Speech API) ──
+  let speechRecognizer = null;
+  let isListeningVoice = false;
+
+  window.toggleSpeechRecognition = function() {
+    if (isListeningVoice) {
+      window.stopSpeechRecognition();
+      return;
+    }
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      alert('Tu navegador actual no tiene soporte para la Web Speech API nativa. Te recomendamos utilizar Google Chrome o Microsoft Edge.');
+      return;
+    }
+
+    speechRecognizer = new SpeechRec();
+    speechRecognizer.lang = 'es-HN';
+    speechRecognizer.continuous = false;
+    speechRecognizer.interimResults = true;
+
+    const micBtn = document.getElementById('btnAiMic');
+    const banner = document.getElementById('aiVoiceBanner');
+    const input = document.getElementById('aiChatInput');
+
+    speechRecognizer.onstart = function() {
+      isListeningVoice = true;
+      if (micBtn) micBtn.classList.add('listening');
+      if (banner) banner.classList.remove('d-none');
+    };
+
+    speechRecognizer.onresult = function(event) {
+      let transcript = '';
+      for (let i = event.resultIndex; i < event.results.length; ++i) {
+        transcript += event.results[i][0].transcript;
+      }
+      if (transcript && input) {
+        input.value = transcript;
+      }
+    };
+
+    speechRecognizer.onerror = function(event) {
+      console.warn('Error en reconocimiento de voz:', event.error);
+      window.stopSpeechRecognition();
+    };
+
+    speechRecognizer.onend = function() {
+      window.stopSpeechRecognition();
+      if (input && input.value.trim().length > 2) {
+        window.handleAiSubmit();
+      }
+    };
+
+    speechRecognizer.start();
+  };
+
+  window.stopSpeechRecognition = function() {
+    isListeningVoice = false;
+    const micBtn = document.getElementById('btnAiMic');
+    const banner = document.getElementById('aiVoiceBanner');
+    if (micBtn) micBtn.classList.remove('listening');
+    if (banner) banner.classList.add('d-none');
+    if (speechRecognizer) {
+      try { speechRecognizer.stop(); } catch(e) {}
+    }
+  };
+
+  // ── Renderizador de Gráficos ApexCharts en Mensajes ──
+  function renderAllApexCharts(container) {
+    if (!window.ApexCharts) {
+      return;
+    }
+
+    const wrappers = container.querySelectorAll('.ai-chart-canvas-wrapper[data-chart-config]');
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark' || document.body.classList.contains('dark-theme');
+
+    wrappers.forEach(wrap => {
+      if (wrap.getAttribute('data-chart-rendered') === 'true') return;
+      try {
+        const config = JSON.parse(wrap.getAttribute('data-chart-config'));
+        let options = {};
+
+        if (config.type === 'donut') {
+          options = {
+            chart: {
+              type: 'donut',
+              height: 220,
+              fontFamily: 'inherit',
+              background: 'transparent'
+            },
+            series: config.series || [],
+            labels: config.labels || [],
+            colors: config.colors || ['#10b981', '#ef4444'],
+            theme: { mode: isDark ? 'dark' : 'light' },
+            stroke: { show: false },
+            legend: {
+              position: 'bottom',
+              labels: { colors: isDark ? '#cbd5e1' : '#475569' }
+            },
+            dataLabels: {
+              enabled: true,
+              formatter: function (val) {
+                return Math.round(val) + "%";
+              }
+            }
+          };
+        } else {
+          const isHorizontal = config.type === 'bar';
+          options = {
+            chart: {
+              type: 'bar',
+              height: 220,
+              fontFamily: 'inherit',
+              background: 'transparent',
+              toolbar: { show: false }
+            },
+            plotOptions: {
+              bar: {
+                horizontal: isHorizontal,
+                borderRadius: 5,
+                columnWidth: '55%',
+                dataLabels: { position: 'top' }
+              }
+            },
+            series: config.series || [],
+            xaxis: {
+              categories: config.categories || [],
+              labels: {
+                style: {
+                  colors: isDark ? '#94a3b8' : '#64748b',
+                  fontSize: '11px'
+                }
+              }
+            },
+            yaxis: {
+              labels: {
+                style: {
+                  colors: isDark ? '#e2e8f0' : '#1e293b',
+                  fontSize: '11px'
+                }
+              }
+            },
+            grid: {
+              borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'
+            },
+            colors: config.colors || ['#2563eb'],
+            theme: { mode: isDark ? 'dark' : 'light' },
+            dataLabels: {
+              enabled: true,
+              style: { colors: ['#ffffff'], fontSize: '11px' },
+              offsetX: isHorizontal ? -6 : 0
+            }
+          };
+        }
+
+        wrap.innerHTML = '';
+        const chart = new ApexCharts(wrap, options);
+        chart.render();
+        wrap.setAttribute('data-chart-rendered', 'true');
+      } catch (err) {
+        console.error('Error al renderizar ApexChart en AI:', err);
+      }
+    });
+  }
+
+  // ── Adaptador de Tema Oscuro/Claro para Gráficos en Tiempo Real ──
+  function initThemeObserver() {
+    const observer = new MutationObserver(() => {
+      document.querySelectorAll('.ai-chart-canvas-wrapper').forEach(w => w.removeAttribute('data-chart-rendered'));
+      document.querySelectorAll('.ai-message').forEach(m => renderAllApexCharts(m));
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+  }
+
+  // ── Verificar conexión con IA Cloud ──
+  function verificarEstadoIA() {
     fetch('{{ route("ai.status") }}', {
       headers: { 'X-Requested-With': 'XMLHttpRequest' }
     })
@@ -184,36 +481,23 @@
 
       if (data.online) {
         badge.className = 'ai-status-indicator ai-status-online';
-        
-        let statusLabel = 'IA Lista';
-        if (data.gemini_online && data.ollama_online) {
-          statusLabel = 'Gemini & Ollama Activos';
-        } else if (data.gemini_online) {
-          statusLabel = 'Google Gemini Activo';
-        } else if (data.ollama_online) {
-          statusLabel = 'Ollama Local Activo';
-        }
-        
-        text.innerText = statusLabel;
-        badge.title = 'Motor de IA conectado y listo para razonar';
+        text.innerText = 'Gemini Cloud Activo';
+        badge.title = 'Motor de IA en la Nube conectado (0% consumo local)';
 
         select.innerHTML = '';
         availableModels = data.models || [];
         const savedModel = localStorage.getItem('sing_ai_model');
 
         if (availableModels.length > 0) {
-          let selectedAny = false;
-          availableModels.forEach((m, idx) => {
+          const isValidSaved = availableModels.some(m => m.name === savedModel);
+          const activeToSelect = isValidSaved ? savedModel : (data.currentModel || availableModels[0].name);
+
+          availableModels.forEach((m) => {
             const opt = document.createElement('option');
             opt.value = m.name;
-            opt.innerText = m.label || (m.name + (m.size ? ` (${m.size})` : ''));
-            
-            if (savedModel && m.name === savedModel) {
+            opt.innerText = m.label || m.name;
+            if (m.name === activeToSelect) {
               opt.selected = true;
-              selectedAny = true;
-            } else if (!savedModel && (m.name.includes('gemini') || m.name.includes('3.2') || (!selectedAny && idx === 0))) {
-              opt.selected = true;
-              selectedAny = true;
             }
             select.appendChild(opt);
           });
@@ -223,8 +507,8 @@
           });
         } else {
           const opt = document.createElement('option');
-          opt.value = data.currentModel || 'gemini-2.0-flash';
-          opt.innerText = data.currentModel || 'Gemini 2.0 Flash';
+          opt.value = data.currentModel || 'gemini-3.5-flash';
+          opt.innerText = data.currentModel || 'Gemini 3.5 Flash';
           select.appendChild(opt);
         }
       } else {
@@ -413,7 +697,96 @@
     `;
 
     container.appendChild(msgEl);
+    if (!isUser) {
+      setTimeout(() => renderAllApexCharts(msgEl), 60);
+    }
     scrollAlFinal();
+  }
+
+  // ── Animación Fluida de Escritura Palabra por Palabra (Streaming Effect) ──
+  function streamAssistantMessage(content, toolsUsed, meta) {
+    const emptyState = document.getElementById('aiEmptyState');
+    if (emptyState) emptyState.remove();
+
+    const container = document.getElementById('aiMessagesContainer');
+    const now = (new Date()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    const msgEl = document.createElement('div');
+    msgEl.className = 'ai-message assistant-message';
+
+    let metaBadgesHtml = '';
+    let badges = [];
+    if (meta && meta.boost_cache_hit) {
+      badges.push('<span class="ai-boost-badge"><i class="bi bi-lightning-charge-fill"></i> Boost 0ms</span>');
+    }
+    if (meta && meta.agent) {
+      const agentName = meta.agent.replace('agente_', '').replace('_', ' ');
+      badges.push(`<span class="ai-agent-badge"><i class="bi bi-cpu-fill"></i> ${escapeHtml(agentName)}</span>`);
+    }
+    if (meta && meta.provider) {
+      badges.push(`<span class="ai-provider-badge"><i class="bi bi-cloud-check-fill"></i> ${escapeHtml(meta.provider)}</span>`);
+    }
+    if (badges.length > 0) {
+      metaBadgesHtml = `<div class="ai-meta-badges">${badges.join('')}</div>`;
+    }
+
+    let toolsHtml = '';
+    if (toolsUsed && toolsUsed.length > 0) {
+      toolsUsed.forEach(t => {
+        const toolNameFormatted = t.tool ? t.tool.replace(/_/g, ' ') : 'Consulta en BD';
+        toolsHtml += `
+          <div class="ai-tool-badge">
+            <i class="bi bi-database-check"></i>
+            <span>${escapeHtml(toolNameFormatted)}</span>
+          </div>
+        `;
+      });
+    }
+
+    msgEl.innerHTML = `
+      <div class="ai-msg-avatar">
+        <i class="bi bi-robot"></i>
+      </div>
+      <div class="ai-msg-body">
+        ${metaBadgesHtml}
+        ${toolsHtml}
+        <div class="ai-msg-content"></div>
+        <div class="ai-msg-time">${now}</div>
+      </div>
+    `;
+
+    container.appendChild(msgEl);
+    scrollAlFinal();
+
+    const contentBox = msgEl.querySelector('.ai-msg-content');
+
+    // Si tiene tablas o gráficos, renderizar directo con entrada suave para no romper el layout
+    if (content.includes('|') || content.includes('[APEX_CHART:') || content.includes('[QUICK_ACTIONS:')) {
+      contentBox.innerHTML = parseMarkdown(content);
+      setTimeout(() => renderAllApexCharts(msgEl), 80);
+      scrollAlFinal();
+      return;
+    }
+
+    // Efecto palabra por palabra (ChatGPT / Claude streaming feel)
+    const words = content.split(' ');
+    let currentWordIdx = 0;
+    let accumulated = '';
+
+    const streamTimer = setInterval(() => {
+      if (currentWordIdx >= words.length) {
+        clearInterval(streamTimer);
+        contentBox.innerHTML = parseMarkdown(content);
+        setTimeout(() => renderAllApexCharts(msgEl), 60);
+        scrollAlFinal();
+        return;
+      }
+
+      accumulated += (currentWordIdx === 0 ? '' : ' ') + words[currentWordIdx];
+      contentBox.innerHTML = parseMarkdown(accumulated);
+      currentWordIdx++;
+      scrollAlFinal();
+    }, 18);
   }
 
   // ── Loader de 'Pensando...' ──
@@ -520,7 +893,7 @@
           currentConversationId = data.conversation_id;
           cargarHistorialConversaciones();
         }
-        renderizarMensaje('assistant', data.content, data.tools_used, null, data);
+        streamAssistantMessage(data.content, data.tools_used, data);
       } else {
         renderizarMensaje('assistant', '⚠️ ' + (data.error || 'Ocurrió un inconveniente al procesar tu solicitud.'));
       }
@@ -544,7 +917,28 @@
 
   // ── Global Helper para Abrir Modal desde Navbar u otro lugar ──
   window.abrirChatIA = function(preguntaInicial = '') {
-    $('#aiChatModal').modal('show');
+    const modalEl = document.getElementById('aiChatModal');
+    if (modalEl) {
+      if (typeof window.jQuery !== 'undefined' && typeof jQuery.fn.modal === 'function') {
+        jQuery(modalEl).modal('show');
+      } else if (window.bootstrap && typeof window.bootstrap.Modal === 'function') {
+        const inst = window.bootstrap.Modal.getInstance ? window.bootstrap.Modal.getInstance(modalEl) : null;
+        (inst || new window.bootstrap.Modal(modalEl)).show();
+      } else {
+        modalEl.classList.add('show');
+        modalEl.style.display = 'block';
+        modalEl.setAttribute('aria-modal', 'true');
+        modalEl.removeAttribute('aria-hidden');
+        document.body.classList.add('modal-open');
+        if (!document.querySelector('.modal-backdrop.ai-backdrop')) {
+          const backdrop = document.createElement('div');
+          backdrop.className = 'modal-backdrop fade show ai-backdrop';
+          backdrop.addEventListener('click', () => window.cerrarChatIA());
+          document.body.appendChild(backdrop);
+        }
+      }
+    }
+
     if (preguntaInicial && preguntaInicial.trim() !== '') {
       setTimeout(() => {
         const input = document.getElementById('aiChatInput');
@@ -553,6 +947,25 @@
           window.handleAiSubmit();
         }
       }, 300);
+    }
+  };
+
+  // ── Global Helper para Cerrar Modal ──
+  window.cerrarChatIA = function() {
+    const modalEl = document.getElementById('aiChatModal');
+    if (modalEl) {
+      if (typeof window.jQuery !== 'undefined' && typeof jQuery.fn.modal === 'function') {
+        jQuery(modalEl).modal('hide');
+      } else if (window.bootstrap && typeof window.bootstrap.Modal === 'function') {
+        const inst = window.bootstrap.Modal.getInstance ? window.bootstrap.Modal.getInstance(modalEl) : null;
+        if (inst) inst.hide();
+      }
+      modalEl.classList.remove('show');
+      modalEl.style.display = 'none';
+      modalEl.setAttribute('aria-hidden', 'true');
+      modalEl.removeAttribute('aria-modal');
+      document.body.classList.remove('modal-open');
+      document.querySelectorAll('.modal-backdrop.ai-backdrop').forEach(b => b.remove());
     }
   };
 
@@ -676,6 +1089,83 @@
       return '\n\n' + id + '\n\n';
     });
 
+    // 4. Extraer bloques de sugerencias interactivas: [SUGGESTIONS: opcion1 | opcion2 | ...]
+    const suggestionBlocks = [];
+    raw = raw.replace(/\[SUGGESTIONS:\s*([\s\S]*?)\]/gi, function(match, inner) {
+      const id = '___SUGGESTIONS_BLOCK_' + suggestionBlocks.length + '___';
+      const options = inner.split('|').map(s => s.trim()).filter(Boolean);
+      if (options.length === 0) return '';
+      let html = '<div class="ai-suggestion-chips my-2">';
+      options.forEach(opt => {
+        let icon = 'bi-arrow-right-circle text-primary';
+        const optLower = opt.toLowerCase();
+        if (optLower.includes('grave') || optLower.includes('alarma') || optLower.includes('urgente')) icon = 'bi-exclamation-triangle-fill text-danger';
+        else if (optLower.includes('excel') || optLower.includes('descarg')) icon = 'bi-file-earmark-excel-fill text-success';
+        else if (optLower.includes('médico') || optLower.includes('doctor')) icon = 'bi-person-badge-fill text-info';
+        else if (optLower.includes('colonia') || optLower.includes('barrio')) icon = 'bi-geo-alt-fill text-warning';
+        else if (optLower.includes('tabla') || optLower.includes('registro')) icon = 'bi-table text-primary';
+        else if (optLower.includes('morbilidad') || optLower.includes('diagnóstic')) icon = 'bi-clipboard2-pulse-fill text-danger';
+
+        const safeOpt = escapeHtml(opt).replace(/'/g, "\\'");
+        html += `
+          <div class="ai-suggestion-chip" onclick="window.enviarSugerenciaIA('${safeOpt}')">
+            <i class="bi ${icon}"></i>
+            <span>${escapeHtml(opt)}</span>
+          </div>
+        `;
+      });
+      html += '</div>';
+      suggestionBlocks.push(html);
+      return '\n\n' + id + '\n\n';
+    });
+
+    // 5. Extraer gráficos interactivos ApexCharts: [APEX_CHART: {...}]
+    const chartBlocks = [];
+    raw = raw.replace(/\[APEX_CHART:\s*(\{[\s\S]*?\})\]/gi, function(match, jsonStr) {
+      const id = '___APEX_CHART_' + chartBlocks.length + '___';
+      try {
+        const config = JSON.parse(jsonStr);
+        const chartId = config.id || ('chart_apex_' + Math.random().toString(36).substr(2, 9));
+        const chartTitle = config.title || 'Visualización de Datos';
+        const html = `
+          <div class="ai-chart-card my-3 shadow-sm">
+            <div class="ai-chart-header">
+              <div class="ai-chart-title"><i class="bi bi-bar-chart-line-fill text-primary"></i> ${escapeHtml(chartTitle)}</div>
+            </div>
+            <div class="ai-chart-canvas-wrapper" id="${escapeHtml(chartId)}" data-chart-config="${escapeHtml(JSON.stringify(config))}"></div>
+          </div>
+        `;
+        chartBlocks.push(html);
+        return '\n\n' + id + '\n\n';
+      } catch (e) {
+        return '';
+      }
+    });
+
+    // 6. Extraer botones de acciones rápidas directas: [QUICK_ACTIONS: [...]]
+    const actionBlocks = [];
+    raw = raw.replace(/\[QUICK_ACTIONS:\s*(\[[\s\S]*?\])\]/gi, function(match, jsonStr) {
+      const id = '___QUICK_ACTIONS_' + actionBlocks.length + '___';
+      try {
+        const actions = JSON.parse(jsonStr);
+        if (!Array.isArray(actions) || actions.length === 0) return '';
+        let html = '<div class="ai-quick-actions-bar my-3">';
+        actions.forEach(act => {
+          html += `
+            <a href="${escapeHtml(act.url)}" class="btn-ai-quick-action" target="${escapeHtml(act.target || '_blank')}">
+              <i class="bi ${escapeHtml(act.icon || 'bi-link-45deg')}"></i>
+              <span>${escapeHtml(act.label)}</span>
+            </a>
+          `;
+        });
+        html += '</div>';
+        actionBlocks.push(html);
+        return '\n\n' + id + '\n\n';
+      } catch (e) {
+        return '';
+      }
+    });
+
     const lines = raw.split('\n');
     const processed = [];
     let inTable = false;
@@ -717,34 +1207,41 @@
     }
 
     for (let i = 0; i < lines.length; i++) {
-      const rawLine = lines[i];
-      let line = rawLine.trim();
-      const isIndented = /^\s{2,}/.test(rawLine);
+      let line = lines[i];
 
-      // Si es un placeholder de tarjeta de descarga Excel
-      if (/^___EXCEL_CARD_\d+___$/.test(line)) {
-        if (inTable) flushTable();
-        processed.push(line);
-        continue;
-      }
-
-      // Detección de fila de tabla Markdown
-      if (line.startsWith('|') && line.endsWith('|') && line.length > 2) {
+      // Detectar si la línea es parte de una tabla markdown (empieza y/o contiene pipes |)
+      const isTableRow = /^\|(.+)\|$/.test(line.trim());
+      if (isTableRow) {
         inTable = true;
-        const cells = line.slice(1, -1).split('|').map(c => c.trim());
+        const cells = line.trim().split('|').slice(1, -1).map(c => c.trim());
         tableRows.push(cells);
         continue;
       } else if (inTable) {
         flushTable();
       }
 
+      const trimmed = line.trim();
+
+      // Si es un placeholder de tarjeta de descarga Excel, bloque de sugerencias, gráfico o acciones rápidas
+      if (/^___(?:EXCEL_CARD|SUGGESTIONS_BLOCK|APEX_CHART|QUICK_ACTIONS)_\d+___$/.test(trimmed)) {
+        if (inTable) flushTable();
+        processed.push(trimmed);
+        continue;
+      }
+
       // Líneas vacías
-      if (!line) {
+      if (!trimmed) {
         processed.push('');
         continue;
       }
 
-      // Headers
+      // Reglas horizontales
+      if (/^---|\*\*\*|___$/.test(trimmed)) {
+        processed.push('<hr class="ai-hr">');
+        continue;
+      }
+
+      // Encabezados h3, h4, h5
       if (/^###\s+(.*)/.test(line)) {
         processed.push('<h6 class="ai-msg-header">' + parseInline(line.replace(/^###\s+/, '')) + '</h6>');
         continue;
@@ -757,16 +1254,23 @@
         processed.push('<h5 class="ai-msg-header">' + parseInline(line.replace(/^#\s+/, '')) + '</h5>');
         continue;
       }
+      if (/^####\s+(.*)/.test(line)) {
+        processed.push('<div class="ai-msg-subheader">' + parseInline(line.replace(/^####\s+/, '')) + '</div>');
+        continue;
+      }
 
       // Blockquote
       if (/^>\s*(.*)/.test(line)) {
-        processed.push('<div class="ai-blockquote">' + parseInline(line.replace(/^>\s*/, '')) + '</div>');
+        processed.push('<blockquote class="ai-blockquote">' + parseInline(line.replace(/^>\s*/, '')) + '</blockquote>');
         continue;
       }
 
       // Listas con viñetas
-      if (/^[-*•]\s+(.*)/.test(line)) {
-        const indentStyle = isIndented ? 'margin-left: 18px;' : '';
+      if (/^(\s*)[-*•]\s+(.*)/.test(line)) {
+        const indentMatch = line.match(/^(\s*)/);
+        const indentLevel = indentMatch ? Math.floor(indentMatch[1].length / 2) : 0;
+        const isIndented = indentLevel > 0;
+        const indentStyle = isIndented ? 'margin-left: ' + (indentLevel * 18) + 'px;' : '';
         const bulletColor = isIndented ? 'var(--color-info, #38bdf8)' : 'var(--color-primary, #4d7cfe)';
         processed.push('<div class="ai-list-item" style="display:flex; gap:8px; margin:4px 0; align-items:baseline; ' + indentStyle + '"><span style="color:' + bulletColor + '; font-size:1.1em; line-height:1;">•</span><span style="flex:1;">' + parseInline(line.replace(/^[-*•]\s+/, '')) + '</span></div>');
         continue;
@@ -799,6 +1303,21 @@
       finalHtml = finalHtml.replace(new RegExp('___CODE_BLOCK_' + idx + '___', 'g'), codeHtml);
     });
 
+    // Restaurar bloques de sugerencias interactivas
+    suggestionBlocks.forEach((chipsHtml, idx) => {
+      finalHtml = finalHtml.replace(new RegExp('___SUGGESTIONS_BLOCK_' + idx + '___', 'g'), chipsHtml);
+    });
+
+    // Restaurar gráficos ApexCharts
+    chartBlocks.forEach((chartHtml, idx) => {
+      finalHtml = finalHtml.replace(new RegExp('___APEX_CHART_' + idx + '___', 'g'), chartHtml);
+    });
+
+    // Restaurar botones de acciones rápidas
+    actionBlocks.forEach((actionHtml, idx) => {
+      finalHtml = finalHtml.replace(new RegExp('___QUICK_ACTIONS_' + idx + '___', 'g'), actionHtml);
+    });
+
     return finalHtml;
   }
 
@@ -807,10 +1326,18 @@
     if (!str) return '';
     let s = str;
 
+    // Proteger placeholders especiales contra markdown
+    const protectedPlaceholders = [];
+    s = s.replace(/___(?:EXCEL_CARD|SUGGESTIONS_BLOCK|CODE_BLOCK|APEX_CHART|QUICK_ACTIONS)_\d+___/g, function(match) {
+      const pid = '@@@SPECIALPH' + protectedPlaceholders.length + '@@@';
+      protectedPlaceholders.push(match);
+      return pid;
+    });
+
     // Proteger códigos en línea `código`
     const inlineCodes = [];
     s = s.replace(/`([^`]+)`/g, function(match, code) {
-      const id = '___INLINE_CODE_' + inlineCodes.length + '___';
+      const id = '@@@INLINECODE' + inlineCodes.length + '@@@';
       inlineCodes.push('<code>' + escapeHtml(code) + '</code>');
       return id;
     });
@@ -834,7 +1361,7 @@
 
     // Cursivas: *texto* o _texto_
     s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-    s = s.replace(/_([^_]+)_/g, '<em>$1</em>');
+    s = s.replace(/\b_([^_]+)_\b/g, '<em>$1</em>');
 
     // URLs automáticas sueltas http://... o https://... (que no estén dentro de atributos HTML)
     s = s.replace(/(?<!href=")(?<!src=")(https?:\/\/[^\s<"]+)/g, function(match, url) {
@@ -848,7 +1375,12 @@
 
     // Restaurar códigos en línea
     inlineCodes.forEach((codeHtml, idx) => {
-      s = s.replace(new RegExp('___INLINE_CODE_' + idx + '___', 'g'), codeHtml);
+      s = s.replace(new RegExp('@@@INLINECODE' + idx + '@@@', 'g'), codeHtml);
+    });
+
+    // Restaurar placeholders especiales protegidos
+    protectedPlaceholders.forEach((ph, idx) => {
+      s = s.replace(new RegExp('@@@SPECIALPH' + idx + '@@@', 'g'), ph);
     });
 
     return s;

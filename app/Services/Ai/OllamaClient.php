@@ -19,13 +19,19 @@ class OllamaClient
         $this->timeout = (int) env('OLLAMA_TIMEOUT', 120);
     }
 
+    protected static ?array $cachedStatus = null;
+
     /**
      * Check if Ollama server is running and get available models
      */
     public function getStatus(): array
     {
+        if (self::$cachedStatus !== null) {
+            return self::$cachedStatus;
+        }
+
         try {
-            $response = Http::timeout(5)->get("{$this->baseUrl}/api/tags");
+            $response = Http::timeout(1)->get("{$this->baseUrl}/api/tags");
             
             if ($response->successful()) {
                 $data = $response->json();
@@ -37,7 +43,7 @@ class OllamaClient
                     ];
                 }, $data['models'] ?? []);
 
-                return [
+                return self::$cachedStatus = [
                     'online' => true,
                     'baseUrl' => $this->baseUrl,
                     'currentModel' => $this->defaultModel,
@@ -46,7 +52,7 @@ class OllamaClient
                 ];
             }
 
-            return [
+            return self::$cachedStatus = [
                 'online' => false,
                 'baseUrl' => $this->baseUrl,
                 'currentModel' => $this->defaultModel,
@@ -54,7 +60,7 @@ class OllamaClient
                 'error' => 'Servidor Ollama respondió con código ' . $response->status(),
             ];
         } catch (Exception $e) {
-            return [
+            return self::$cachedStatus = [
                 'online' => false,
                 'baseUrl' => $this->baseUrl,
                 'currentModel' => $this->defaultModel,

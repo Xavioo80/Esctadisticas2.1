@@ -1000,6 +1000,26 @@ class AiToolsService
             }
         }
 
+        // 6b. Filtro de Condición del Paciente (N = Nuevo, S = Subsiguiente)
+        if (!empty($args['cond']) || !empty($args['cond_paciente']) || !empty($args['condicion_paciente'])) {
+            $cPac = strtoupper(trim($args['cond'] ?? ($args['cond_paciente'] ?? $args['condicion_paciente'])));
+            if (in_array($cPac, ['N', 'NUEVO', 'NUEVA'])) {
+                $query->where(function ($q) {
+                    $q->where('cond', 'N')->orWhere(function ($sq) {
+                        $sq->where(function($b) { $b->whereNull('cond')->orWhere('cond', ''); })
+                           ->where('tipo', '1');
+                    });
+                });
+            } elseif (in_array($cPac, ['S', 'SUBSECUENTE', 'SUBSIGUIENTE', 'CONTROL'])) {
+                $query->where(function ($q) {
+                    $q->where('cond', 'S')->orWhere(function ($sq) {
+                        $sq->where(function($b) { $b->whereNull('cond')->orWhere('cond', ''); })
+                           ->where('tipo', '2');
+                    });
+                });
+            }
+        }
+
         // 7. Filtro de Jornada
         if (!empty($args['jornada'])) {
             $query->whereHas('medicoRelacion', function ($m) use ($args) {
@@ -1145,8 +1165,30 @@ class AiToolsService
             ->map(fn($r) => ['rango' => $r->rango, 'consultas' => (int)$r->atenciones])
             ->toArray();
 
+        // Desglose por Mes si no se filtró un mes específico
+        $desglosePorMes = [];
+        if (empty($args['mes'])) {
+            $orderSql = "CASE UPPER(TRIM(mes))
+                WHEN 'ENERO' THEN 1 WHEN 'FEBRERO' THEN 2 WHEN 'MARZO' THEN 3
+                WHEN 'ABRIL' THEN 4 WHEN 'MAYO' THEN 5 WHEN 'JUNIO' THEN 6
+                WHEN 'JULIO' THEN 7 WHEN 'AGOSTO' THEN 8 WHEN 'SEPTIEMBRE' THEN 9
+                WHEN 'OCTUBRE' THEN 10 WHEN 'NOVIEMBRE' THEN 11 WHEN 'DICIEMBRE' THEN 12
+                ELSE 99 END";
+
+            $desglosePorMes = (clone $query)
+                ->whereNotNull('mes')
+                ->where('mes', '!=', '')
+                ->select('mes', DB::raw('count(*) as atenciones'))
+                ->groupBy('mes')
+                ->orderByRaw($orderSql)
+                ->get()
+                ->map(fn($m) => ['mes' => $m->mes, 'atenciones' => (int)$m->atenciones])
+                ->toArray();
+        }
+
         $resultadoFinal = [
             'total_atenciones' => $total,
+            'desglose_por_mes' => $desglosePorMes,
             'desglose_por_sexo' => [
                 'femenino' => $stats->femenino ?? 0,
                 'masculino' => $stats->masculino ?? 0,

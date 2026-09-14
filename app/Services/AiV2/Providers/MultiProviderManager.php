@@ -13,11 +13,10 @@ class MultiProviderManager
 
     public function __construct()
     {
-        // Registro de proveedores en orden de prioridad
+        // Registro de proveedores 100% Cloud (Cero consumo local)
         $this->providers = [
-            'groq' => app(GroqProvider::class),
             'gemini' => app(GeminiProvider::class),
-            'ollama' => app(OllamaProvider::class),
+            'groq' => app(GroqProvider::class),
         ];
     }
 
@@ -111,8 +110,19 @@ class MultiProviderManager
     {
         $queue = [];
 
-        if ($preferred && isset($this->providers[$preferred])) {
-            $queue[$preferred] = $this->providers[$preferred];
+        if ($preferred) {
+            $prefKey = null;
+            if (isset($this->providers[$preferred])) {
+                $prefKey = $preferred;
+            } elseif (str_contains(strtolower($preferred), 'gemini') && isset($this->providers['gemini'])) {
+                $prefKey = 'gemini';
+            } elseif (str_contains(strtolower($preferred), 'groq') && isset($this->providers['groq'])) {
+                $prefKey = 'groq';
+            }
+
+            if ($prefKey) {
+                $queue[$prefKey] = $this->providers[$prefKey];
+            }
         }
 
         foreach ($this->providers as $k => $p) {

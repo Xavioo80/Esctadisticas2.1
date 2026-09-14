@@ -2,7 +2,7 @@
 
 namespace App\Services\AiV2\Memory;
 
-use App\Models\AiLearningRule;
+use App\Models\AiMemory;
 
 class CenterRulesMemory
 {
@@ -12,18 +12,19 @@ class CenterRulesMemory
     public function getRulesPrompt(): string
     {
         try {
-            $rules = AiLearningRule::where('active', true)
+            $rules = AiMemory::where('is_active', true)
                 ->orderBy('id', 'desc')
-                ->limit(10)
+                ->limit(15)
                 ->get();
 
             if ($rules->isEmpty()) {
                 return '';
             }
 
-            $out = "\nREGLAS DE APRENDIZAJE Y POLÍTICAS DEL CENTRO:\n";
+            $out = "\nREGLAS DE APRENDIZAJE Y MEMORIAS PERMANENTES:\n";
             foreach ($rules as $r) {
-                $out .= "- [{$r->category}] {$r->rule_content}\n";
+                $topic = !empty($r->topic) ? "({$r->topic}) " : "";
+                $out .= "- [{$r->category}] {$topic}{$r->content}\n";
             }
             return $out;
         } catch (\Throwable $e) {

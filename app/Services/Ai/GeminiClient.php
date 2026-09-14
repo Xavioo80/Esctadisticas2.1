@@ -17,7 +17,7 @@ class GeminiClient
     {
         $this->apiKey = env('GEMINI_API_KEY');
         $this->defaultModel = env('GEMINI_MODEL', 'gemini-3.5-flash');
-        $this->timeout = (int) env('GEMINI_TIMEOUT', 12);
+        $this->timeout = (int) env('GEMINI_TIMEOUT', 8);
         $this->baseUrl = 'https://generativelanguage.googleapis.com/v1beta';
     }
 
@@ -37,27 +37,15 @@ class GeminiClient
         return [
             [
                 'name' => 'gemini-3.5-flash',
-                'label' => '⚡️ Gemini 3.5 Flash (Ultra Rápido & Recomendado)',
+                'label' => '⚡️ Gemini 3.5 Flash (Estable & Ultra Rápido ~1.5s)',
                 'provider' => 'gemini',
-                'description' => 'Modelo insignia de Google de baja latencia con razonamiento clínico y analítico.',
+                'description' => 'Modelo de máxima estabilidad y baja latencia de Google Cloud.',
             ],
             [
-                'name' => 'gemini-3.7-flash',
-                'label' => '🧠 Gemini 3.7 Flash (Razonamiento Híbrido)',
+                'name' => 'gemini-3.6-flash',
+                'label' => '✨ Gemini 3.6 Flash (Alta Precisión Clínica)',
                 'provider' => 'gemini',
-                'description' => 'Razonamiento profundo paso a paso para análisis complejos.',
-            ],
-            [
-                'name' => 'gemini-flash-latest',
-                'label' => '✨ Gemini Flash Latest (Google Cloud)',
-                'provider' => 'gemini',
-                'description' => 'Versión estable continua de Gemini Flash.',
-            ],
-            [
-                'name' => 'gemini-pro-latest',
-                'label' => '🚀 Gemini Pro Latest (Máxima Potencia)',
-                'provider' => 'gemini',
-                'description' => 'Capacidad máxima de análisis para grandes volúmenes de datos.',
+                'description' => 'Mayor profundidad de análisis para consultas complejas.',
             ],
         ];
     }

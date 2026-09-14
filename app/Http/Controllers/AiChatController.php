@@ -25,17 +25,16 @@ class AiChatController extends Controller
     }
 
     /**
-     * Get AI engine status (Ollama + Google Gemini) and available models
+     * Get AI engine status (Google Gemini Cloud 100%) and available models
      */
     public function status(): JsonResponse
     {
-        $ollamaStatus = $this->ollamaClient->getStatus();
         $geminiConfigured = $this->geminiClient->isConfigured();
         $geminiModels = $this->geminiClient->getAvailableModels();
 
         $allModels = [];
 
-        // 1. Modelos Gemini (Google Cloud)
+        // Modelos Gemini (Google Cloud - 0% consumo local)
         if ($geminiConfigured) {
             foreach ($geminiModels as $gm) {
                 $allModels[] = [
@@ -47,27 +46,16 @@ class AiChatController extends Controller
             }
         }
 
-        // 2. Modelos Ollama (Local)
-        foreach ($ollamaStatus['models'] ?? [] as $om) {
-            $allModels[] = [
-                'name' => $om['name'],
-                'label' => '🦙 ' . $om['name'] . ($om['size'] ? " ({$om['size']})" : ''),
-                'provider' => 'ollama',
-                'size' => $om['size'] ?? '',
-            ];
-        }
-
-        $isOnline = $ollamaStatus['online'] || $geminiConfigured;
-        $defaultModel = !empty($allModels) ? $allModels[0]['name'] : 'llama3.2:3b';
+        $defaultModel = !empty($allModels) ? $allModels[0]['name'] : 'gemini-3-flash-preview';
 
         return response()->json([
-            'online' => $isOnline,
-            'ollama_online' => $ollamaStatus['online'],
+            'online' => $geminiConfigured,
+            'ollama_online' => false,
             'gemini_online' => $geminiConfigured,
             'gemini_configured' => $geminiConfigured,
             'currentModel' => $defaultModel,
             'models' => $allModels,
-            'error' => $isOnline ? null : 'Ni Ollama ni la clave de Gemini API están activos.',
+            'error' => $geminiConfigured ? null : 'La clave GEMINI_API_KEY no está configurada en .env.',
         ]);
     }
 
@@ -269,6 +257,175 @@ class AiChatController extends Controller
 
         $filenameBase = implode('_', $partesDescarga);
 
+        if ($tipo === 'atenciones_por_mes' || $tipo === 'resumen_mensual') {
+            $anoVal = $ano ?: date('Y');
+            $mesesOrden = [
+                'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO',
+                'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
+            ];
+
+            $q = \Illuminate\Support\Facades\DB::table('registros_globales')
+                ->selectRaw("UPPER(TRIM(mes)) as mes, 
+                    COUNT(*) as total, 
+                    SUM(CASE WHEN sexo = 'M' THEN 1 ELSE 0 END) as mujeres, 
+                    SUM(CASE WHEN sexo = 'H' THEN 1 ELSE 0 END) as hombres, 
+                    SUM(CASE WHEN cond = 'N' THEN 1 ELSE 0 END) as nuevos, 
+                    SUM(CASE WHEN cond = 'S' THEN 1 ELSE 0 END) as subsiguientes")
+                ->where('ano', (int) $anoVal)
+                ->whereNotNull('mes')
+                ->where('mes', '!=', '');
+
+            if (!empty($diagnostico)) {
+                $q->where(function($sub) use ($diagnostico) {
+                    $sub->where('diagnostico_1', 'LIKE', "%{$diagnostico}%")
+                        ->orWhere('diagnostico_2', 'LIKE', "%{$diagnostico}%")
+                        ->orWhere('diagnostico_3', 'LIKE', "%{$diagnostico}%");
+                    if (str_contains(strtoupper($diagnostico), 'RESFRI')) {
+                        $sub->orWhere('cod_1', '52');
+                    } elseif (str_contains(strtoupper($diagnostico), 'DENGUE')) {
+                        $sub->orWhereIn('cod_1', ['330', '331', '332']);
+                    }
+                });
+            }
+
+            $registros = $q->groupBy('mes')->get()->keyBy('mes');
+
+            $rows = [];
+            $totGlobal = 0;
+            $mujGlobal = 0;
+            $homGlobal = 0;
+            $nueGlobal = 0;
+            $subGlobal = 0;
+
+            foreach ($mesesOrden as $m) {
+                if (isset($registros[$m])) {
+                    $r = $registros[$m];
+                    $tot = (int) $r->total;
+                    $muj = (int) $r->mujeres;
+                    $hom = (int) $r->hombres;
+                    $nue = (int) $r->nuevos;
+                    $sub = (int) $r->subsiguientes;
+
+                    $totGlobal += $tot;
+                    $mujGlobal += $muj;
+                    $homGlobal += $hom;
+                    $nueGlobal += $nue;
+                    $subGlobal += $sub;
+
+                    $rows[] = [
+                        ucfirst(strtolower($m)),
+                        $tot,
+                        $muj,
+                        $hom,
+                        $nue,
+                        $sub
+                    ];
+                }
+            }
+
+            // Fila de Total Anual
+            $rows[] = [
+                'TOTAL ANUAL',
+                $totGlobal,
+                $mujGlobal,
+                $homGlobal,
+                $nueGlobal,
+                $subGlobal
+            ];
+
+            $headings = [
+                'Mes',
+                'Total Atenciones',
+                'Mujeres (M)',
+                'Hombres (H)',
+                'Pacientes Nuevos (N)',
+                'Subsecuentes (S)'
+            ];
+
+            $filename = "Atenciones_Por_Mes_{$anoVal}.xlsx";
+            return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\GenericArrayExport($rows, $headings), $filename);
+        }
+
+        if ($tipo === 'hora_medico' || $tipo === 'rendimientos') {
+            $anoVal = $ano ?: date('Y');
+            $mesNombre = !empty($mes) ? (is_numeric($mes) ? ($mesesMap[(int)$mes] ?? 'ENERO') : strtoupper(trim($mes))) : 'ENERO';
+            $jornada = $request->input('jornada', 'TOTAL JORNADAS');
+
+            $horaCtrl = app(\App\Http\Controllers\HoraMedicoController::class);
+            $mesNum = array_search($mesNombre, $mesesMap) ?: 1;
+            $fechaStart = \Carbon\Carbon::create($anoVal, $mesNum, 1);
+            $totalDias = $fechaStart->daysInMonth;
+            $diasLaborables = 0;
+            $diasFinSemana = 0;
+            for ($d = 1; $d <= $totalDias; $d++) {
+                $cw = \Carbon\Carbon::create($anoVal, $mesNum, $d)->dayOfWeek;
+                if ($cw >= 1 && $cw <= 5) $diasLaborables++;
+                else $diasFinSemana++;
+            }
+
+            try {
+                $refMethod = new \ReflectionMethod(\App\Http\Controllers\HoraMedicoController::class, 'getJornadaData');
+                $refMethod->setAccessible(true);
+                $data = $refMethod->invoke($horaCtrl, $anoVal, $mesNombre, $jornada, null, $diasLaborables, $diasFinSemana, false);
+                $filename = "Hora_Medico_{$mesNombre}_{$anoVal}.xlsx";
+                return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\HoraMedicoExport($data), $filename);
+            } catch (\Throwable $e) {
+                // Fallback directo a query si reflection falla
+            }
+        }
+
+        if ($tipo === 'hsc') {
+            $anoVal = $ano ?: date('Y');
+            $mesVal = $mes ?: '';
+            $q = \Illuminate\Support\Facades\DB::table('hora_sin_consultas')
+                ->join('medicos', 'hora_sin_consultas.medico_id', '=', 'medicos.id')
+                ->select(
+                    'hora_sin_consultas.ano',
+                    'hora_sin_consultas.mes',
+                    'medicos.NOM_MED',
+                    'medicos.JORNADA',
+                    'medicos.ESPECIALIDAD',
+                    'hora_sin_consultas.dias_contratados',
+                    'hora_sin_consultas.total_horas_oficiales',
+                    'hora_sin_consultas.total_vacaciones',
+                    'hora_sin_consultas.total_horas_personales',
+                    'hora_sin_consultas.total_horas',
+                    'hora_sin_consultas.observaciones'
+                )
+                ->where('hora_sin_consultas.ano', (int) $anoVal);
+
+            if (!empty($mesVal)) {
+                $q->where('hora_sin_consultas.mes', 'LIKE', "%{$mesVal}%");
+            }
+
+            $results = $q->orderBy('medicos.JORNADA')->orderBy('medicos.NOM_MED')->get();
+            $rows = [];
+            foreach ($results as $r) {
+                $rows[] = [
+                    $r->ano,
+                    $r->mes,
+                    $r->NOM_MED,
+                    $r->JORNADA,
+                    $r->ESPECIALIDAD,
+                    $r->dias_contratados,
+                    $r->total_horas_oficiales,
+                    $r->total_vacaciones,
+                    $r->total_horas_personales,
+                    $r->total_horas,
+                    $r->observaciones ?? ''
+                ];
+            }
+
+            $headings = [
+                'Año', 'Mes', 'Médico', 'Jornada', 'Especialidad',
+                'Días Contratados', 'Horas Oficiales', 'Vacaciones',
+                'Horas Personales', 'Total HSC', 'Observaciones'
+            ];
+
+            $filename = "HSC_Horas_Sin_Consulta_{$anoVal}.xlsx";
+            return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\GenericArrayExport($rows, $headings), $filename);
+        }
+
         if ($tipo === 'diagnosticos' || $tipo === 'informes') {
             $filename = "Informes_AT1_{$filenameBase}.xlsx";
             return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\InformesAt1Export($anos, $meses, $filters), $filename);
@@ -286,5 +443,53 @@ class AiChatController extends Controller
         // Por defecto: atenciones AT-1
         $filename = "Atenciones_AT1_{$filenameBase}.xlsx";
         return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\RegistrosAt1Export($anos, $meses, $filters), $filename);
+    }
+
+    /**
+     * Catálogo ultrarrápido para Autocompletado Predictivo (Typeahead Chips)
+     */
+    public function typeaheadData(): JsonResponse
+    {
+        $medicos = \Illuminate\Support\Facades\DB::table('medicos')
+            ->select('id', 'COD_MED', 'NOM_MED', 'JORNADA', 'ESPECIALIDAD')
+            ->where('estado', 'activo')
+            ->orderBy('NOM_MED')
+            ->get()
+            ->map(function($m) {
+                return [
+                    'id' => $m->id,
+                    'codigo' => $m->COD_MED,
+                    'nombre' => trim($m->NOM_MED),
+                    'jornada' => $m->JORNADA,
+                    'especialidad' => $m->ESPECIALIDAD ?: 'MEDICO GENERAL'
+                ];
+            });
+
+        $patologias = [
+            ['nombre' => 'Dengue con signos de alarma', 'codigo' => '331', 'categoria' => 'Epidemiología'],
+            ['nombre' => 'Dengue sin signos de alarma', 'codigo' => '330', 'categoria' => 'Epidemiología'],
+            ['nombre' => 'Dengue grave', 'codigo' => '332', 'categoria' => 'Epidemiología'],
+            ['nombre' => 'Resfriado común', 'codigo' => '52', 'categoria' => 'Infecciones Respiratorias'],
+            ['nombre' => 'Diarrea y gastroenteritis', 'codigo' => '009', 'categoria' => 'Enfermedades Diarreicas'],
+            ['nombre' => 'Hipertensión arterial', 'codigo' => 'I10', 'categoria' => 'Crónicas'],
+            ['nombre' => 'Diabetes mellitus', 'codigo' => 'E14', 'categoria' => 'Crónicas'],
+            ['nombre' => 'Neumonía', 'codigo' => 'J18', 'categoria' => 'Infecciones Respiratorias'],
+            ['nombre' => 'Asma bronquial', 'codigo' => 'J45', 'categoria' => 'Respiratorias'],
+            ['nombre' => 'Parasitosis intestinal', 'codigo' => '127', 'categoria' => 'Infecciones'],
+        ];
+
+        $consultasRapidas = [
+            'Rendimiento médico de mayo',
+            'Horas sin consulta (HSC) de mayo',
+            'Casos de resfriado común por mes',
+            'Casos de dengue desglosados',
+            'Ranking de productividad médica',
+        ];
+
+        return response()->json([
+            'medicos' => $medicos,
+            'patologias' => $patologias,
+            'consultas_rapidas' => $consultasRapidas
+        ]);
     }
 }

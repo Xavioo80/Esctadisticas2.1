@@ -4,14 +4,19 @@ namespace App\Services\AiV2\Agents;
 
 use App\Services\AiV2\Contracts\AgentInterface;
 use App\Services\AiV2\Mcp\Tools\ConsultarAtencionesMcp;
+use App\Services\AiV2\Mcp\Tools\ConsultarPacienteMcp;
 
 class ClinicalAgent implements AgentInterface
 {
     protected ConsultarAtencionesMcp $atencionesTool;
+    protected ConsultarPacienteMcp $pacientesTool;
 
-    public function __construct(ConsultarAtencionesMcp $atencionesTool)
-    {
+    public function __construct(
+        ConsultarAtencionesMcp $atencionesTool,
+        ConsultarPacienteMcp $pacientesTool
+    ) {
         $this->atencionesTool = $atencionesTool;
+        $this->pacientesTool = $pacientesTool;
     }
 
     public function getName(): string
@@ -21,19 +26,20 @@ class ClinicalAgent implements AgentInterface
 
     public function getRoleDescription(): string
     {
-        return '🩺 Agente Clínico & Diagnóstico: Conocimiento CIE-10, fichas médicas, doctores y especialidades.';
+        return '🩺 Agente Clínico & Diagnóstico: Conocimiento CIE-10, fichas médicas, expedientes, pacientes y patologías.';
     }
 
     public function getSystemPrompt(): string
     {
         return "Eres el AGENTE CLÍNICO Y DIAGNÓSTICO de Estadísticas 1.7.\n" .
-               "Tu especialidad es la terminología médica, códigos CIE-10, médicos tratantes, jornadas de atención y patologías.";
+               "Tu especialidad es la búsqueda de pacientes (por nombre, DNI/identidad o expediente clínico), terminología médica, códigos CIE-10, médicos tratantes, jornadas de atención y patologías.";
     }
 
     public function getTools(): array
     {
         return [
             $this->atencionesTool,
+            $this->pacientesTool,
         ];
     }
 

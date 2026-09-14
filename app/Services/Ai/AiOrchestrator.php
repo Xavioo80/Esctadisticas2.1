@@ -256,39 +256,17 @@ EOT;
             'content' => $prompt,
         ];
 
-        // Decidir proveedor: Gemini API (Cloud) vs Ollama (Local)
-        $esGemini = ($model && str_contains(strtolower($model), 'gemini')) || (!$this->ollama->getStatus()['online'] && $this->gemini->isConfigured());
-
-        if ($esGemini && $this->gemini->isConfigured()) {
-            try {
-                $response = $this->gemini->chat($messages, $model, [
-                    'temperature' => 0.1,
-                    'maxOutputTokens' => 1024,
-                ]);
-                $rawContent = trim($response['message']['content'] ?? '');
-                $usedModel = '✨ ' . ($response['model'] ?? 'Gemini 3.5 Flash');
-            } catch (\Throwable $geminiError) {
-                Log::warning('Falla o timeout en Gemini Cloud, activando fallback automático a Ollama Local: ' . $geminiError->getMessage());
-                if ($this->ollama->getStatus()['online']) {
-                    $response = $this->ollama->chat($messages, null, 'llama3.2:3b', [
-                        'temperature' => 0.1,
-                        'num_predict' => 512,
-                    ]);
-                    $rawContent = trim($response['message']['content'] ?? '');
-                    $usedModel = '🦙 ' . ($response['model'] ?? 'llama3.2:3b') . ' (Fallback Local)';
-                } else {
-                    throw $geminiError;
-                }
-            }
-        } else {
-            // Llamar a Ollama con temperatura baja para precisión determinista en JSON
-            $response = $this->ollama->chat($messages, null, $model, [
-                'temperature' => 0.1,
-                'num_predict' => 512,
-            ]);
-            $rawContent = trim($response['message']['content'] ?? '');
-            $usedModel = '🦙 ' . ($response['model'] ?? $model);
+        // Proveedor: Google Gemini API (100% Cloud - 0% Carga de Memoria o CPU Local)
+        if (!$this->gemini->isConfigured()) {
+            throw new Exception("La clave de Google Gemini API no está configurada en el archivo .env.");
         }
+
+        $response = $this->gemini->chat($messages, $model, [
+            'temperature' => 0.1,
+            'maxOutputTokens' => 1024,
+        ]);
+        $rawContent = trim($response['message']['content'] ?? '');
+        $usedModel = '✨ ' . ($response['model'] ?? 'Gemini 3 Flash');
 
         // Extraer bloque JSON de la respuesta
         $jsonData = null;

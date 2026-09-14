@@ -1,0 +1,88 @@
+<?php
+
+namespace App\DTO;
+
+/**
+ * Contenedor de Intenciones Clínicas y Estadísticas Normalizadas (Semantic Query DTO)
+ *
+ * Representa la consulta del usuario traducida semánticamente a un formato estructurado
+ * y estandarizado, libre de errores ortográficos, lenguaje coloquial o ambigüedades.
+ */
+class SemanticQuery
+{
+    /** @var string Tipo de intención/consulta (ej: 'patologia_por_mes', 'dengue_desglose', 'hora_medico', etc.) */
+    public string $intencion = 'desconocido';
+
+    /** @var string|null Patología estandarizada oficial (ej: 'RESFRIADO COMUN', 'DENGUE', 'DIARREA') */
+    public ?string $patologia = null;
+
+    /** @var string|null Código CIE-10 o código interno (ej: '52', '330', '331', '332') */
+    public ?string $codigo_cie10 = null;
+
+    /** @var int|null Año numérico consultado (ej: 2026) */
+    public ?int $ano = null;
+
+    /** @var string|null Nombre de mes estandarizado en mayúsculas (ej: 'JUNIO', 'MAYO') */
+    public ?string $mes = null;
+
+    /** @var int|null Número de mes del 1 al 12 */
+    public ?int $mes_numero = null;
+
+    /** @var int|null Semana epidemiológica (1-53) */
+    public ?int $semana = null;
+
+    /** @var string|null Nombre del médico o profesional filtrado */
+    public ?string $medico = null;
+
+    /** @var string|null Colonia, barrio o comunidad consultada */
+    public ?string $colonia = null;
+
+    /** @var string|null Jornada laboral ('MATUTINA', 'VESPERTINA', 'FIN DE SEMANA') */
+    public ?string $jornada = null;
+
+    /** @var string|null Sexo ('M' o 'H') */
+    public ?string $sexo = null;
+
+    /** @var string|null Condición general o diagnóstico ('N' = Nuevo, 'S' = Subsiguiente) */
+    public ?string $condicion = null;
+
+    /** @var string|null Búsqueda de paciente (DNI, Expediente o Nombre) */
+    public ?string $busqueda_paciente = null;
+
+    /** @var string Alcance de la consulta ('INDIVIDUAL' para un solo médico/entidad, 'GLOBAL' para todos) */
+    public string $scope = 'GLOBAL';
+
+    /** @var string Formato requerido ('tabla', 'resumen', 'excel') */
+    public string $formato = 'tabla';
+
+    /** @var bool Indica si la consulta hereda el contexto de la pregunta anterior */
+    public bool $es_continuacion_hilo = false;
+
+    /** @var string Explicación humana de lo que el motor entendió */
+    public string $explicacion = '';
+
+    /** @var float Nivel de confianza semántica (0.0 a 1.0) */
+    public float $confianza = 1.0;
+
+    /**
+     * Crear DTO desde un arreglo asociativo
+     */
+    public static function fromArray(array $data): self
+    {
+        $dto = new self();
+        foreach ($data as $key => $value) {
+            if (property_exists($dto, $key)) {
+                $dto->{$key} = $value;
+            }
+        }
+        return $dto;
+    }
+
+    /**
+     * Convertir DTO a arreglo asociativo
+     */
+    public function toArray(): array
+    {
+        return get_object_vars($this);
+    }
+}

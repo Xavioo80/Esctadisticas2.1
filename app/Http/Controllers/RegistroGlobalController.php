@@ -965,12 +965,12 @@ class RegistroGlobalController extends Controller
                 ], 400);
             }
 
-            /** @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\RegistroGlobal> $registros */
+            /** @var \Illuminate\Database\Eloquent\Collection<int, RegistroGlobal> $registros */
             $registros = RegistroGlobal::whereIn('id', $ids)->get();
             $count = $registros->count();
 
             foreach ($registros as $rg) {
-                /** @var \App\Models\RegistroGlobal $rg */
+                /** @var RegistroGlobal $rg */
                 $rg->delete(); // Dispara Observer individual para cada registro
             }
 

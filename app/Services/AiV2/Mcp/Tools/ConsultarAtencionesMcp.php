@@ -68,8 +68,13 @@ class ConsultarAtencionesMcp implements McpToolInterface
                 ],
                 'sexo' => [
                     'type' => 'string',
-                    'enum' => ['M', 'F', 'masculino', 'femenino'],
-                    'description' => 'Filtrar por sexo (M o F).'
+                    'enum' => ['H', 'M', 'hombre', 'mujer'],
+                    'description' => 'Filtrar por sexo: "H" para Hombre/Masculino, "M" para Mujer/Femenino.'
+                ],
+                'cond_paciente' => [
+                    'type' => 'string',
+                    'enum' => ['N', 'S', 'todas'],
+                    'description' => 'Condición del PACIENTE en la consulta: "N" para paciente Nuevo, "S" para paciente Subsiguiente/Control. (Difiere de condicion_diagnostico).'
                 ],
                 'grupo_etario' => [
                     'type' => 'string',
@@ -117,19 +122,22 @@ class ConsultarAtencionesMcp implements McpToolInterface
             $arguments['grupo_etario'] = $this->resolveGrupoEtario($arguments['grupo_etario']);
         }
 
-        // 4. Sexo normalizado
+        // 4. Sexo normalizado: H = Hombre, M = Mujer (Base de datos CIS San Miguel / AT-1)
         if (!empty($arguments['sexo'])) {
             $s = mb_strtolower(trim($arguments['sexo']));
-            if (!in_array($s, ['m','f'])) {
-                $arguments['sexo'] = match(true) {
-                    in_array($s, ['masculino','hombre','varon','masc']) => 'M',
-                    in_array($s, ['femenino','mujer','dama','fem'])     => 'F',
-                    default => $arguments['sexo'],
-                };
-            }
+            $arguments['sexo'] = match(true) {
+                in_array($s, ['masculino', 'hombre', 'varon', 'varón', 'masc', 'h']) => 'H',
+                in_array($s, ['femenino', 'mujer', 'dama', 'fem', 'm'])             => 'M',
+                default => strtoupper($arguments['sexo']),
+            };
         }
 
-        // 5. Mes: nombre en español → número
+        // 5. Condición del paciente normalizada (N = Nuevo, S = Subsiguiente)
+        if (!empty($arguments['cond_paciente']) && empty($arguments['cond'])) {
+            $arguments['cond'] = $arguments['cond_paciente'];
+        }
+
+        // 6. Mes: nombre en español → número
         if (!empty($arguments['mes']) && is_string($arguments['mes'])) {
             $arguments['mes'] = $this->resolveMonthNumber($arguments['mes']);
         }
@@ -218,11 +226,25 @@ class ConsultarAtencionesMcp implements McpToolInterface
             $md .= "- 🆕 **Pacientes Nuevos (N):** `{$pNuevos}` | 🔄 **Subsecuentes (S):** `{$pSubs}`\n";
         }
 
+        // Desglose Mensual si abarca varios meses o si fue solicitado por mes
+        if (!empty($result['desglose_por_mes']) && count($result['desglose_por_mes']) > 1) {
+            $md .= "\n#### 📅 **Desglose de Atenciones por Cada Mes:**\n\n";
+            $md .= "| Mes | Atenciones Registradas |\n";
+            $md .= "| :--- | :--- |\n";
+            foreach ($result['desglose_por_mes'] as $dm) {
+                $mNom = ucfirst(strtolower($dm['mes'] ?? 'Sin Mes'));
+                $mTot = number_format($dm['atenciones'] ?? 0);
+                $md .= "| 🗓️ **{$mNom}** | `{$mTot}` consultas |\n";
+            }
+        }
+
         // Principales Diagnósticos encontrados si no se filtró por uno específico
         if (!empty($result['principales_diagnosticos']) && empty($args['diagnostico'])) {
+            $limite = !empty($args['limite']) ? (int)$args['limite'] : 10;
             $md .= "\n#### *Principales Diagnósticos:* \n";
-            foreach (array_slice($result['principales_diagnosticos'], 0, 5) as $d) {
-                $md .= "- 🩺 **{$d['diagnostico']}:** " . number_format($d['cantidad']) . " casos\n";
+            foreach (array_slice($result['principales_diagnosticos'], 0, $limite) as $idx => $d) {
+                $pos = $idx + 1;
+                $md .= "{$pos}. 🩺 **{$d['diagnostico']}:** " . number_format($d['cantidad']) . " casos\n";
             }
         }
 

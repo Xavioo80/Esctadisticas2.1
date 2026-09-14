@@ -6,6 +6,7 @@ use App\Services\AiV2\Contracts\McpToolInterface;
 use App\Services\AiV2\Mcp\Tools\ConsultarAtencionesMcp;
 use App\Services\AiV2\Mcp\Tools\ConsultarProductividadMcp;
 use App\Services\AiV2\Mcp\Tools\ExportarExcelMcp;
+use App\Services\AiV2\Mcp\Tools\ConsultarPacienteMcp;
 use Exception;
 
 class McpRegistry
@@ -16,11 +17,13 @@ class McpRegistry
     public function __construct(
         ConsultarAtencionesMcp $atenciones,
         ConsultarProductividadMcp $productividad,
-        ExportarExcelMcp $excel
+        ExportarExcelMcp $excel,
+        ConsultarPacienteMcp $pacientes
     ) {
         $this->register($atenciones);
         $this->register($productividad);
         $this->register($excel);
+        $this->register($pacientes);
     }
 
     public function register(McpToolInterface $tool): void

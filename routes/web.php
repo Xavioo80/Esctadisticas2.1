@@ -334,6 +334,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/conversations/{id}', [\App\Http\Controllers\AiChatController::class, 'deleteConversation'])->name('delete_conversation');
         Route::delete('/conversations', [\App\Http\Controllers\AiChatController::class, 'clearAllConversations'])->name('clear_conversations');
         Route::get('/export/excel', [\App\Http\Controllers\AiChatController::class, 'exportExcel'])->name('export_excel');
+        Route::get('/typeahead-data', [\App\Http\Controllers\AiChatController::class, 'typeaheadData'])->name('typeahead_data');
 
         // ── Módulo V2 Enterprise SDK (Multi-Provider Failover, MCP, Stream, Queues) ──
         Route::prefix('v2')->name('v2.')->group(function () {
