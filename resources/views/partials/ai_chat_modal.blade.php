@@ -697,7 +697,8 @@
     const cleanQuery = (query || '').toLowerCase().trim();
     const filtered = allOptions.filter(opt => {
       if (!cleanQuery) return true;
-      return (opt.label || opt.val).toLowerCase().includes(cleanQuery);
+      const haystack = `${opt.label || ''} ${opt.val || ''} ${opt.codigo || ''}`.toLowerCase();
+      return haystack.includes(cleanQuery);
     });
 
     if (filtered.length === 0) {

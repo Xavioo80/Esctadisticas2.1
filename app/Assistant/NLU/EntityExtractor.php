@@ -63,6 +63,27 @@ class EntityExtractor implements EntityExtractorInterface
         } catch (\Throwable $e) {
             $this->referenciasCache = [];
         }
+
+        // 4. Diagnósticos / Patologías (Todas las patologías de la base de datos)
+        try {
+            $diags = DB::table('diagnosticos')
+                ->select('codigo', 'patologia')
+                ->whereNotNull('patologia')
+                ->where('patologia', '!=', '')
+                ->orderBy('patologia')
+                ->get();
+            foreach ($diags as $d) {
+                $nom = trim($d->patologia);
+                if (!empty($nom)) {
+                    $this->diagnosticosCache[] = [
+                        'codigo' => (string)$d->codigo,
+                        'nombre' => $nom,
+                    ];
+                }
+            }
+        } catch (\Throwable $e) {
+            $this->diagnosticosCache = [];
+        }
     }
 
     public function extract(UserMessage $message): EntityCollection
@@ -356,6 +377,23 @@ class EntityExtractor implements EntityExtractorInterface
                             $addedNames[] = $info['nombre'];
                         }
                     }
+                }
+            }
+        }
+
+        // 3. Coincidencia directa con TODAS las patologías oficiales de la base de datos
+        foreach ($this->diagnosticosCache as $d) {
+            $nomDiag = mb_strtolower($d['nombre']);
+            if (mb_strlen($nomDiag) < 4) continue;
+            if (str_contains($text, $nomDiag)) {
+                if (!in_array($d['nombre'], $addedNames)) {
+                    $matched[] = [
+                        'nombre' => $d['nombre'],
+                        'codigo' => $d['codigo'],
+                        'display_name' => $d['nombre'],
+                        'matched' => $d['nombre']
+                    ];
+                    $addedNames[] = $d['nombre'];
                 }
             }
         }

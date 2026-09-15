@@ -115,6 +115,17 @@ class SemanticQueryExecutor
             $likes = ['%' . $patUpper . '%'];
             if (!empty($codigoCie10)) {
                 $codes = [$codigoCie10];
+            } else {
+                try {
+                    $dbMatch = DB::table('diagnosticos')
+                        ->where('patologia', 'LIKE', "%{$patUpper}%")
+                        ->orWhere('codigo', $patUpper)
+                        ->first();
+                    if ($dbMatch && !empty($dbMatch->codigo)) {
+                        $codes[] = (string)$dbMatch->codigo;
+                        $displayName = $dbMatch->patologia;
+                    }
+                } catch (\Throwable $e) {}
             }
         }
 

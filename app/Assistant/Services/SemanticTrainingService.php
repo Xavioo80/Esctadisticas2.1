@@ -36,24 +36,32 @@ class SemanticTrainingService
             Log::warning('[SemanticTrainingService] Error loading medicos: ' . $e->getMessage());
         }
 
-        // Diagnósticos dinámicos (Base de datos + principales del sistema)
+        // Diagnósticos dinámicos (TODAS las patologías de la tabla de diagnósticos)
         $patologias = [];
         try {
             $dbDiags = DB::table('diagnosticos')
                 ->select('codigo', 'patologia')
                 ->whereNotNull('patologia')
+                ->where('patologia', '!=', '')
                 ->orderBy('patologia')
-                ->limit(100)
                 ->get();
             
+            $seen = [];
             foreach ($dbDiags as $d) {
+                $nombre = trim($d->patologia);
+                $key = mb_strtoupper($nombre);
+                if (empty($key) || isset($seen[$key])) continue;
+                $seen[$key] = true;
+
                 $patologias[] = [
                     'codigo' => (string)$d->codigo,
-                    'nombre' => trim($d->patologia),
-                    'display' => trim($d->patologia)
+                    'nombre' => $nombre,
+                    'display' => $nombre . " (" . $d->codigo . ")"
                 ];
             }
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            Log::warning('[SemanticTrainingService] Error loading all diagnosticos: ' . $e->getMessage());
+        }
 
         if (empty($patologias)) {
             $patologias = [
