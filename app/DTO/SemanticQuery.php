@@ -88,6 +88,12 @@ class SemanticQuery
     /** @var string Formato requerido ('tabla', 'resumen', 'excel') */
     public string $formato = 'tabla';
 
+    /** @var bool Indica si el usuario solicitó expresamente gráficos */
+    public bool $solicita_grafico = false;
+
+    /** @var bool Indica si el usuario solicitó expresamente exportación o descarga de Excel */
+    public bool $solicita_excel = false;
+
     /** @var bool Indica si la consulta hereda el contexto de la pregunta anterior */
     public bool $es_continuacion_hilo = false;
 

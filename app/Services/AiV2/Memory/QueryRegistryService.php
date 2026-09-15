@@ -1005,9 +1005,11 @@ class QueryRegistryService
             $md .= "| :--- | :--- | :--- | :--- | :--- | :--- |\n";
             $md .= "| 🏆 **TOTAL ANUAL** | **`" . number_format($totGlobal) . "`** | **`" . number_format($mujGlobal) . "`** | **`" . number_format($homGlobal) . "`** | **`" . number_format($nueGlobal) . "`** | **`" . number_format($subGlobal) . "`** |\n\n";
 
-            $anoParam = !empty($params['ano']) ? "&ano=" . $params['ano'] : "";
-            $excelUrl = url("/ai/export/excel?type=atenciones_por_mes{$anoParam}");
-            $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|atenciones_por_mes" . (!empty($params['ano']) ? "_{$params['ano']}" : "") . ".xlsx]\n\n";
+            if (!empty($params['solicita_excel'])) {
+                $anoParam = !empty($params['ano']) ? "&ano=" . $params['ano'] : "";
+                $excelUrl = url("/ai/export/excel?type=atenciones_por_mes{$anoParam}");
+                $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|atenciones_por_mes" . (!empty($params['ano']) ? "_{$params['ano']}" : "") . ".xlsx]\n\n";
+            }
             $md .= "[SUGGESTIONS: Descargar esta tabla en Excel | ¿Cuáles son las principales causas de morbilidad? | ¿Cuáles son los médicos con mayor productividad? | Ver informe de Hora Médico]";
         } elseif ($key === 'ranking_medicos_productividad') {
             $md .= "| # | Médico | Cargo / Especialidad | Consultas Atendidas | Mujeres (M) | Hombres (H) |\n";
@@ -1135,10 +1137,12 @@ class QueryRegistryService
 
             $md .= "> 💡 **Aclaración y Selección:** ¿Deseas enfocar la consulta en los casos graves, ver las colonias más afectadas o exportar los registros?\n\n";
 
-            $anoParam = !empty($params['ano']) ? "&ano=" . $params['ano'] : "";
-            $mesParam = !empty($params['mes']) ? "&mes=" . urlencode($params['mes']) : "";
-            $excelUrl = url("/ai/export/excel?patologia=DENGUE{$anoParam}{$mesParam}");
-            $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|reporte_dengue_consolidado.xlsx]\n\n";
+            if (!empty($params['solicita_excel'])) {
+                $anoParam = !empty($params['ano']) ? "&ano=" . $params['ano'] : "";
+                $mesParam = !empty($params['mes']) ? "&mes=" . urlencode($params['mes']) : "";
+                $excelUrl = url("/ai/export/excel?patologia=DENGUE{$anoParam}{$mesParam}");
+                $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|reporte_dengue_consolidado.xlsx]\n\n";
+            }
 
             $md .= "[SUGGESTIONS: Ver solo Dengue Grave | Ver Dengue con Signos de Alarma | Ver dengue por colonia | Ver casos por médico | Descargar registros en Excel]";
         } elseif ($key === 'dengue_grave') {
@@ -1156,9 +1160,11 @@ class QueryRegistryService
                 $md .= "| {$f} | **{$nom}** | `{$dni}` | {$edad} | {$sex} | {$col} | {$med} |\n";
             }
             $md .= "\n";
-            $anoParam = !empty($params['ano']) ? "&ano=" . $params['ano'] : "";
-            $excelUrl = url("/ai/export/excel?diagnostico=DENGUE%20GRAVE{$anoParam}");
-            $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|pacientes_dengue_grave.xlsx]\n\n";
+            if (!empty($params['solicita_excel'])) {
+                $anoParam = !empty($params['ano']) ? "&ano=" . $params['ano'] : "";
+                $excelUrl = url("/ai/export/excel?diagnostico=DENGUE%20GRAVE{$anoParam}");
+                $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|pacientes_dengue_grave.xlsx]\n\n";
+            }
             $md .= "[SUGGESTIONS: Ver Dengue con Signos de Alarma | Ver todos los tipos de dengue | Ver dengue por colonia | Ver casos por médico]";
         } elseif ($key === 'dengue_con_signos' || $key === 'dengue_sin_signos') {
             $esCon = ($key === 'dengue_con_signos');
@@ -1177,10 +1183,12 @@ class QueryRegistryService
                 $md .= "| {$f} | **{$nom}** | `{$dni}` | {$edad} | {$sex} | {$col} | {$med} |\n";
             }
             $md .= "\n";
-            $fileSub = $esCon ? "dengue_con_signos" : "dengue_sin_signos";
-            $anoParam = !empty($params['ano']) ? "&ano=" . $params['ano'] : "";
-            $excelUrl = url("/ai/export/excel?patologia=" . ($esCon ? "CON%20SIGNOS" : "SIN%20SIGNOS") . "{$anoParam}");
-            $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|pacientes_{$fileSub}.xlsx]\n\n";
+            if (!empty($params['solicita_excel'])) {
+                $fileSub = $esCon ? "dengue_con_signos" : "dengue_sin_signos";
+                $anoParam = !empty($params['ano']) ? "&ano=" . $params['ano'] : "";
+                $excelUrl = url("/ai/export/excel?patologia=" . ($esCon ? "CON%20SIGNOS" : "SIN%20SIGNOS") . "{$anoParam}");
+                $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|pacientes_{$fileSub}.xlsx]\n\n";
+            }
             $md .= "[SUGGESTIONS: Ver solo Dengue Grave | Ver todos los tipos de dengue | Ver dengue por colonia | Ver casos por médico]";
         } elseif ($key === 'dengue_por_colonia') {
             $md .= "📍 **Concentración Geográfica de Casos de Dengue:**\n\n";

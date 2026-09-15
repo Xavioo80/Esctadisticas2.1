@@ -41,10 +41,12 @@ class PresenterSkill
             ];
         }
 
+        $esGrafico = ($query->formato === 'grafico' || !empty($query->solicita_grafico));
+        $esExcel = (!empty($query->solicita_excel) || $query->formato === 'excel');
         if ($scope === 'INDIVIDUAL') {
-            $content = $this->presentIndividualDoctor($items[0], $ano, $mes);
+            $content = $this->presentIndividualDoctor($items[0], $ano, $mes, $esGrafico, $esExcel);
         } else {
-            $content = $this->presentGlobalDoctors($items, $ano, $mes);
+            $content = $this->presentGlobalDoctors($items, $ano, $mes, $esGrafico, $esExcel);
         }
 
         return [
@@ -64,7 +66,7 @@ class PresenterSkill
     /**
      * Formatea la Ficha Ejecutiva Individual del Reporte Oficial de Hora Médico
      */
-    protected function presentIndividualDoctor(array $m, int $ano, ?string $mes): string
+    protected function presentIndividualDoctor(array $m, int $ano, ?string $mes, bool $esGrafico = false, bool $esExcel = false): string
     {
         $mesStr = $mes ?: 'AÑO ' . $ano;
         $nom = $m['medico'];
@@ -117,29 +119,31 @@ class PresenterSkill
             $md .= "> 📝 **Observaciones Oficiales Registradas:** {$obs}\n\n";
         }
 
-        // Gráficos Interactivos de ApexCharts (Barras de Metas + Donut de Horas)
-        $chartMeta = json_encode([
-            'id' => 'chart_meta_' . $cod . '_' . rand(100, 999),
-            'type' => 'bar',
-            'title' => "Hora Médico - Metas vs Atenciones: {$nom}",
-            'categories' => ["Meta PROG ({$prog})", "Meta REPR ({$repr})", "Atendidas ({$aten})"],
-            'series' => [
-                ['name' => 'Consultas', 'data' => [$prog, $repr, $aten]]
-            ],
-            'colors' => ['#64748b', '#f59e0b', '#10b981']
-        ]);
+        if ($esGrafico) {
+            // Gráficos Interactivos de ApexCharts (Barras de Metas + Donut de Horas)
+            $chartMeta = json_encode([
+                'id' => 'chart_meta_' . $cod . '_' . rand(100, 999),
+                'type' => 'bar',
+                'title' => "Hora Médico - Metas vs Atenciones: {$nom}",
+                'categories' => ["Meta PROG ({$prog})", "Meta REPR ({$repr})", "Atendidas ({$aten})"],
+                'series' => [
+                    ['name' => 'Consultas', 'data' => [$prog, $repr, $aten]]
+                ],
+                'colors' => ['#64748b', '#f59e0b', '#10b981']
+            ]);
 
-        $chartHoras = json_encode([
-            'id' => 'chart_horas_' . $cod . '_' . rand(100, 999),
-            'type' => 'donut',
-            'title' => "Distribución Horaria Mensual (" . number_format($hCont, 0) . " hrs)",
-            'labels' => ['Horas Cumplidas', 'Horas Sin Consulta (HSC)'],
-            'series' => [round($hCump, 0), round($hDesc, 0)],
-            'colors' => ['#10b981', '#ef4444']
-        ]);
+            $chartHoras = json_encode([
+                'id' => 'chart_horas_' . $cod . '_' . rand(100, 999),
+                'type' => 'donut',
+                'title' => "Distribución Horaria Mensual (" . number_format($hCont, 0) . " hrs)",
+                'labels' => ['Horas Cumplidas', 'Horas Sin Consulta (HSC)'],
+                'series' => [round($hCump, 0), round($hDesc, 0)],
+                'colors' => ['#10b981', '#ef4444']
+            ]);
 
-        $md .= "[APEX_CHART: {$chartMeta}]\n\n";
-        $md .= "[APEX_CHART: {$chartHoras}]\n\n";
+            $md .= "[APEX_CHART: {$chartMeta}]\n\n";
+            $md .= "[APEX_CHART: {$chartHoras}]\n\n";
+        }
 
         // Acciones Rápidas Directas: 1. Hora Médico Oficial | 2. Observaciones
         $urlHoraMedico = url("/informes/hora-medico?ano={$ano}&mes=" . urlencode($mesStr) . "&jornada=" . urlencode($jornada));
@@ -160,13 +164,16 @@ class PresenterSkill
         ]);
         $md .= "[QUICK_ACTIONS: {$actions}]\n\n";
 
-        $nombreCorto = trim(str_replace(['DR.', 'DRA.', 'MSS.', 'G.O.'], '', $nom));
-        $fileNom = preg_replace('/[^a-zA-Z0-9]/', '_', strtolower($nombreCorto));
-        $fileMes = strtolower($mesStr);
-        $excelUrl = "/ai/export/excel?type=hora_medico&ano={$ano}&mes=" . urlencode($mesStr) . "&medico=" . urlencode($nom);
-        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|rendimiento_{$fileNom}_{$fileMes}_{$ano}.xlsx]\n\n";
+        if ($esExcel) {
+            $nombreCorto = trim(str_replace(['DR.', 'DRA.', 'MSS.', 'G.O.'], '', $nom));
+            $fileNom = preg_replace('/[^a-zA-Z0-9]/', '_', strtolower($nombreCorto));
+            $fileMes = strtolower($mesStr);
+            $excelUrl = "/ai/export/excel?type=hora_medico&ano={$ano}&mes=" . urlencode($mesStr) . "&medico=" . urlencode($nom);
+            $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|rendimiento_{$fileNom}_{$fileMes}_{$ano}.xlsx]\n\n";
+        }
 
-        $md .= "[SUGGESTIONS: Ver desglose de HSC de {$nom} en {$mesStr} | Ver atenciones por día de {$nom} | Ver ranking general de todos los médicos en {$mesStr} | Descargar reporte completo de {$mesStr} en Excel]";
+        $sugExc = !$esExcel ? "Descargar reporte completo de {$mesStr} en Excel" : "Ver atenciones por día de {$nom}";
+        $md .= "[SUGGESTIONS: Ver desglose de HSC de {$nom} en {$mesStr} | Ver ranking general de todos los médicos en {$mesStr} | {$sugExc}]";
 
         return $md;
     }
@@ -174,7 +181,7 @@ class PresenterSkill
     /**
      * Formatea la Tabla Comparativa de Todos los Médicos
      */
-    protected function presentGlobalDoctors(array $items, int $ano, ?string $mes): string
+    protected function presentGlobalDoctors(array $items, int $ano, ?string $mes, bool $esGrafico = false, bool $esExcel = false): string
     {
         $mesStr = $mes ?: 'AÑO ' . $ano;
 
@@ -268,12 +275,15 @@ class PresenterSkill
         ]);
         $md .= "[QUICK_ACTIONS: {$actionsGlobal}]\n\n";
 
-        $fileMes = strtolower($mesStr);
-        $excelUrl = "/ai/export/excel?type=hora_medico&ano={$ano}&mes=" . urlencode($mesStr);
-        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|rendimiento_consolidado_{$fileMes}_{$ano}.xlsx]\n\n";
+        if ($esExcel) {
+            $fileMes = strtolower($mesStr);
+            $excelUrl = "/ai/export/excel?type=hora_medico&ano={$ano}&mes=" . urlencode($mesStr);
+            $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|rendimiento_consolidado_{$fileMes}_{$ano}.xlsx]\n\n";
+        }
 
         $primerMedico = $items[0]['medico'] ?? 'Dr. Varela';
-        $md .= "[SUGGESTIONS: Ver rendimiento individual de {$primerMedico} | Ver desglose de HSC de Mayo | Médicos con más del 100% de cumplimiento | Descargar reporte consolidado en Excel]";
+        $sugExc = !$esExcel ? "Descargar reporte consolidado en Excel" : "Ver desglose de HSC de Mayo";
+        $md .= "[SUGGESTIONS: Ver rendimiento individual de {$primerMedico} | Médicos con más del 100% de cumplimiento | {$sugExc}]";
 
         return $md;
     }

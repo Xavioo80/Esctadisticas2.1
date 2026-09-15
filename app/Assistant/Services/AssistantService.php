@@ -145,7 +145,10 @@ class AssistantService
         $sq->sexo = $entities->getValue('sexo');
         $sq->sexos = (array)($entities->getValue('sexos') ?: ($sq->sexo ? [$sq->sexo] : []));
         $sq->condicion = $entities->getValue('condicion');
-        $sq->formato = $entities->getValue('formato_presentacion', 'tabla');
+        $formatoPresentacion = $entities->getValue('formato_presentacion', 'tabla');
+        $sq->formato = $formatoPresentacion;
+        $sq->solicita_grafico = ($formatoPresentacion === 'grafico' || (bool)$entities->getValue('solicita_grafico', false));
+        $sq->solicita_excel = ($formatoPresentacion === 'excel' || (bool)$entities->getValue('solicita_exportacion', false) || (bool)$entities->getValue('solicita_excel', false));
         return $sq;
     }
 

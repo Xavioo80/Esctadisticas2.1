@@ -356,13 +356,15 @@ class EntityExtractor implements EntityExtractorInterface
             $entities->set('formato_presentacion', 'informes_at1', null, 1.0);
         } elseif (preg_match('/(?:(?:mostrarl[oa]s?|verl[oa]s?|ponl[oa]s?|p[aá]sal[oa]s?|d[aá]mel[oa]s?|cambial[oa]s?\s+a|en)\s+tabla|tabla\s+(?:resumen|agrupada)|en\s+resumen|^tabla$)/iu', $clean)) {
             $entities->set('formato_presentacion', 'tabla', null, 1.0);
-        } elseif (preg_match('/(?:(?:mostrar(?:los)?|ver(?:los)?|hacer|en|generar|sacar|dame|presentar)\s+)?gr[aá]fic[ao]s?(?:\s+estad[ií]stic[ao]s?)?|^gr[aá]fic[ao]s?$/iu', $clean)) {
+        } elseif (preg_match('/(?:(?:mostrar(?:los|las)?|ver(?:los|las)?|hacer|en|generar|sacar|dame|presentar|dibujar|crear)\s+)?(?:los\s+|las\s+)?gr[aá]fic[ao]s?(?:\s+estad[ií]stic[ao]s?)?|^gr[aá]fic[ao]s?$/iu', $clean)) {
             $entities->set('formato_presentacion', 'grafico', null, 1.0);
+            $entities->set('solicita_grafico', true, null, 1.0);
         }
 
-        if (preg_match('/(?:excel|descargar|b[aá]jame|exportar|xls|xlsx)/iu', $clean)) {
+        if (preg_match('/(?:excel|descargar|descarga|b[aá]jame|bajar|exportar|exporta|xls|xlsx)/iu', $clean)) {
             $entities->set('solicita_exportacion', true, null, 1.0);
-            if (preg_match('/(?:en\s+excel|solo\s+excel|descargar\s+excel|a\s+excel)/iu', $clean)) {
+            $entities->set('solicita_excel', true, null, 1.0);
+            if (preg_match('/(?:en\s+excel|solo\s+excel|descargar\s+(?:en\s+)?excel|a\s+excel|tabla\s+(?:de\s+)?excel)/iu', $clean)) {
                 $entities->set('formato_presentacion', 'excel', null, 1.0);
             }
         }

@@ -523,10 +523,16 @@
                      class="ai-ms-input" 
                      id="inp-${escapeHtml(studioId)}-${fieldKey}"
                      placeholder="${escapeHtml(placeholder)}" 
+                     data-default-placeholder="${escapeHtml(placeholder)}"
                      oninput="window.filterMsOptions('${escapeHtml(studioId)}', '${fieldKey}', this.value)" 
                      onfocus="window.openMsDropdown('${escapeHtml(studioId)}', '${fieldKey}')" 
                      onclick="event.stopPropagation()" />
-              <i class="bi bi-chevron-down ai-ms-arrow"></i>
+              <div class="ai-ms-actions-end">
+                <button type="button" class="ai-ms-clear" id="clear-${escapeHtml(studioId)}-${fieldKey}" style="display:none;" onclick="window.clearAllMsField('${escapeHtml(studioId)}', '${fieldKey}', event)" title="Limpiar">
+                  <i class="bi bi-x"></i>
+                </button>
+                <i class="bi bi-chevron-down ai-ms-arrow"></i>
+              </div>
             </div>
             <div class="ai-ms-dropdown" id="dd-${escapeHtml(studioId)}-${fieldKey}" style="display:none;" onclick="event.stopPropagation()">
               <div class="ai-ms-options-list" id="list-${escapeHtml(studioId)}-${fieldKey}"></div>
@@ -543,22 +549,22 @@
             <i class="bi bi-cpu-fill text-primary" style="font-size:1.2rem;"></i>
             <span>Estudio de Entrenamiento Semántico</span>
           </div>
-          <span class="ai-training-badge">IA Learning Studio Multiconsultas</span>
+          <span class="ai-training-badge">IA Learning Studio</span>
         </div>
         <div class="ai-training-desc">
-          Todos los campos cuentan con <strong>buscador tipo Select2 y multiselección</strong>. Escribe o selecciona múltiples variables para entrenar consultas compuestas en tiempo real:
+          Escribe o selecciona variables para entrenar consultas compuestas en tiempo real:
         </div>
 
         <div class="ai-training-grid">
-          ${renderFieldHtml('patologia', 'bi bi-virus text-danger', 'Patologías / Diagnósticos (Multi)', '🔍 Buscar o seleccionar diagnósticos...')}
-          ${renderFieldHtml('medico', 'bi bi-person-badge text-info', 'Médicos Tratantes (Multi)', '🔍 Buscar o seleccionar médicos...')}
-          ${renderFieldHtml('mes', 'bi bi-calendar3 text-warning', 'Meses de Consulta (Multi)', '🔍 Buscar o seleccionar meses...')}
-          ${renderFieldHtml('ano', 'bi bi-calendar-event text-secondary', 'Años (Multi)', '🔍 Seleccionar años...')}
-          ${renderFieldHtml('semana', 'bi bi-clock-history text-primary', 'Semanas Epidemiológicas (Multi)', '🔍 Buscar semana (1-52)...')}
-          ${renderFieldHtml('colonia', 'bi bi-geo-alt-fill text-success', 'Colonias / Sectores (Multi)', '🔍 Buscar o seleccionar colonias...')}
-          ${renderFieldHtml('grupo_edad', 'bi bi-people text-success', 'Filtro Grupos de Edad (Multi)', '🔍 Seleccionar grupos de edad...')}
-          ${renderFieldHtml('condicion', 'bi bi-shield-check text-warning', 'Condición N/S (Multi)', '🔍 Nuevos / Subsiguientes...')}
-          ${renderFieldHtml('sexo', 'bi bi-gender-ambiguous text-danger', 'Sexo M/H (Multi)', '🔍 Mujeres / Hombres...')}
+          ${renderFieldHtml('patologia', 'bi bi-virus text-danger', 'Patología / Diagnóstico', 'Buscar diagnóstico...')}
+          ${renderFieldHtml('medico', 'bi bi-person-badge text-info', 'Médico Tratante', 'Buscar médico...')}
+          ${renderFieldHtml('mes', 'bi bi-calendar3 text-warning', 'Mes de Consulta', 'Seleccionar mes...')}
+          ${renderFieldHtml('ano', 'bi bi-calendar-event text-secondary', 'Año', 'Año...')}
+          ${renderFieldHtml('semana', 'bi bi-clock-history text-primary', 'Semana Epidemiológica', 'Semana...')}
+          ${renderFieldHtml('colonia', 'bi bi-geo-alt-fill text-success', 'Colonia / Sector', 'Buscar colonia...')}
+          ${renderFieldHtml('grupo_edad', 'bi bi-people text-success', 'Grupo de Edad', 'Grupo etario...')}
+          ${renderFieldHtml('condicion', 'bi bi-shield-check text-warning', 'Condición Clínica', 'Condición...')}
+          ${renderFieldHtml('sexo', 'bi bi-gender-ambiguous text-danger', 'Sexo', 'Mujeres / Hombres...')}
 
           <!-- Desglose por Edad -->
           <div class="ai-training-field">
@@ -636,6 +642,8 @@
     const state = window.studioStates[studioId];
     if (!state) return;
     const container = document.getElementById(`tags-${studioId}-${fieldKey}`);
+    const inp = document.getElementById(`inp-${studioId}-${fieldKey}`);
+    const clearBtn = document.getElementById(`clear-${studioId}-${fieldKey}`);
     if (!container) return;
 
     const items = state[fieldKey] || [];
@@ -643,11 +651,43 @@
 
     items.forEach(item => {
       const chip = document.createElement('span');
-      chip.className = `ai-chip-pill chip-${fieldKey.substring(0, 3)}`;
+      chip.className = 'ai-chip-pill';
       chip.setAttribute('data-val', item.val);
-      chip.innerHTML = `<span>${escapeHtml(item.label || item.val)}</span><i class="bi bi-x-circle-fill ai-chip-remove" onclick="window.removerMsChip('${escapeHtml(studioId)}', '${fieldKey}', '${escapeHtml(item.val)}', event)"></i>`;
+      chip.innerHTML = `
+        <span class="ai-chip-text" title="${escapeHtml(item.label || item.val)}">${escapeHtml(item.label || item.val)}</span>
+        <button type="button" class="ai-chip-remove" onclick="window.removerMsChip('${escapeHtml(studioId)}', '${fieldKey}', '${escapeHtml(item.val)}', event)" aria-label="Eliminar">
+          <i class="bi bi-x"></i>
+        </button>
+      `;
       container.appendChild(chip);
     });
+
+    if (clearBtn) {
+      clearBtn.style.display = items.length > 0 ? 'inline-flex' : 'none';
+    }
+
+    if (inp) {
+      if (items.length > 0) {
+        inp.placeholder = '';
+        inp.style.minWidth = '20px';
+      } else {
+        inp.placeholder = inp.getAttribute('data-default-placeholder') || 'Buscar...';
+        inp.style.minWidth = '50px';
+      }
+    }
+  };
+
+  window.clearAllMsField = function(studioId, fieldKey, event) {
+    if (event) event.stopPropagation();
+    const state = window.studioStates[studioId];
+    if (!state) return;
+    state[fieldKey] = [];
+    window.renderMsTags(studioId, fieldKey);
+    const inp = document.getElementById(`inp-${studioId}-${fieldKey}`);
+    if (inp) {
+      inp.value = '';
+    }
+    window.actualizarPreviewEntrenamiento(studioId);
   };
 
   window.openMsDropdown = function(studioId, fieldKey) {
@@ -740,7 +780,9 @@
     window.renderMsTags(studioId, fieldKey);
     const inp = document.getElementById(`inp-${studioId}-${fieldKey}`);
     if (inp) {
-      window.renderMsDropdownList(studioId, fieldKey, inp.value);
+      inp.value = '';
+      inp.focus();
+      window.renderMsDropdownList(studioId, fieldKey, '');
     }
     window.actualizarPreviewEntrenamiento(studioId);
   };

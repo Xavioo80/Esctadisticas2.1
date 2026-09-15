@@ -68,6 +68,33 @@ class SemanticQueryInterpreter
     {
         $query = new SemanticQuery();
 
+        // 0. Detección de Continuación de Formato Específico (Gráficos / Excel del turno anterior)
+        $esPeticionGrafico = (bool)preg_match('/^[¿¡]?(?:(?:por\s+favor\s+)?(?:mostrar?|mu[eé]strame|ver|ver\s+en|generar?|dame|dibuja(?:r|me)?|hacer?)\s*(?:en\s+|un\s+|los\s+|las\s+)?gr[aá]fic[ao]s?|gr[aá]fic[ao]s?|en\s+gr[aá]fic[ao]s?)[\s\.,?!¿¡]*$/iu', $clean);
+        $esPeticionExcel = (bool)preg_match('/^[¿¡]?(?:(?:por\s+favor\s+)?(?:descarga(?:r|me)?|b[aá]ja(?:r|me)?|exporta(?:r|me)?|dame)\s*(?:en\s+|el\s+|la\s+tabla\s+en\s+)?(?:excel|xlsx)|descargar\s+(?:en\s+)?excel|excel|en\s+excel)[\s\.,?!¿¡]*$/iu', $clean);
+
+        if ($esPeticionGrafico || $esPeticionExcel) {
+            $prevSq = null;
+            if (isset($context['last_semantic_query']) && is_array($context['last_semantic_query'])) {
+                $prevSq = SemanticQuery::fromArray($context['last_semantic_query']);
+            }
+            if ($prevSq && !empty($prevSq->intencion)) {
+                $inherited = clone $prevSq;
+                $inherited->es_continuacion_hilo = true;
+                if ($esPeticionGrafico) {
+                    $inherited->solicita_grafico = true;
+                    $inherited->formato = 'grafico';
+                    $inherited->explicacion = "Generación de gráficos estadísticos para la consulta previa de {$inherited->patologia}";
+                }
+                if ($esPeticionExcel) {
+                    $inherited->solicita_excel = true;
+                    $inherited->formato = 'excel';
+                    $inherited->explicacion = "Descarga de archivo Excel para la consulta previa de {$inherited->patologia}";
+                }
+                $inherited->confianza = 1.0;
+                return $inherited;
+            }
+        }
+
         // Extraer contexto del hilo previo
         $prevPathology = null;
         $prevCie = null;
@@ -412,11 +439,28 @@ class SemanticQueryInterpreter
             return $query;
         }
 
-        // C. Solicitud de Excel del tema anterior ("dame eso en una tabla de excel", "descargar en excel")
-        if (preg_match('/(?:dame\s+(?:eso|esto)\s+en\s+(?:una\s+)?tabla\s+de\s+excel|tabla\s+(?:de\s+)?excel|descargar\s+en\s+excel|exportar\s+a\s+excel|en\s+excel)/iu', $clean)) {
+        // C. Solicitud de Gráficos del tema anterior ("mostrar gráficos", "ver gráficos", "en gráfica", "gráficos")
+        if (preg_match('/(?:mostrar\s+gr[aá]ficos?|ver\s+gr[aá]ficos?|en\s+gr[aá]fica|en\s+gr[aá]ficos?|^gr[aá]ficos?$|hazme\s+un\s+gr[aá]fico)/iu', $clean)) {
+            $query->es_continuacion_hilo = true;
+            $query->formato = 'grafico';
+            $query->solicita_grafico = true;
+            $query->patologia = $prevPathology;
+            $query->codigo_cie10 = $prevCie;
+            $query->mes = $prevMonth;
+            $query->ano = $prevYear;
+            $query->intencion = $prevTopic ?: ($prevPathology ? 'patologia_por_mes' : 'atenciones_por_mes');
+            $query->explicacion = "Visualización gráfica de la consulta previa";
+            $query->confianza = 1.0;
+            return $query;
+        }
+
+        // C.2 Solicitud de Excel del tema anterior ("dame eso en una tabla de excel", "descargar en excel")
+        if (preg_match('/(?:dame\s+(?:eso|esto)\s+en\s+(?:una\s+)?tabla\s+de\s+excel|tabla\s+(?:de\s+)?excel|descargar\s+en\s+excel|exportar\s+a\s+excel|en\s+excel|descargar)/iu', $clean)) {
             $query->es_continuacion_hilo = true;
             $query->formato = 'excel';
+            $query->solicita_excel = true;
             $query->patologia = $prevPathology;
+            $query->codigo_cie10 = $prevCie;
             $query->mes = $prevMonth;
             $query->ano = $prevYear;
             $query->intencion = $prevTopic ?: ($prevPathology ? 'patologia_por_mes' : 'atenciones_por_mes');
