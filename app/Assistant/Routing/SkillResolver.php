@@ -54,7 +54,7 @@ class SkillResolver
 
             IntentType::CONSULTAR_ATENCIONES => [
                 'skill' => 'GeneralSkill',
-                'tool' => $entities->has('mes') ? 'semantic_atenciones_en_mes' : 'semantic_atenciones_por_mes',
+                'tool' => ($mesesCount === 1) ? 'semantic_atenciones_en_mes' : 'semantic_atenciones_por_mes',
                 'required_entities' => [],
                 'missing_entities' => []
             ],

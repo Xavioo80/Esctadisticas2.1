@@ -255,7 +255,7 @@ class AssistantService
         // E. Caso: Atenciones Generales
         if ($routing->intent === IntentType::CONSULTAR_ATENCIONES) {
             $sq = $this->buildSemanticQuery($routing, $entities);
-            $sq->intencion = $sq->mes ? 'atenciones_en_mes' : 'atenciones_por_mes';
+            $sq->intencion = (count($sq->meses) === 1 && !empty($sq->mes)) ? 'atenciones_en_mes' : 'atenciones_por_mes';
             return $this->semanticExecutor->execute($sq);
         }
 
