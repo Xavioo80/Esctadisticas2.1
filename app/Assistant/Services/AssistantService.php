@@ -122,7 +122,7 @@ class AssistantService
         $sq->patologia = $entities->getValue('diagnostico');
         $sq->codigo_cie10 = $entities->get('diagnostico')?->metadata['codigo_cie10'] ?? null;
         $sq->patologias = (array)($entities->getValue('diagnosticos') ?: ($sq->patologia ? [$sq->patologia] : []));
-        $sq->codigos_cie10 = (array)($entities->get('diagnostico')?->metadata['codigos_cie10'] ?: ($sq->codigo_cie10 ? [$sq->codigo_cie10] : []));
+        $sq->codigos_cie10 = (array)(($entities->get('diagnostico')?->metadata['codigos_cie10'] ?? null) ?: ($sq->codigo_cie10 ? [$sq->codigo_cie10] : []));
 
         $sq->medico = $entities->getValue('medico');
         $sq->medicos = (array)($entities->getValue('medicos') ?: ($sq->medico ? [$sq->medico] : []));
@@ -138,9 +138,12 @@ class AssistantService
         $sq->semanas = (array)($entities->getValue('semanas') ?: ($sq->semana ? [$sq->semana] : []));
 
         $sq->grupo_edad = $entities->getValue('grupo_edad');
+        $sq->grupos_edad = (array)($entities->getValue('grupos_edad') ?: ($sq->grupo_edad ? [$sq->grupo_edad] : []));
         $sq->desglose_por_edad = (bool)$entities->getValue('desglose_por_edad', false);
         $sq->colonia = $entities->getValue('colonia');
+        $sq->colonias = (array)($entities->getValue('colonias') ?: ($sq->colonia ? [$sq->colonia] : []));
         $sq->sexo = $entities->getValue('sexo');
+        $sq->sexos = (array)($entities->getValue('sexos') ?: ($sq->sexo ? [$sq->sexo] : []));
         $sq->condicion = $entities->getValue('condicion');
         $sq->formato = $entities->getValue('formato_presentacion', 'tabla');
         return $sq;

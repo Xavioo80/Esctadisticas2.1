@@ -208,7 +208,7 @@ class SemanticQueryExecutor
         }
 
         $meses = !empty($query->meses) ? $query->meses : (!empty($query->mes) ? [$query->mes] : []);
-        if (!empty($meses) && !in_array($query->intencion, ['patologia_por_mes', 'atenciones_por_mes'])) {
+        if (!empty($meses) && !in_array($query->intencion, ['patologia_por_mes', 'atenciones_por_mes', 'patologia_por_semana']) && empty($query->semanas) && empty($query->semana)) {
             $queryBuilder->whereIn(DB::raw("UPPER(TRIM(mes))"), array_map('strtoupper', $meses));
         }
 
@@ -242,12 +242,18 @@ class SemanticQueryExecutor
             }
         }
 
-        if (!empty($query->colonia)) {
-            $queryBuilder->where('colonia', 'LIKE', "%{$query->colonia}%");
+        $colonias = !empty($query->colonias) ? $query->colonias : (!empty($query->colonia) ? [$query->colonia] : []);
+        if (!empty($colonias)) {
+            $queryBuilder->where(function($q) use ($colonias) {
+                foreach ($colonias as $col) {
+                    $q->orWhere('colonia', 'LIKE', "%{$col}%");
+                }
+            });
         }
 
-        if (!empty($query->sexo)) {
-            $queryBuilder->where('sexo', $query->sexo);
+        $sexos = !empty($query->sexos) ? $query->sexos : (!empty($query->sexo) ? [$query->sexo] : []);
+        if (!empty($sexos) && count($sexos) === 1) {
+            $queryBuilder->where('sexo', $sexos[0]);
         }
 
         if (!empty($query->condicion)) {
@@ -277,8 +283,8 @@ class SemanticQueryExecutor
         $medicos = !empty($query->medicos) ? $query->medicos : (!empty($query->medico) ? [$query->medico] : []);
         if (!empty($medicos)) $queryArr['medico'] = implode(',', $medicos);
 
-        if ($query->grupo_edad) $queryArr['grupo_edad'] = $query->grupo_edad;
-        if ($query->colonia) $queryArr['colonia'] = $query->colonia;
+        $colonias = !empty($query->colonias) ? $query->colonias : (!empty($query->colonia) ? [$query->colonia] : []);
+        if (!empty($colonias)) $queryArr['colonia'] = implode(',', $colonias);
 
         return '/ai/export/excel?' . http_build_query($queryArr);
     }
@@ -656,19 +662,32 @@ class SemanticQueryExecutor
     protected function executePatologiaPorSemana(SemanticQuery $query, float $t0): array
     {
         $ano = $query->ano ?: (int)date('Y');
-        $se = $query->semana ?: 10;
-        $pat = $query->patologia ?: 'DIARREAS';
+        $semanas = !empty($query->semanas) ? array_map('intval', $query->semanas) : (!empty($query->semana) ? [(int)$query->semana] : [10]);
+        $patologias = !empty($query->patologias) ? $query->patologias : (!empty($query->patologia) ? [$query->patologia] : ['DIARREAS']);
         $grupoEdad = $query->grupo_edad;
+        $porEdad = $query->desglose_por_edad;
 
-        $exprs = $this->buildDiagnosisSqlExpressions($pat, $query->codigo_cie10);
+        $exprs = $this->buildDiagnosisSqlExpressions($patologias, $query->codigos_cie10 ?: ($query->codigo_cie10 ? [$query->codigo_cie10] : []));
         $displayName = $exprs['meta']['display_name'];
 
+        $colonias = !empty($query->colonias) ? $query->colonias : (!empty($query->colonia) ? [$query->colonia] : []);
+        $tituloColonia = !empty($colonias) ? " en Colonia " . implode(' y ', $colonias) : "";
+
+        $selectCols = "ano, se, " . $exprs['select_raw'] . ",
+            SUM(CASE WHEN ((tipo = 'D' OR (tipo = 'M' AND edad = 0) OR (tipo = 'A' AND edad = 0))) THEN 1 ELSE 0 END) as menores_1_mes,
+            SUM(CASE WHEN ((tipo = 'M' AND edad >= 1 AND edad <= 11)) THEN 1 ELSE 0 END) as de_1_a_11_meses,
+            SUM(CASE WHEN ((tipo = 'A' AND edad >= 1 AND edad <= 4)) THEN 1 ELSE 0 END) as de_1_a_4_anos";
+
+        if ($porEdad) {
+            $selectCols .= ",
+                SUM(CASE WHEN (tipo = 'A' AND edad >= 5 AND edad <= 14) THEN 1 ELSE 0 END) as de_5_a_14_anos,
+                SUM(CASE WHEN (tipo = 'A' AND edad >= 15 AND edad <= 49) THEN 1 ELSE 0 END) as de_15_a_49_anos,
+                SUM(CASE WHEN (tipo = 'A' AND edad >= 50) THEN 1 ELSE 0 END) as de_50_mas";
+        }
+
         $q = DB::table('registros_globales')
-            ->selectRaw("ano, se, " . $exprs['select_raw'] . ",
-                SUM(CASE WHEN ((tipo = 'D' OR (tipo = 'M' AND edad = 0) OR (tipo = 'A' AND edad = 0))) THEN 1 ELSE 0 END) as menores_1_mes,
-                SUM(CASE WHEN ((tipo = 'M' AND edad >= 1 AND edad <= 11)) THEN 1 ELSE 0 END) as de_1_a_11_meses,
-                SUM(CASE WHEN ((tipo = 'A' AND edad >= 1 AND edad <= 4)) THEN 1 ELSE 0 END) as de_1_a_4_anos")
-            ->where('se', $se)
+            ->selectRaw($selectCols)
+            ->whereIn('se', $semanas)
             ->whereRaw($exprs['where_raw']);
 
         if (!empty($ano)) {
@@ -687,72 +706,103 @@ class SemanticQueryExecutor
         }
 
         $results = $q->groupBy(['ano', 'se'])
-            ->orderBy('ano')
+            ->orderBy('se')
             ->get();
 
-        $tot = 0; $muj = 0; $hom = 0; $nue = 0; $sub = 0; $m1 = 0; $m11 = 0; $a4 = 0;
+        $rowsKeyed = [];
+        $totG = 0; $mujG = 0; $homG = 0; $nueG = 0; $subG = 0;
+        $m1G = 0; $m11G = 0; $a4G = 0; $a14G = 0; $a49G = 0; $a50G = 0;
+
         foreach ($results as $r) {
-            $tot += (int)$r->total;
-            $muj += (int)$r->mujeres;
-            $hom += (int)$r->hombres;
-            $nue += (int)$r->nuevos;
-            $sub += (int)$r->subsiguientes;
-            $m1 += (int)($r->menores_1_mes ?? 0);
-            $m11 += (int)($r->de_1_a_11_meses ?? 0);
-            $a4 += (int)($r->de_1_a_4_anos ?? 0);
+            $rowsKeyed[(int)$r->se] = $r;
+            $totG += (int)$r->total;
+            $mujG += (int)$r->mujeres;
+            $homG += (int)$r->hombres;
+            $nueG += (int)$r->nuevos;
+            $subG += (int)$r->subsiguientes;
+            $m1G += (int)($r->menores_1_mes ?? 0);
+            $m11G += (int)($r->de_1_a_11_meses ?? 0);
+            $a4G += (int)($r->de_1_a_4_anos ?? 0);
+            if ($porEdad) {
+                $a14G += (int)($r->de_5_a_14_anos ?? 0);
+                $a49G += (int)($r->de_15_a_49_anos ?? 0);
+                $a50G += (int)($r->de_50_mas ?? 0);
+            }
         }
 
-        $md = "### **⚡ Casos de " . mb_strtoupper($displayName) . "{$grupoTitulo} (Semana Epidemiológica SE: {$se}, Año: {$ano})**\n\n";
+        $semanasTexto = count($semanas) > 1 ? "Semanas Epidemiológicas SE: " . implode(', ', $semanas) : "Semana Epidemiológica SE: " . $semanas[0];
+        $subtituloTipo = $porEdad ? " (Desglosado por Rangos de Edad)" : "";
 
-        if ($results->isEmpty() || $tot === 0) {
-            $md .= "| **SE {$se}** | **{$ano}** | **`0`** | `0` | `0` | `0` | `0` |\n\n";
-            $md .= "ℹ️ *No se registraron casos de " . mb_strtoupper($displayName) . "{$grupoTitulo} en la semana epidemiológica {$se} para el año {$ano}.*\n";
+        $md = "### **⚡ Casos de " . mb_strtoupper($displayName) . "{$grupoTitulo}{$tituloColonia} ({$semanasTexto}, Año: {$ano}){$subtituloTipo}**\n\n";
+
+        if ($totG === 0) {
+            $md .= "ℹ️ *No se registraron casos de " . mb_strtoupper($displayName) . "{$grupoTitulo}{$tituloColonia} en las semanas epidemiológicas indicadas para el año {$ano}.*\n\n";
         } else {
-            $md .= "📊 **Resumen Semana {$se}:** **`" . number_format($tot) . " casos`** | 👩 Niñas/Mujeres: `" . number_format($muj) . "` | 👦 Niños/Hombres: `" . number_format($hom) . "`\n";
-            $md .= "🩺 **Condición Clínica:** 🟢 Pacientes Nuevos: **`" . number_format($nue) . "`** | 🔵 Subsecuentes / Control: **`" . number_format($sub) . "`**\n\n";
+            $md .= "📊 **Resumen Global ({$semanasTexto}):** **`" . number_format($totG) . " casos`** | 👩 Niñas/Mujeres: `" . number_format($mujG) . "` | 👦 Niños/Hombres: `" . number_format($homG) . "`\n";
+            $md .= "🩺 **Condición Clínica:** 🟢 Pacientes Nuevos: **`" . number_format($nueG) . "`** | 🔵 Subsecuentes / Control: **`" . number_format($subG) . "`**\n\n";
 
-            if ($grupoEdad === 'menores_de_5') {
+            if ($porEdad) {
+                $md .= "| Semana (SE) | Año | Total | < 1 Mes | 1 a 11 Meses | 1 a 4 Años | 5 a 14 Años | 15 a 49 Años | 50+ Años | Nuevos (N) | Subsecuentes (S) |\n";
+                $md .= "| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n";
+
+                foreach ($semanas as $s) {
+                    $row = $rowsKeyed[$s] ?? null;
+                    if ($row) {
+                        $md .= "| **SE {$s}** | **{$ano}** | **`" . number_format($row->total) . "`** | `" . number_format($row->menores_1_mes) . "` | `" . number_format($row->de_1_a_11_meses) . "` | `" . number_format($row->de_1_a_4_anos) . "` | `" . number_format($row->de_5_a_14_anos) . "` | `" . number_format($row->de_15_a_49_anos) . "` | `" . number_format($row->de_50_mas) . "` | `" . number_format($row->nuevos) . "` | `" . number_format($row->subsiguientes) . "` |\n";
+                    } else {
+                        $md .= "| **SE {$s}** | **{$ano}** | `0` | `0` | `0` | `0` | `0` | `0` | `0` | `0` | `0` |\n";
+                    }
+                }
+
+                if (count($semanas) > 1) {
+                    $md .= "| **TOTAL** | **{$ano}** | **`" . number_format($totG) . "`** | **`" . number_format($m1G) . "`** | **`" . number_format($m11G) . "`** | **`" . number_format($a4G) . "`** | **`" . number_format($a14G) . "`** | **`" . number_format($a49G) . "`** | **`" . number_format($a50G) . "`** | **`" . number_format($nueG) . "`** | **`" . number_format($subG) . "`** |\n\n";
+                } else {
+                    $md .= "\n";
+                }
+            } elseif ($grupoEdad === 'menores_de_5') {
                 $md .= "| Semana (SE) | Año | Total Pediátrico | < 1 Mes | 1 a 11 Meses | 1 a 4 Años | Nuevos (N) | Subsecuentes (S) |\n";
                 $md .= "| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n";
-                $md .= "| **SE {$se}** | **{$ano}** | **`" . number_format($tot) . "`** | `" . number_format($m1) . "` | `" . number_format($m11) . "` | `" . number_format($a4) . "` | `" . number_format($nue) . "` | `" . number_format($sub) . "` |\n\n";
+
+                foreach ($semanas as $s) {
+                    $row = $rowsKeyed[$s] ?? null;
+                    if ($row) {
+                        $md .= "| **SE {$s}** | **{$ano}** | **`" . number_format($row->total) . "`** | `" . number_format($row->menores_1_mes) . "` | `" . number_format($row->de_1_a_11_meses) . "` | `" . number_format($row->de_1_a_4_anos) . "` | `" . number_format($row->nuevos) . "` | `" . number_format($row->subsiguientes) . "` |\n";
+                    } else {
+                        $md .= "| **SE {$s}** | **{$ano}** | `0` | `0` | `0` | `0` | `0` | `0` |\n";
+                    }
+                }
+
+                if (count($semanas) > 1) {
+                    $md .= "| **TOTAL** | **{$ano}** | **`" . number_format($totG) . "`** | **`" . number_format($m1G) . "`** | **`" . number_format($m11G) . "`** | **`" . number_format($a4G) . "`** | **`" . number_format($nueG) . "`** | **`" . number_format($subG) . "`** |\n\n";
+                } else {
+                    $md .= "\n";
+                }
             } else {
                 $md .= "| Semana (SE) | Año | Total Casos | Mujeres (M) | Hombres (H) | Nuevos (N) | Subsecuentes (S) |\n";
-                $md .= "| :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n";
-                $md .= "| **SE {$se}** | **{$ano}** | **`" . number_format($tot) . "`** | `" . number_format($muj) . "` | `" . number_format($hom) . "` | `" . number_format($nue) . "` | `" . number_format($sub) . "` |\n\n";
+                $md .= "| :---: | :---: | :---: | :---: | :---: | :---: |\n";
 
-                // Distribución etaria general
-                $edades = DB::table('registros_globales')
-                    ->selectRaw("
-                        SUM(CASE WHEN ((tipo = 'A' AND edad < 5) OR tipo IN ('M', 'D', 'm', 'd')) THEN 1 ELSE 0 END) as menores_5,
-                        SUM(CASE WHEN (tipo = 'A' AND edad >= 5 AND edad <= 14) THEN 1 ELSE 0 END) as de_5_a_14,
-                        SUM(CASE WHEN (tipo = 'A' AND edad >= 15 AND edad <= 49) THEN 1 ELSE 0 END) as de_15_a_49,
-                        SUM(CASE WHEN (tipo = 'A' AND edad >= 50) THEN 1 ELSE 0 END) as de_50_mas
-                    ")
-                    ->where('se', $se)
-                    ->where('ano', $ano)
-                    ->whereRaw($exprs['where_raw'])
-                    ->first();
+                foreach ($semanas as $s) {
+                    $row = $rowsKeyed[$s] ?? null;
+                    if ($row) {
+                        $md .= "| **SE {$s}** | **{$ano}** | **`" . number_format($row->total) . "`** | `" . number_format($row->mujeres) . "` | `" . number_format($row->hombres) . "` | `" . number_format($row->nuevos) . "` | `" . number_format($row->subsiguientes) . "` |\n";
+                    } else {
+                        $md .= "| **SE {$s}** | **{$ano}** | `0` | `0` | `0` | `0` | `0` |\n";
+                    }
+                }
 
-                if ($edades) {
-                    $m5 = number_format($edades->menores_5 ?? 0);
-                    $d5_14 = number_format($edades->de_5_a_14 ?? 0);
-                    $d15_49 = number_format($edades->de_15_a_49 ?? 0);
-                    $d50 = number_format($edades->de_50_mas ?? 0);
-                    $md .= "👥 **Distribución por Grupos de Edad en Semana {$se}:**\n";
-                    $md .= "- 👶 **Menores de 5 años:** `{$m5} casos`\n";
-                    $md .= "- 🧒 **5 a 14 años:** `{$d5_14} casos`\n";
-                    $md .= "- 🧑 **15 a 49 años:** `{$d15_49} casos`\n";
-                    $md .= "- 👴 **50 años o más:** `{$d50} casos`\n\n";
+                if (count($semanas) > 1) {
+                    $md .= "| **TOTAL** | **{$ano}** | **`" . number_format($totG) . "`** | **`" . number_format($mujG) . "`** | **`" . number_format($homG) . "`** | **`" . number_format($nueG) . "`** | **`" . number_format($subG) . "`** |\n\n";
+                } else {
+                    $md .= "\n";
                 }
             }
         }
 
-        $diagParam = urlencode($displayName);
-        $excelUrl = "/ai/export/excel?type=diagnosticos&diagnostico={$diagParam}&se={$se}&ano={$ano}" . ($grupoEdad ? "&grupo_edad={$grupoEdad}" : "");
+        $excelUrl = $this->buildExcelUrl('diagnosticos', $query, $displayName);
         $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $displayName));
-        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}_semana_{$se}_{$ano}.xlsx]\n\n";
-        $md .= "[SUGGESTIONS: Registros individuales de {$displayName} en SE {$se} | Casos de {$displayName} en menores de 5 años por mes | Comparar SE {$se} con semana anterior | Descargar tabla en Excel]";
-        $md .= "\n\n> 💡 *Consulta ejecutada con mapeo diagnóstico exhaustivo (posiciones 1 a 7) y condición clínica exacta (Nuevos vs Subsiguientes).*";
+        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}_semanas_{$ano}.xlsx]\n\n";
+        $md .= "[SUGGESTIONS: Registros individuales de {$displayName} en estas semanas | Casos de {$displayName} en menores de 5 años por mes | Comparar con año anterior | Descargar tabla en Excel]";
+        $md .= "\n\n> 💡 *Consulta ejecutada con mapeo diagnóstico exhaustivo (posiciones 1 a 7), procedencia comunitaria y condición clínica exacta (Nuevos vs Subsiguientes).*";
 
         return [
             'success' => true,
@@ -763,8 +813,8 @@ class SemanticQueryExecutor
             'tools_used' => [
                 [
                     'tool' => 'semantic_patologia_por_semana',
-                    'args' => ['patologia' => $displayName, 'semana' => $se, 'ano' => $ano, 'grupo_edad' => $grupoEdad],
-                    'result' => ['total_casos' => $tot, 'anos_registrados' => $results->count()]
+                    'args' => ['patologia' => $displayName, 'semanas' => $semanas, 'ano' => $ano, 'colonias' => $colonias, 'desglose_por_edad' => $porEdad],
+                    'result' => ['total_casos' => $totG, 'semanas_consultadas' => count($semanas)]
                 ]
             ],
             'latency_ms' => round((microtime(true) - $t0) * 1000)

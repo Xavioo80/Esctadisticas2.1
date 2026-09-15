@@ -98,11 +98,20 @@ class EntityExtractor implements EntityExtractorInterface
                 if (!empty($trained['ano'])) {
                     $entities->set('ano', (int)$trained['ano'], null, 1.0);
                 }
+                if (!empty($trained['anos']) && is_array($trained['anos'])) {
+                    $entities->set('anos', array_map('intval', $trained['anos']), null, 1.0);
+                }
                 if (!empty($trained['semana'])) {
                     $entities->set('semana', (int)$trained['semana'], null, 1.0);
                 }
+                if (!empty($trained['semanas']) && is_array($trained['semanas'])) {
+                    $entities->set('semanas', array_map('intval', $trained['semanas']), null, 1.0);
+                }
                 if (!empty($trained['grupo_edad'])) {
                     $entities->set('grupo_edad', $trained['grupo_edad'], null, 1.0);
+                }
+                if (!empty($trained['grupos_edad']) && is_array($trained['grupos_edad'])) {
+                    $entities->set('grupos_edad', $trained['grupos_edad'], null, 1.0);
                 }
                 if (isset($trained['desglose_por_edad'])) {
                     $entities->set('desglose_por_edad', (bool)$trained['desglose_por_edad'], null, 1.0);
@@ -110,11 +119,20 @@ class EntityExtractor implements EntityExtractorInterface
                 if (!empty($trained['condicion'])) {
                     $entities->set('condicion', $trained['condicion'], null, 1.0);
                 }
+                if (!empty($trained['condiciones']) && is_array($trained['condiciones'])) {
+                    $entities->set('condiciones', $trained['condiciones'], null, 1.0);
+                }
                 if (!empty($trained['sexo'])) {
                     $entities->set('sexo', $trained['sexo'], null, 1.0);
                 }
+                if (!empty($trained['sexos']) && is_array($trained['sexos'])) {
+                    $entities->set('sexos', $trained['sexos'], null, 1.0);
+                }
                 if (!empty($trained['colonia'])) {
                     $entities->set('colonia', $trained['colonia'], null, 1.0);
+                }
+                if (!empty($trained['colonias']) && is_array($trained['colonias'])) {
+                    $entities->set('colonias', $trained['colonias'], null, 1.0);
                 }
                 if (!empty($trained['formato'])) {
                     $entities->set('formato_presentacion', $trained['formato'], null, 1.0);
@@ -155,10 +173,20 @@ class EntityExtractor implements EntityExtractorInterface
         }
 
         // 2. Normalización de Semana Epidemiológica (Múltiple o Simple)
-        if (preg_match_all('/\b(?:semana|se)\s*(\d+)\b/iu', $clean, $mSeMatches)) {
-            $semanas = array_map('intval', array_unique($mSeMatches[1]));
-            $entities->set('semana', $semanas[0], (string)$semanas[0], 1.0);
-            $entities->set('semanas', $semanas, null, 1.0);
+        if (preg_match_all('/\b(?:semanas?|se)\s*(\d+(?:\s*(?:y|,|-|a)\s*\d+)*)\b/iu', $clean, $mSeGroup)) {
+            $semanas = [];
+            foreach ($mSeGroup[0] as $seChunk) {
+                if (preg_match_all('/\d+/', $seChunk, $allNums)) {
+                    foreach ($allNums[0] as $n) {
+                        $semanas[] = (int)$n;
+                    }
+                }
+            }
+            $semanas = array_values(array_unique($semanas));
+            if (!empty($semanas)) {
+                $entities->set('semana', $semanas[0], (string)$semanas[0], 1.0);
+                $entities->set('semanas', $semanas, null, 1.0);
+            }
         }
 
         // 3. Normalización de Grupo de Edad y Desglose Etario
@@ -212,11 +240,16 @@ class EntityExtractor implements EntityExtractorInterface
             ]);
         }
 
-        // 6. Normalización de Colonias (Procedencia)
-        $colonia = $this->resolveColonia($clean);
-        if ($colonia) {
-            $entities->set('colonia', $colonia['nombre'], $colonia['matched'], 1.0, [
-                'codigo_col' => $colonia['codigo']
+        // 6. Normalización de Colonias (Procedencia - Simple o Múltiple)
+        $colonias = $this->resolveAllColonias($clean);
+        if (!empty($colonias)) {
+            $nombresCol = array_column($colonias, 'nombre');
+            $entities->set('colonia', $colonias[0]['nombre'], implode(' y ', array_column($colonias, 'matched')), 1.0, [
+                'codigo_col' => $colonias[0]['codigo'],
+                'colonias' => $nombresCol
+            ]);
+            $entities->set('colonias', $nombresCol, null, 1.0, [
+                'list' => $colonias
             ]);
         }
 
@@ -486,39 +519,64 @@ class EntityExtractor implements EntityExtractorInterface
     }
 
     /**
-     * Resuelve colonias desde la base de datos
+     * Resuelve todas las colonias coincidentes desde la base de datos (Soporta múltiples procedencias)
      */
-    public function resolveColonia(string $text): ?array
+    public function resolveAllColonias(string $text): array
     {
         $clean = mb_strtolower($text);
+        $matched = [];
+        $matchedCodes = [];
 
+        // 1. Coincidencias exactas o de nombre completo primero (prioridad a nombres compuestos)
         foreach ($this->coloniasCache as $c) {
             $nomCol = mb_strtolower($c['nombre']);
             if (empty($nomCol) || mb_strlen($nomCol) < 3) continue;
 
-            // 1. Coincidencia exacta o substring
             if (str_contains($clean, $nomCol)) {
-                return [
-                    'codigo' => $c['codigo'],
-                    'nombre' => $c['nombre'],
-                    'matched' => $c['nombre']
-                ];
-            }
-
-            // 2. Palabras distintivas de la colonia (ej. "sosa", "mololoa", "zarahemla", "izaguirre")
-            $partes = array_filter(explode(' ', $nomCol), fn($p) => mb_strlen($p) >= 4 && !in_array($p, ['colonia', 'col.', 'res.', 'villa', 'altos', 'del', 'los', 'las']));
-            foreach ($partes as $p) {
-                if (preg_match('/\b' . preg_quote($p, '/') . '\b/iu', $clean)) {
-                    return [
+                if (!in_array($c['codigo'], $matchedCodes)) {
+                    $matched[] = [
                         'codigo' => $c['codigo'],
                         'nombre' => $c['nombre'],
-                        'matched' => $p
+                        'matched' => $c['nombre']
                     ];
+                    $matchedCodes[] = $c['codigo'];
                 }
             }
         }
 
-        return null;
+        // 2. Si no hubo coincidencia completa o para detectar adicionales, probar por palabras distintivas
+        if (empty($matched)) {
+            foreach ($this->coloniasCache as $c) {
+                $nomCol = mb_strtolower($c['nombre']);
+                if (empty($nomCol) || mb_strlen($nomCol) < 3) continue;
+
+                $partes = array_filter(explode(' ', $nomCol), fn($p) => mb_strlen($p) >= 4 && !in_array($p, ['colonia', 'col.', 'res.', 'villa', 'altos', 'del', 'los', 'las']));
+                foreach ($partes as $p) {
+                    if (preg_match('/\b' . preg_quote($p, '/') . '\b/iu', $clean)) {
+                        if (!in_array($c['codigo'], $matchedCodes)) {
+                            $matched[] = [
+                                'codigo' => $c['codigo'],
+                                'nombre' => $c['nombre'],
+                                'matched' => $p
+                            ];
+                            $matchedCodes[] = $c['codigo'];
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        return $matched;
+    }
+
+    /**
+     * Resuelve colonias desde la base de datos (primera coincidencia)
+     */
+    public function resolveColonia(string $text): ?array
+    {
+        $all = $this->resolveAllColonias($text);
+        return !empty($all) ? $all[0] : null;
     }
 
     /**
