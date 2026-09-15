@@ -37,7 +37,7 @@ class TopicChangeDetector
             return false;
         }
 
-        $esModificadorSeguimiento = preg_match('/(?:mostrarl[oa]s?|verl[oa]s?|ponl[oa]s?|p[aá]sal[oa]s?|d[aá]mel[oa]s?|cambial[oa]s?|en\s+tabla|en\s+resumen|en\s+gr[aá]fic[ao]|en\s+excel|a\s+excel|por\s+m[eé]dicos?|por\s+doctores?|por\s+edad(?:es)?|por\s+grupos?\s+de\s+edad|por\s+sexos?|por\s+colonias?|en\s+hombres|en\s+mujeres|individual(?:es)?|en\s+detalle)/iu', $message->cleanText);
+        $esModificadorSeguimiento = preg_match('/(?:mostrarl[oa]s?|verl[oa]s?|ponl[oa]s?|p[aá]sal[oa]s?|d[aá]mel[oa]s?|cambial[oa]s?|en\s+tabla|en\s+resumen|(?:mostrar(?:los)?|ver(?:los)?|hacer|en|generar)?\s*gr[aá]fic[ao]s?|en\s+excel|a\s+excel|por\s+m[eé]dicos?|por\s+doctores?|por\s+edad(?:es)?|por\s+grupos?\s+de\s+edad|por\s+sexos?|por\s+colonias?|en\s+hombres|en\s+mujeres|individual(?:es)?|en\s+detalle)/iu', $message->cleanText);
 
         if ($esModificadorSeguimiento) {
             return false;

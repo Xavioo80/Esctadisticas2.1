@@ -206,7 +206,7 @@ class AssistantService
 
             $formato = $entities->getValue('formato_presentacion');
 
-            if ($formato === 'tabla') {
+            if ($formato === 'tabla' || $formato === 'grafico') {
                 if ($sq->semana !== null) {
                     $sq->intencion = 'patologia_por_semana';
                 } elseif ($sq->grupo_edad !== null && count($sq->meses) === 1) {

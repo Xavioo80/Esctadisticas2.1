@@ -226,7 +226,7 @@ class AiChatController extends Controller
             $filters['grupo_edad'] = $grupoEdad;
         }
         if (!empty($diagnostico)) {
-            $diagList = is_array($diagnostico) ? $diagnostico : explode(',', $diagnostico);
+            $diagList = is_array($diagnostico) ? $diagnostico : preg_split('/(?:,|\s+y\s+|\s+e\s+)/iu', $diagnostico);
             $diagList = array_values(array_filter(array_map('trim', $diagList)));
             $filters['diagnosticos'] = $diagList;
             $filters['diagnostico'] = implode(', ', $diagList);
@@ -279,6 +279,192 @@ class AiChatController extends Controller
         $partesDescarga[] = $timestamp;
 
         $filenameBase = implode('_', $partesDescarga);
+
+        // Exportación de Resumen de Patologías por Mes (Formato de Tabla Mostrado)
+        if ($tipo === 'resumen_patologia' || $tipo === 'patologia_por_mes' || $tipo === 'tabla') {
+            $anoVal = $ano ?: date('Y');
+            $mesesOrden = [
+                'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO',
+                'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
+            ];
+
+            if (!empty($meses)) {
+                $mesesOrden = array_values(array_filter($mesesOrden, fn($m) => in_array($m, array_map('strtoupper', (array)$meses))));
+            }
+
+            $diagList = $filters['diagnosticos'] ?? [];
+
+            $q = \Illuminate\Support\Facades\DB::table('registros_globales')
+                ->selectRaw("UPPER(TRIM(mes)) as mes, 
+                    COUNT(*) as total, 
+                    SUM(CASE WHEN sexo = 'M' THEN 1 ELSE 0 END) as mujeres, 
+                    SUM(CASE WHEN sexo = 'H' THEN 1 ELSE 0 END) as hombres, 
+                    SUM(CASE WHEN cond = 'N' THEN 1 ELSE 0 END) as nuevos, 
+                    SUM(CASE WHEN cond = 'S' THEN 1 ELSE 0 END) as subsiguientes")
+                ->where('ano', (int) $anoVal)
+                ->whereNotNull('mes')
+                ->where('mes', '!=', '');
+
+            if (!empty($diagList)) {
+                $q->where(function($sub) use ($diagList) {
+                    foreach ($diagList as $dItem) {
+                        $cleanD = mb_strtoupper(trim($dItem));
+                        for ($i = 1; $i <= 7; $i++) {
+                            $sub->orWhere("diagnostico_{$i}", 'LIKE', "%{$cleanD}%");
+                        }
+                        if (str_contains($cleanD, 'DIARREA') || str_contains($cleanD, 'GASTRO')) {
+                            for ($i = 1; $i <= 7; $i++) {
+                                $sub->orWhereIn("cod_{$i}", ['4', '04', '004', '240', '301', '009']);
+                            }
+                        } elseif (str_contains($cleanD, 'RESFRI') || str_contains($cleanD, 'GRIPE') || str_contains($cleanD, 'CATARR')) {
+                            for ($i = 1; $i <= 7; $i++) {
+                                $sub->orWhere("cod_{$i}", '52');
+                            }
+                        } elseif (str_contains($cleanD, 'DENGUE')) {
+                            for ($i = 1; $i <= 7; $i++) {
+                                $sub->orWhereIn("cod_{$i}", ['330', '331', '332']);
+                            }
+                        } elseif (str_contains($cleanD, 'NEUMON')) {
+                            for ($i = 1; $i <= 7; $i++) {
+                                $sub->orWhereIn("cod_{$i}", ['47', 'J18']);
+                            }
+                        } elseif (str_contains($cleanD, 'HIPERTENS')) {
+                            for ($i = 1; $i <= 7; $i++) {
+                                $sub->orWhereIn("cod_{$i}", ['55', 'I10']);
+                            }
+                        } elseif (str_contains($cleanD, 'DIABET')) {
+                            for ($i = 1; $i <= 7; $i++) {
+                                $sub->orWhereIn("cod_{$i}", ['30', 'E14']);
+                            }
+                        }
+                    }
+                });
+            }
+
+            if (!empty($filters['medico'])) {
+                $medVal = $filters['medico'];
+                if (is_array($medVal)) {
+                    $q->whereIn('medico', $medVal);
+                } else {
+                    $q->where('medico', 'LIKE', "%{$medVal}%");
+                }
+            }
+
+            $registros = $q->groupBy('mes')->get()->keyBy('mes');
+
+            $rows = [];
+            $totGlobal = 0;
+            $mujGlobal = 0;
+            $homGlobal = 0;
+            $nueGlobal = 0;
+            $subGlobal = 0;
+
+            foreach ($mesesOrden as $m) {
+                if (isset($registros[$m])) {
+                    $r = $registros[$m];
+                    $tot = (int) $r->total;
+                    $muj = (int) $r->mujeres;
+                    $hom = (int) $r->hombres;
+                    $nue = (int) $r->nuevos;
+                    $sub = (int) $r->subsiguientes;
+
+                    $totGlobal += $tot;
+                    $mujGlobal += $muj;
+                    $homGlobal += $hom;
+                    $nueGlobal += $nue;
+                    $subGlobal += $sub;
+
+                    $rows[] = [
+                        ucfirst(strtolower($m)),
+                        $tot,
+                        $muj,
+                        $hom,
+                        $nue,
+                        $sub
+                    ];
+                }
+            }
+
+            $rows[] = [
+                'TOTAL CONSULTADO',
+                $totGlobal,
+                $mujGlobal,
+                $homGlobal,
+                $nueGlobal,
+                $subGlobal
+            ];
+
+            $diagTitle = !empty($diagList) ? implode('_', $diagList) : 'Patologia';
+            $headings = [
+                'Mes',
+                'Total Casos',
+                'Mujeres (M)',
+                'Hombres (H)',
+                'Pacientes Nuevos (N)',
+                'Subsecuentes (S)'
+            ];
+
+            $filename = "Resumen_{$diagTitle}_{$anoVal}.xlsx";
+        }
+
+        // Exportación de Resumen Semanal de Patologías
+        if ($tipo === 'resumen_semanal' || $tipo === 'patologia_por_semana') {
+            $anoVal = $ano ?: date('Y');
+            $diagList = $filters['diagnosticos'] ?? [];
+            $semanasVal = $request->input('semanas', $request->input('semana', []));
+            if (!is_array($semanasVal)) {
+                $semanasVal = explode(',', $semanasVal);
+            }
+            $semanasVal = array_map('intval', array_filter($semanasVal));
+
+            $q = \Illuminate\Support\Facades\DB::table('registros_globales')
+                ->selectRaw("se,
+                    COUNT(*) as total, 
+                    SUM(CASE WHEN sexo = 'M' THEN 1 ELSE 0 END) as mujeres, 
+                    SUM(CASE WHEN sexo = 'H' THEN 1 ELSE 0 END) as hombres, 
+                    SUM(CASE WHEN cond = 'N' THEN 1 ELSE 0 END) as nuevos, 
+                    SUM(CASE WHEN cond = 'S' THEN 1 ELSE 0 END) as subsiguientes")
+                ->where('ano', (int)$anoVal);
+
+            if (!empty($semanasVal)) {
+                $q->whereIn('se', $semanasVal);
+            }
+
+            if (!empty($diagList)) {
+                $q->where(function($sub) use ($diagList) {
+                    foreach ($diagList as $dItem) {
+                        $cleanD = mb_strtoupper(trim($dItem));
+                        for ($i = 1; $i <= 7; $i++) {
+                            $sub->orWhere("diagnostico_{$i}", 'LIKE', "%{$cleanD}%");
+                        }
+                    }
+                });
+            }
+
+            $registros = $q->groupBy('se')->orderBy('se')->get()->keyBy('se');
+            $rows = [];
+            $totGlobal = 0; $mujGlobal = 0; $homGlobal = 0; $nueGlobal = 0; $subGlobal = 0;
+            $semanasList = !empty($semanasVal) ? $semanasVal : $registros->keys()->toArray();
+            sort($semanasList);
+
+            foreach ($semanasList as $s) {
+                $r = $registros[$s] ?? null;
+                $tot = $r ? (int)$r->total : 0;
+                $muj = $r ? (int)$r->mujeres : 0;
+                $hom = $r ? (int)$r->hombres : 0;
+                $nue = $r ? (int)$r->nuevos : 0;
+                $sub = $r ? (int)$r->subsiguientes : 0;
+
+                $totGlobal += $tot; $mujGlobal += $muj; $homGlobal += $hom; $nueGlobal += $nue; $subGlobal += $sub;
+                $rows[] = ["SE {$s}", $tot, $muj, $hom, $nue, $sub];
+            }
+
+            $rows[] = ['TOTAL GENERAL', $totGlobal, $mujGlobal, $homGlobal, $nueGlobal, $subGlobal];
+            $diagTitle = !empty($diagList) ? implode('_', $diagList) : 'Patologia';
+            $headings = ['Semana (SE)', 'Total Casos', 'Mujeres (M)', 'Hombres (H)', 'Pacientes Nuevos (N)', 'Subsecuentes (S)'];
+            $filename = "Resumen_Semanal_{$diagTitle}_{$anoVal}.xlsx";
+            return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\GenericArrayExport($rows, $headings), $filename);
+        }
 
         if ($tipo === 'atenciones_por_mes' || $tipo === 'resumen_mensual') {
             $anoVal = $ano ?: date('Y');

@@ -300,7 +300,7 @@ class EntityExtractor implements EntityExtractorInterface
             $entities->set('formato_presentacion', 'informes_at1', null, 1.0);
         } elseif (preg_match('/(?:(?:mostrarl[oa]s?|verl[oa]s?|ponl[oa]s?|p[aá]sal[oa]s?|d[aá]mel[oa]s?|cambial[oa]s?\s+a|en)\s+tabla|tabla\s+(?:resumen|agrupada)|en\s+resumen|^tabla$)/iu', $clean)) {
             $entities->set('formato_presentacion', 'tabla', null, 1.0);
-        } elseif (preg_match('/(?:(?:en|hacer|ver)\s+gr[aá]fic[ao]|gr[aá]fic[ao]\s+estad[ií]stico|^gr[aá]fic[ao]$)/iu', $clean)) {
+        } elseif (preg_match('/(?:(?:mostrar(?:los)?|ver(?:los)?|hacer|en|generar|sacar|dame|presentar)\s+)?gr[aá]fic[ao]s?(?:\s+estad[ií]stic[ao]s?)?|^gr[aá]fic[ao]s?$/iu', $clean)) {
             $entities->set('formato_presentacion', 'grafico', null, 1.0);
         }
 

@@ -45,13 +45,13 @@ class ContextResolver
             $formatoPresentacion = $finalEntities->getValue('formato_presentacion');
 
             if ($context->previousIntent) {
-                if ($formatoPresentacion === 'tabla') {
-                    // Cambio a tabla resumen: si venía de informes_at1 o morbilidad, va a morbilidad
+                if ($formatoPresentacion === 'tabla' || $formatoPresentacion === 'grafico') {
+                    // Cambio a tabla resumen o gráfico interactivo
                     $resolvedIntent = in_array($context->previousIntent, [IntentType::CONSULTAR_INFORMES_AT1, IntentType::CONSULTAR_MORBILIDAD])
                         ? IntentType::CONSULTAR_MORBILIDAD
                         : $context->previousIntent;
                     $resolvedConfidence = 0.95;
-                    $resolvedReason = "Continuación de hilo: cambio de formato a tabla resumen sobre {$context->previousIntent->value}";
+                    $resolvedReason = "Continuación de hilo: presentación en {$formatoPresentacion} sobre {$context->previousIntent->value}";
                     $contextUsed = true;
                 } elseif ($formatoPresentacion === 'informes_at1') {
                     $resolvedIntent = IntentType::CONSULTAR_INFORMES_AT1;

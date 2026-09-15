@@ -280,8 +280,11 @@ class SemanticQueryExecutor
         $queryArr = ['type' => $type];
         
         $diags = !empty($query->patologias) ? $query->patologias : (!empty($query->patologia) ? [$query->patologia] : []);
-        if ($diagnostico) $queryArr['diagnostico'] = $diagnostico;
-        elseif (!empty($diags)) $queryArr['diagnostico'] = implode(',', $diags);
+        if (!empty($diags)) {
+            $queryArr['diagnostico'] = implode(',', $diags);
+        } elseif ($diagnostico) {
+            $queryArr['diagnostico'] = preg_replace('/\s+y\s+/iu', ',', $diagnostico);
+        }
 
         if ($query->ano) $queryArr['ano'] = $query->ano;
         
@@ -358,11 +361,76 @@ class SemanticQueryExecutor
         $tituloMedico = !empty($medicos) ? " de " . implode(', ', $medicos) : "";
         $tituloMeses = !empty($mesesFiltro) ? " (" . implode(', ', array_map('ucfirst', array_map('strtolower', $mesesFiltro))) . ")" : "";
         $subtituloTipo = $porEdad ? "Desglosados por Rangos de Edad" : "Desglosados por Mes";
-        $md = "### **⚡ Casos de " . mb_strtoupper($displayName) . "{$tituloMedico} {$subtituloTipo} {$tituloMeses} (Año: {$ano})**\n\n";
+
+        $chartCategories = [];
+        $chartDataTotal = [];
+        $chartDataMujeres = [];
+        $chartDataHombres = [];
+        $totG = 0;
+        $mujG = 0;
+        $homG = 0;
+
+        foreach ($mesesOrden as $m) {
+            if (!isset($rowsKeyed[$m])) continue;
+            $r = $rowsKeyed[$m];
+            $chartCategories[] = ucfirst(strtolower(substr($m, 0, 3)));
+            $totVal = (int)$r->total;
+            $mujVal = (int)$r->mujeres;
+            $homVal = (int)$r->hombres;
+
+            $chartDataTotal[] = $totVal;
+            $chartDataMujeres[] = $mujVal;
+            $chartDataHombres[] = $homVal;
+
+            $totG += $totVal;
+            $mujG += $mujVal;
+            $homG += $homVal;
+        }
+
+        $chartsMd = "";
+        if (!empty($chartCategories)) {
+            $chartBarConfig = json_encode([
+                'id' => 'chart_patologia_' . rand(100, 999),
+                'type' => 'bar',
+                'title' => "Evolución Mensual de {$displayName} ({$ano})",
+                'categories' => $chartCategories,
+                'series' => [
+                    ['name' => 'Total Casos', 'data' => $chartDataTotal],
+                    ['name' => 'Mujeres (M)', 'data' => $chartDataMujeres],
+                    ['name' => 'Hombres (H)', 'data' => $chartDataHombres],
+                ],
+                'colors' => ['#3b82f6', '#ec4899', '#06b6d4']
+            ], JSON_UNESCAPED_UNICODE);
+
+            $chartsMd .= "[APEX_CHART: {$chartBarConfig}]\n\n";
+
+            if (($mujG + $homG) > 0) {
+                $chartDonutConfig = json_encode([
+                    'id' => 'chart_donut_' . rand(100, 999),
+                    'type' => 'donut',
+                    'title' => "Distribución por Sexo ({$displayName} {$ano})",
+                    'labels' => ['Mujeres (M)', 'Hombres (H)'],
+                    'series' => [$mujG, $homG],
+                    'colors' => ['#ec4899', '#06b6d4']
+                ], JSON_UNESCAPED_UNICODE);
+
+                $chartsMd .= "[APEX_CHART: {$chartDonutConfig}]\n\n";
+            }
+        }
+
+        $esGrafico = ($query->formato === 'grafico');
+        $encabezado = $esGrafico
+            ? "### 📊 **Gráficos Estadísticos y Tendencia de " . mb_strtoupper($displayName) . "{$tituloMedico} ({$ano})**\n\n"
+            : "### **⚡ Casos de " . mb_strtoupper($displayName) . "{$tituloMedico} {$subtituloTipo} {$tituloMeses} (Año: {$ano})**\n\n";
+
+        $mdTabla = $encabezado;
+        if ($esGrafico) {
+            $mdTabla .= $chartsMd;
+        }
 
         if ($porEdad) {
-            $md .= "| Mes | Total | < 1 Mes | 1-11 Meses | 1-4 Años | 5-14 Años | 15-49 Años | 50+ Años | Nuevos (N) | Subsecuentes (S) |\n";
-            $md .= "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n";
+            $mdTabla .= "| Mes | Total | < 1 Mes | 1-11 Meses | 1-4 Años | 5-14 Años | 15-49 Años | 50+ Años | Nuevos (N) | Subsecuentes (S) |\n";
+            $mdTabla .= "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n";
 
             $totG = 0; $m1G = 0; $m11G = 0; $a4G = 0; $a14G = 0; $a49G = 0; $a50G = 0; $nueG = 0; $subG = 0;
             foreach ($mesesOrden as $m) {
@@ -381,14 +449,14 @@ class SemanticQueryExecutor
 
                 $totG += $tot; $m1G += $m1; $m11G += $m11; $a4G += $a4; $a14G += $a14; $a49G += $a49; $a50G += $a50; $nueG += $nue; $subG += $sub;
 
-                $md .= "| 📅 **{$mesNom}** | **`" . number_format($tot) . "`** | `" . number_format($m1) . "` | `" . number_format($m11) . "` | `" . number_format($a4) . "` | `" . number_format($a14) . "` | `" . number_format($a49) . "` | `" . number_format($a50) . "` | `" . number_format($nue) . "` | `" . number_format($sub) . "` |\n";
+                $mdTabla .= "| 📅 **{$mesNom}** | **`" . number_format($tot) . "`** | `" . number_format($m1) . "` | `" . number_format($m11) . "` | `" . number_format($a4) . "` | `" . number_format($a14) . "` | `" . number_format($a49) . "` | `" . number_format($a50) . "` | `" . number_format($nue) . "` | `" . number_format($sub) . "` |\n";
             }
 
-            $md .= "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n";
-            $md .= "| 🏆 **TOTAL CONSULTADO** | **`" . number_format($totG) . "`** | **`" . number_format($m1G) . "`** | **`" . number_format($m11G) . "`** | **`" . number_format($a4G) . "`** | **`" . number_format($a14G) . "`** | **`" . number_format($a49G) . "`** | **`" . number_format($a50G) . "`** | **`" . number_format($nueG) . "`** | **`" . number_format($subG) . "`** |\n\n";
+            $mdTabla .= "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n";
+            $mdTabla .= "| 🏆 **TOTAL CONSULTADO** | **`" . number_format($totG) . "`** | **`" . number_format($m1G) . "`** | **`" . number_format($m11G) . "`** | **`" . number_format($a4G) . "`** | **`" . number_format($a14G) . "`** | **`" . number_format($a49G) . "`** | **`" . number_format($a50G) . "`** | **`" . number_format($nueG) . "`** | **`" . number_format($subG) . "`** |\n\n";
         } else {
-            $md .= "| Mes | Total Casos | Mujeres (M) | Hombres (H) | Pacientes Nuevos (N) | Subsecuentes (S) |\n";
-            $md .= "| :--- | :---: | :---: | :---: | :---: | :---: |\n";
+            $mdTabla .= "| Mes | Total Casos | Mujeres (M) | Hombres (H) | Pacientes Nuevos (N) | Subsecuentes (S) |\n";
+            $mdTabla .= "| :--- | :---: | :---: | :---: | :---: | :---: |\n";
 
             $totG = 0; $mujG = 0; $homG = 0; $nueG = 0; $subG = 0;
 
@@ -404,21 +472,31 @@ class SemanticQueryExecutor
 
                 $totG += $tot; $mujG += $muj; $homG += $hom; $nueG += $nue; $subG += $sub;
 
-                $md .= "| 📅 **{$mesNom}** | **`" . number_format($tot) . "`** | `" . number_format($muj) . "` | `" . number_format($hom) . "` | `" . number_format($nue) . "` | `" . number_format($sub) . "` |\n";
+                $mdTabla .= "| 📅 **{$mesNom}** | **`" . number_format($tot) . "`** | `" . number_format($muj) . "` | `" . number_format($hom) . "` | `" . number_format($nue) . "` | `" . number_format($sub) . "` |\n";
             }
 
-            $md .= "| :--- | :--- | :--- | :--- | :--- | :--- |\n";
-            $md .= "| 🏆 **TOTAL CONSULTADO** | **`" . number_format($totG) . "`** | **`" . number_format($mujG) . "`** | **`" . number_format($homG) . "`** | **`" . number_format($nueG) . "`** | **`" . number_format($subG) . "`** |\n\n";
+            $mdTabla .= "| :--- | :--- | :--- | :--- | :--- | :--- |\n";
+            $mdTabla .= "| 🏆 **TOTAL CONSULTADO** | **`" . number_format($totG) . "`** | **`" . number_format($mujG) . "`** | **`" . number_format($homG) . "`** | **`" . number_format($nueG) . "`** | **`" . number_format($subG) . "`** |\n\n";
         }
 
-        // Tarjeta de Descarga Excel filtrada exactamente
-        $excelUrl = $this->buildExcelUrl('diagnosticos', $query, $displayName);
+        if (!$esGrafico) {
+            $mdTabla .= $chartsMd;
+        }
+
+        $md = $mdTabla;
+
+        // Tarjetas de Descarga Excel: 1. Tabla Resumen Mostrada | 2. Registros Individuales Oficiales AT-1
         $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $displayName));
         $fileNom = !empty($medicos) ? '_' . preg_replace('/[^a-zA-Z0-9]/', '_', strtolower(trim(str_replace(['DR.', 'DRA.'], '', implode('_', $medicos))))) : '';
-        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}{$fileNom}_por_mes_{$ano}.xlsx]\n\n";
+
+        $excelResumenUrl = $this->buildExcelUrl('resumen_patologia', $query, $displayName);
+        $md .= "[EXCEL_DOWNLOAD|{$excelResumenUrl}|resumen_mensual_{$fileSlug}{$fileNom}_{$ano}.xlsx]\n\n";
+
+        $excelAt1Url = $this->buildExcelUrl('diagnosticos', $query, $displayName);
+        $md .= "[EXCEL_DOWNLOAD|{$excelAt1Url}|informes_at1_{$fileSlug}{$fileNom}_{$ano}.xlsx]\n\n";
 
         $md .= "[SUGGESTIONS: ¿Cuáles son las colonias con más casos? | Ver casos en menores de 5 años | ¿Qué médicos atendieron más casos? | Descargar tabla en Excel]";
-        $md .= "\n\n> 💡 *Consulta multidimensional ejecutada de forma segura por Laravel (100% filtros cruzados).*";
+        $md .= "\n\n> 💡 *Consulta multidimensional ejecutada de forma segura por Laravel (100% filtros cruzados con gráficos interactivos).*";
 
         return [
             'success' => true,
@@ -495,13 +573,33 @@ class SemanticQueryExecutor
 
         $md .= "👥 **Demografía de Pacientes:** 👩 Mujeres: `" . number_format($mujeres) . "` ({$pMuj}%) | 👨 Hombres: `" . number_format($hombres) . "` ({$pHom}%)\n\n";
 
+        $esGrafico = ($query->formato === 'grafico');
+        $chartConfig = [
+            'id' => 'chart_dengue_' . uniqid(),
+            'type' => 'donut',
+            'title' => 'Distribución Clínica de Dengue (' . $periodoStr . ')',
+            'labels' => ['Dengue Sin Signos (DSSA)', 'Dengue Con Signos (DCSA)', 'Dengue Grave (DG)'],
+            'series' => [$dssa, $dcsa, $dg],
+            'colors' => ['#198754', '#ffc107', '#dc3545']
+        ];
+        $chartsMd = "\n[APEX_CHART: " . json_encode($chartConfig, JSON_UNESCAPED_UNICODE) . "]\n\n";
+
+        if ($esGrafico) {
+            $md = "### **📊 Gráfica Clínica de Dengue (DSSA, DCSA, DG) ({$periodoStr})**\n\n" . $chartsMd . $md;
+        } else {
+            $md .= $chartsMd;
+        }
+
         $anoParam = "&ano={$ano}";
         $mesParam = $mes ? "&mes=" . urlencode($mes) : "";
-        $excelUrl = "/ai/export/excel?patologia=DENGUE{$anoParam}{$mesParam}";
-        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|reporte_dengue_consolidado.xlsx]\n\n";
+        $excelResumenUrl = "/ai/export/excel?type=resumen_patologia&diagnostico=DENGUE{$anoParam}{$mesParam}";
+        $md .= "[EXCEL_DOWNLOAD|{$excelResumenUrl}|resumen_dengue_consolidado.xlsx]\n\n";
+
+        $excelAt1Url = "/ai/export/excel?type=diagnosticos&diagnostico=DENGUE{$anoParam}{$mesParam}";
+        $md .= "[EXCEL_DOWNLOAD|{$excelAt1Url}|informes_at1_dengue_{$ano}.xlsx]\n\n";
 
         $md .= "[SUGGESTIONS: Ver solo Dengue Grave | Ver Dengue con Signos de Alarma | Ver dengue por colonia | Ver casos por médico | Descargar registros en Excel]";
-        $md .= "\n\n> 💡 *Continuación de hilo mantenida con 100% de coherencia clínica.*";
+        $md .= "\n\n> 💡 *Continuación de hilo mantenida con 100% de coherencia clínica y gráficos interactivos.*";
 
         return [
             'success' => true,
@@ -572,15 +670,46 @@ class SemanticQueryExecutor
         $md .= "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: |\n";
         $md .= "| 🏆 | **TOTAL GENERAL** | **" . count($results) . " Médicos Activos** | **`" . number_format($totG) . "`** | **`" . number_format($mujG) . "`** | **`" . number_format($homG) . "`** | **`" . number_format($nueG) . "`** | **`" . number_format($subG) . "`** |\n\n";
 
+        $esGrafico = ($query->formato === 'grafico');
+        $chartDoctors = [];
+        $chartTotals = [];
+        foreach ($results->take(10) as $r) {
+            $nomParts = explode(' ', trim($r->medico ?? ''));
+            $shortNom = count($nomParts) >= 2 ? ($nomParts[0] . ' ' . $nomParts[1]) : ($r->medico ?? '');
+            $chartDoctors[] = $shortNom;
+            $chartTotals[] = (int)$r->total;
+        }
+
+        $chartsMd = "";
+        if (!empty($chartDoctors)) {
+            $chartConfig = [
+                'id' => 'chart_medicos_' . uniqid(),
+                'type' => 'bar',
+                'title' => 'Top Médicos con más Casos de ' . $displayName . " ({$periodoStr})",
+                'categories' => $chartDoctors,
+                'series' => [
+                    ['name' => 'Total Casos', 'data' => $chartTotals]
+                ],
+                'colors' => ['#6f42c1']
+            ];
+            $chartsMd = "\n[APEX_CHART: " . json_encode($chartConfig, JSON_UNESCAPED_UNICODE) . "]\n\n";
+        }
+
+        if ($esGrafico && $chartsMd) {
+            $md = $chartsMd . $md;
+        } elseif ($chartsMd) {
+            $md .= $chartsMd;
+        }
+
         $anoParam = "&ano={$ano}";
         $mesParam = $mes ? "&mes=" . urlencode($mes) : "";
-        $diagParam = urlencode($displayName);
-        $excelUrl = "/ai/export/excel?type=atenciones&diagnostico={$diagParam}{$anoParam}{$mesParam}";
         $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $displayName));
-        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}_por_medico_{$ano}.xlsx]\n\n";
+
+        $excelAt1Url = $this->buildExcelUrl('diagnosticos', $query, $displayName);
+        $md .= "[EXCEL_DOWNLOAD|{$excelAt1Url}|informes_at1_{$fileSlug}_por_medico_{$ano}.xlsx]\n\n";
 
         $md .= "[SUGGESTIONS: ¿Cuáles son los resfriados comunes por mes? | Ver casos en menores de 5 años | Ver informe de Hora Médico de mayo | Descargar lista en Excel]";
-        $md .= "\n\n> 💡 *Desglose individual por profesional servido con 100% de exactitud médica.*";
+        $md .= "\n\n> 💡 *Desglose individual por profesional servido con 100% de exactitud médica y gráficos interactivos.*";
 
         return [
             'success' => true,
@@ -809,11 +938,52 @@ class SemanticQueryExecutor
             }
         }
 
-        $excelUrl = $this->buildExcelUrl('diagnosticos', $query, $displayName);
+        $esGrafico = ($query->formato === 'grafico');
+        $chartCategories = [];
+        $chartSeriesTotal = [];
+        $chartSeriesNuevos = [];
+        $chartSeriesSubs = [];
+
+        foreach ($semanas as $s) {
+            $chartCategories[] = "SE {$s}";
+            $row = $rowsKeyed[$s] ?? null;
+            $chartSeriesTotal[] = $row ? (int)$row->total : 0;
+            $chartSeriesNuevos[] = $row ? (int)$row->nuevos : 0;
+            $chartSeriesSubs[] = $row ? (int)$row->subsiguientes : 0;
+        }
+
+        $chartsMd = "";
+        if ($totG > 0) {
+            $chartConfig = [
+                'id' => 'chart_semana_' . uniqid(),
+                'type' => 'bar',
+                'title' => 'Curva Epidemiológica Semanal - ' . $displayName . " ({$ano})",
+                'categories' => $chartCategories,
+                'series' => [
+                    ['name' => 'Total Casos', 'data' => $chartSeriesTotal],
+                    ['name' => 'Casos Nuevos (N)', 'data' => $chartSeriesNuevos],
+                    ['name' => 'Subsecuentes (S)', 'data' => $chartSeriesSubs]
+                ],
+                'colors' => ['#0d6efd', '#198754', '#0dcaf0']
+            ];
+            $chartsMd = "\n[APEX_CHART: " . json_encode($chartConfig, JSON_UNESCAPED_UNICODE) . "]\n\n";
+        }
+
+        if ($esGrafico && $chartsMd) {
+            $md = $chartsMd . $md;
+        } elseif ($chartsMd) {
+            $md .= $chartsMd;
+        }
+
         $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $displayName));
-        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}_semanas_{$ano}.xlsx]\n\n";
+        $excelResumenUrl = $this->buildExcelUrl('resumen_semanal', $query, $displayName);
+        $md .= "[EXCEL_DOWNLOAD|{$excelResumenUrl}|resumen_semanal_{$fileSlug}_{$ano}.xlsx]\n\n";
+
+        $excelAt1Url = $this->buildExcelUrl('diagnosticos', $query, $displayName);
+        $md .= "[EXCEL_DOWNLOAD|{$excelAt1Url}|informes_at1_{$fileSlug}_semanas_{$ano}.xlsx]\n\n";
+
         $md .= "[SUGGESTIONS: Registros individuales de {$displayName} en estas semanas | Casos de {$displayName} en menores de 5 años por mes | Comparar con año anterior | Descargar tabla en Excel]";
-        $md .= "\n\n> 💡 *Consulta ejecutada con mapeo diagnóstico exhaustivo (posiciones 1 a 7), procedencia comunitaria y condición clínica exacta (Nuevos vs Subsiguientes).*";
+        $md .= "\n\n> 💡 *Consulta ejecutada con mapeo diagnóstico exhaustivo (posiciones 1 a 7), gráficos interactivos y condición clínica exacta (Nuevos vs Subsiguientes).*";
 
         return [
             'success' => true,
@@ -922,13 +1092,58 @@ class SemanticQueryExecutor
 
         $md .= "👥 **Distribución por Sexo:** 👩 Niñas / Mujeres: `" . number_format($mujG) . "` | 👦 Niños / Hombres: `" . number_format($homG) . "`\n\n";
 
-        $excelUrl = $this->buildExcelUrl('diagnosticos', $query, $displayName);
+        $esGrafico = ($query->formato === 'grafico');
+        $chartCategories = [];
+        $chartSeriesTotal = [];
+        $chartSeriesM1 = [];
+        $chartSeriesM11 = [];
+        $chartSeriesA4 = [];
+
+        foreach ($mesesOrden as $m) {
+            if (!isset($rowsKeyed[$m])) continue;
+            $r = $rowsKeyed[$m];
+            $chartCategories[] = ucfirst(strtolower(substr($m, 0, 3)));
+            $chartSeriesTotal[] = (int)$r->total;
+            $chartSeriesM1[] = (int)($r->menores_1_mes ?? 0);
+            $chartSeriesM11[] = (int)($r->de_1_a_11_meses ?? 0);
+            $chartSeriesA4[] = (int)($r->de_1_a_4_anos ?? 0);
+        }
+
+        $chartsMd = "";
+        if ($totG > 0) {
+            $chartConfig = [
+                'id' => 'chart_grupo_edad_' . uniqid(),
+                'type' => 'bar',
+                'title' => 'Distribución Mensual: ' . $displayName . " en " . $grupoNombre . " ({$ano})",
+                'categories' => $chartCategories,
+                'series' => [
+                    ['name' => 'Total Casos', 'data' => $chartSeriesTotal],
+                    ['name' => '< 1 Mes', 'data' => $chartSeriesM1],
+                    ['name' => '1 a 11 Meses', 'data' => $chartSeriesM11],
+                    ['name' => '1 a 4 Años', 'data' => $chartSeriesA4],
+                ],
+                'colors' => ['#0d6efd', '#20c997', '#fd7e14', '#e83e8c']
+            ];
+            $chartsMd = "\n[APEX_CHART: " . json_encode($chartConfig, JSON_UNESCAPED_UNICODE) . "]\n\n";
+        }
+
+        if ($esGrafico && $chartsMd) {
+            $md = $chartsMd . $md;
+        } elseif ($chartsMd) {
+            $md .= $chartsMd;
+        }
+
         $fileSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '_', $displayName));
         $fileNom = !empty($medico) ? '_' . preg_replace('/[^a-zA-Z0-9]/', '_', strtolower(trim(str_replace(['DR.', 'DRA.'], '', $medico)))) : '';
-        $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|casos_{$fileSlug}{$fileNom}_{$grupoEdad}_{$ano}.xlsx]\n\n";
+
+        $excelResumenUrl = $this->buildExcelUrl('resumen_patologia', $query, $displayName);
+        $md .= "[EXCEL_DOWNLOAD|{$excelResumenUrl}|resumen_etario_{$fileSlug}{$fileNom}_{$ano}.xlsx]\n\n";
+
+        $excelAt1Url = $this->buildExcelUrl('diagnosticos', $query, $displayName);
+        $md .= "[EXCEL_DOWNLOAD|{$excelAt1Url}|informes_at1_{$fileSlug}{$fileNom}_{$grupoEdad}_{$ano}.xlsx]\n\n";
 
         $md .= "[SUGGESTIONS: ¿Cuáles son las diarreas en mayores de 5 años? | Ver diarreas de la semana 32 | ¿Qué médicos atendieron más casos pediátricos? | Descargar reporte en Excel]";
-        $md .= "\n\n> 💡 *Consulta filtrada por grupo etario oficial SESAL y condiciones clínicas asociadas.*";
+        $md .= "\n\n> 💡 *Consulta filtrada por grupo etario oficial SESAL, gráficos interactivos y condiciones clínicas asociadas.*";
 
         return [
             'success' => true,
