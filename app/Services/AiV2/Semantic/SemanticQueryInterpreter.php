@@ -328,15 +328,17 @@ class SemanticQueryInterpreter
             }
         }
 
-        // 2. Si no hubo coincidencia exacta, buscar similitud fonética/ortográfica (ej: "neumnias" -> 87.5% similar a "neumonia")
+        // 2. Si no hubo coincidencia exacta, buscar similitud fonética/ortográfica
+        $stopWords = ['hasta', 'desde', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre', 'meses', 'rango', 'tabla', 'todas', 'todos', 'total', 'sobre', 'estas', 'estos', 'entre', 'donde', 'quien', 'quienes', 'atencion', 'atenciones', 'consulta', 'consultas', 'medico', 'medicos', 'doctor', 'doctores', 'quiero', 'cuanto', 'cuantos', 'cuantas', 'mostrar', 'grafico', 'graficos'];
+
         if (!$patologiaEncontrada) {
             $palabras = preg_split('/[^\p{L}\p{N}]+/u', $clean);
             foreach ($palabras as $p) {
-                if (mb_strlen($p) < 4) continue;
+                if (mb_strlen($p) < 5 || in_array($p, $stopWords)) continue;
                 foreach ($formasCanonicas as $canonica => $info) {
                     similar_text($p, $canonica, $pct);
                     $dist = levenshtein($p, $canonica);
-                    if ($dist <= 2 || $pct >= 75.0) {
+                    if ($pct >= 80.0 || ($dist <= 2 && mb_strlen($canonica) >= 6)) {
                         $patologiaEncontrada = $info;
                         break 2;
                     }
@@ -400,18 +402,19 @@ class SemanticQueryInterpreter
                 return $query;
             }
 
-            // 4. Desglose de patología en un MES ESPECÍFICO (ej: "diarreas del mes de julio 2026", "diarreas en mayo")
-            if (!empty($query->mes) && !$esPorMes) {
-                $query->intencion = 'patologia_en_mes';
-                $query->explicacion = "Casos de {$patologiaEncontrada[0]} en el mes de {$query->mes} {$query->ano}";
+            // 4. Desglose de patología por RANGO DE MESES o por cada mes (evolución)
+            $tieneRangoMeses = !empty($query->meses) && count($query->meses) > 1;
+            if ($tieneRangoMeses || $esPorMes) {
+                $query->intencion = 'patologia_por_mes';
+                $query->explicacion = "Evolución de {$patologiaEncontrada[0]}" . ($tieneRangoMeses ? " en el rango de meses solicitado" : " mensual") . " en el año {$query->ano}";
                 $query->confianza = 1.0;
                 return $query;
             }
 
-            // 5. Desglose de patología por cada mes (evolución anual / mensual)
-            if ($esPorMes) {
-                $query->intencion = 'patologia_por_mes';
-                $query->explicacion = "Evolución mensual de {$patologiaEncontrada[0]} en el año {$query->ano}";
+            // 5. Desglose de patología en un ÚNICO MES ESPECÍFICO (ej: "diarreas del mes de julio 2026", "diarreas en mayo")
+            if (!empty($query->mes) && !$esPorMes && !$tieneRangoMeses) {
+                $query->intencion = 'patologia_en_mes';
+                $query->explicacion = "Casos de {$patologiaEncontrada[0]} en el mes de {$query->mes} {$query->ano}";
                 $query->confianza = 1.0;
                 return $query;
             }
@@ -469,11 +472,9 @@ class SemanticQueryInterpreter
             return $query;
         }
 
-        // D. Detección de Total General de Atenciones por Mes (ej: "QUIERO LAS ATENCIONES POR MES DEL 2026", "atenciones de julio 2026")
-        if (preg_match('/(?:atenciones|consultas|pacientes\s+atendidos|total\s+de\s+atenciones)\s+(?:por\s+mes|por\s+cada\s+mes|cada\s+mes|mensuales?|en\s+el\s+a[ñn]o|del\s+a[ñn]o|\s*(?:del?\s+)?(202[0-9]))/iu', $clean) ||
-            preg_match('/^(?:quiero\s+(?:las\s+)?)?atenciones(?:\s+m[eé]dicas)?(?:\s+por\s+mes)?(?:\s+(?:del?\s+)?(202[0-9]))?[\s\.,?!]*$/iu', $clean) ||
-            preg_match('/(?:cu[aá]ntas?\s+(?:atenciones|consultas)\s+(?:m[eé]dicas\s+)?(?:se\s+han\s+registrado|hubo|hay))/iu', $clean) ||
-            (!empty($query->mes) && preg_match('/(?:atenciones|consultas)/iu', $clean))) {
+        // D. Detección de Total General de Atenciones por Mes o Rango de Meses (ej: "QUIERO LAS ATENCIONES DE ENERO A JUNIO 2026 EN UNA TABLA", "atenciones por mes del 2026", "atenciones de julio 2026")
+        if (preg_match('/(?:atenciones|consultas|pacientes\s+atendidos|total\s+de\s+atenciones)/iu', $clean) ||
+            (!empty($query->meses) || !empty($query->mes))) {
             
             if (preg_match('/\b(202[0-9])\b/', $clean, $ym)) {
                 $query->ano = (int)$ym[1];
@@ -481,12 +482,14 @@ class SemanticQueryInterpreter
                 $query->ano = $prevYear ?: (int)date('Y');
             }
 
-            if (!empty($query->mes) && !$esPorMes) {
+            $tieneRangoMeses = !empty($query->meses) && count($query->meses) > 1;
+
+            if ($tieneRangoMeses || $esPorMes || empty($query->mes)) {
+                $query->intencion = 'atenciones_por_mes';
+                $query->explicacion = "Total general de atenciones médicas" . ($tieneRangoMeses ? " en el rango de meses solicitado" : " por mes") . " en el año {$query->ano}";
+            } else {
                 $query->intencion = 'atenciones_en_mes';
                 $query->explicacion = "Total de atenciones médicas en {$query->mes} {$query->ano}";
-            } else {
-                $query->intencion = 'atenciones_por_mes';
-                $query->explicacion = "Total general de atenciones médicas por mes en el año {$query->ano}";
             }
 
             $query->confianza = 1.0;
