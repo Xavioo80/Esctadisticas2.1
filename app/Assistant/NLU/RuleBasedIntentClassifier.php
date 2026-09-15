@@ -78,10 +78,38 @@ class RuleBasedIntentClassifier implements IntentClassifierInterface
             return new IntentResult(IntentType::CONSULTAR_PACIENTE, 0.90, 'Búsqueda de expediente o paciente', 'RuleBased');
         }
 
-        // 10. Si es una continuación temporal corta ("¿y en abril?", "solo el mes de julio")
-        if (preg_match('/^[¿¡]?(?:ahora\s+(?:en|para)|y\s+(?:en|para)|en|para|qu[eé]\s+tal\s+(?:en|para)|y|pero\s+en|solo\s+(?:el\s+)?(?:mes\s+de\s+)?|[uú]nicamente\s+(?:el\s+)?(?:mes\s+de\s+)?|del\s+mes\s+de\s+)?\s*(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)(?:\s+(?:del?\s+)?202[0-9])?[\s\.,?!¿¡]*$/iu', $clean)) {
-            // Se clasifica preliminarmente como ACLARAR o HEREDAR según contexto en el ContextResolver
-            return new IntentResult(IntentType::ACLARAR, 0.85, 'Modificador temporal relativo (requiere contexto selectivo)', 'RuleBased');
+        // 10. Continuación de hilo conversacional (modificador de formato, desglose, anáforas o tiempo relativo)
+        // Ejemplo: "mostrarlos en tabla", "en tabla", "en gráfica", "por médico", "¿y en abril?"
+        $esFormatoTabla = preg_match('/(?:(?:mostrarl[oa]s?|verl[oa]s?|ponl[oa]s?|p[aá]sal[oa]s?|d[aá]mel[oa]s?|cambial[oa]s?\s+a|en)\s+tabla|tabla\s+(?:resumen|agrupada)|en\s+resumen|^tabla$)/iu', $clean);
+        $esFormatoAt1 = preg_match('/(?:individual(?:es)?|detalle|registros\s+individuales|lista\s+individual|informes?\s*at-?1|tabla\s+at-?1)/iu', $clean);
+        $esFormatoGrafico = preg_match('/(?:(?:en|hacer|ver)\s+gr[aá]fic[ao]|gr[aá]fic[ao]\s+estad[ií]stico|^gr[aá]fic[ao]$)/iu', $clean);
+        $esAnaforaSeguimiento = preg_match('/^(?:mostrarl[oa]s?|verl[oa]s?|ponl[oa]s?|d[aá]mel[oa]s?|de\s+(?:es[oa]s?|ell[oa]s)|(?:ahora\s+)?(?:por|seg[uú]n)\s+(?:m[eé]dicos?|edades?|grupos?\s+de\s+edad|sexos?|colonias?))/iu', $clean);
+        $esModificadorTemporal = preg_match('/^[¿¡]?(?:ahora\s+(?:en|para)|y\s+(?:en|para)|en|para|qu[eé]\s+tal\s+(?:en|para)|y|pero\s+en|solo\s+(?:el\s+)?(?:mes\s+de\s+)?|[uú]nicamente\s+(?:el\s+)?(?:mes\s+de\s+)?|del\s+mes\s+de\s+)?\s*(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)(?:\s+(?:del?\s+)?202[0-9])?[\s\.,?!¿¡]*$/iu', $clean);
+
+        if ($context && $context->previousIntent) {
+            if ($esFormatoTabla) {
+                $intentRes = in_array($context->previousIntent, [IntentType::CONSULTAR_INFORMES_AT1, IntentType::CONSULTAR_MORBILIDAD])
+                    ? IntentType::CONSULTAR_MORBILIDAD
+                    : $context->previousIntent;
+                return new IntentResult($intentRes, 0.95, 'Continuación de hilo: cambio de formato a tabla resumen', 'RuleBased');
+            }
+
+            if ($esFormatoAt1) {
+                return new IntentResult(IntentType::CONSULTAR_INFORMES_AT1, 0.95, 'Continuación de hilo: cambio de formato a registros individuales AT-1', 'RuleBased');
+            }
+
+            if ($esFormatoGrafico || $esAnaforaSeguimiento || $esModificadorTemporal) {
+                return new IntentResult(
+                    $context->previousIntent,
+                    0.92,
+                    "Continuación de hilo conversacional heredando {$context->previousIntent->value}",
+                    'RuleBased'
+                );
+            }
+        } else {
+            if ($esFormatoTabla || $esFormatoAt1 || $esFormatoGrafico || $esAnaforaSeguimiento || $esModificadorTemporal) {
+                return new IntentResult(IntentType::ACLARAR, 0.85, 'Modificador de formato o seguimiento que requiere contexto de sesión', 'RuleBased');
+            }
         }
 
         return new IntentResult(IntentType::DESCONOCIDO, 0.30, 'No se encontró patrón de reglas coincidente', 'RuleBased');

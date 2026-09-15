@@ -204,7 +204,21 @@ class AssistantService
         if (in_array($routing->intent, [IntentType::CONSULTAR_MORBILIDAD, IntentType::CONSULTAR_INFORMES_AT1])) {
             $sq = $this->buildSemanticQuery($routing, $entities);
 
-            if ($routing->intent === IntentType::CONSULTAR_INFORMES_AT1 || $entities->getValue('formato_presentacion') === 'informes_at1') {
+            $formato = $entities->getValue('formato_presentacion');
+
+            if ($formato === 'tabla') {
+                if ($sq->semana !== null) {
+                    $sq->intencion = 'patologia_por_semana';
+                } elseif ($sq->grupo_edad !== null && count($sq->meses) === 1) {
+                    $sq->intencion = 'patologia_en_mes';
+                } elseif ($sq->grupo_edad !== null) {
+                    $sq->intencion = 'patologia_por_grupo_edad';
+                } elseif (count($sq->meses) === 1) {
+                    $sq->intencion = 'patologia_en_mes';
+                } else {
+                    $sq->intencion = 'patologia_por_mes';
+                }
+            } elseif ($routing->intent === IntentType::CONSULTAR_INFORMES_AT1 || $formato === 'informes_at1') {
                 $sq->intencion = 'patologia_registros_individuales';
             } elseif ($sq->semana !== null) {
                 $sq->intencion = 'patologia_por_semana';

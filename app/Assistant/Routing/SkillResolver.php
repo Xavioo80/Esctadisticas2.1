@@ -28,7 +28,7 @@ class SkillResolver
                             ? 'semantic_patologia_por_grupo_edad' 
                             : ($mesesCount === 1 ? 'semantic_patologia_en_mes' : 'semantic_patologia_por_mes'))),
                 'required_entities' => ['diagnostico'],
-                'missing_entities' => !$entities->has('diagnostico') ? ['diagnostico'] : []
+                'missing_entities' => (!$entities->has('diagnostico') && !$entities->has('diagnosticos')) ? ['diagnostico'] : []
             ],
 
             IntentType::CONSULTAR_RENDIMIENTO => [

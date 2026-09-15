@@ -158,6 +158,9 @@ class EntityExtractor implements EntityExtractorInterface
                 if (!empty($trained['formato'])) {
                     $entities->set('formato_presentacion', $trained['formato'], null, 1.0);
                 }
+                if (!empty($trained['referencia_anterior']) || !empty($trained['es_seguimiento_hilo'])) {
+                    $entities->set('referencia_anterior', true, null, 1.0);
+                }
                 return $entities;
             }
         } catch (\Throwable $e) {}
@@ -292,13 +295,25 @@ class EntityExtractor implements EntityExtractorInterface
             $entities->set('expediente', trim($mExp[1]), $mExp[0], 1.0);
         }
 
-        // 9. Normalización de Modo de Presentación (Individual AT-1 vs Agregado vs Excel)
-        if (preg_match('/(?:individual(?:es)?|detalle|registros|lista|informes?\s*at-?1|tabla\s+at-?1)/iu', $clean)) {
+        // 9. Normalización de Modo de Presentación (Individual AT-1 vs Tabla Resumen vs Gráfico vs Excel)
+        if (preg_match('/(?:individual(?:es)?|detalle|registros\s+individuales|lista\s+individual|informes?\s*at-?1|tabla\s+at-?1)/iu', $clean)) {
             $entities->set('formato_presentacion', 'informes_at1', null, 1.0);
+        } elseif (preg_match('/(?:(?:mostrarl[oa]s?|verl[oa]s?|ponl[oa]s?|p[aá]sal[oa]s?|d[aá]mel[oa]s?|cambial[oa]s?\s+a|en)\s+tabla|tabla\s+(?:resumen|agrupada)|en\s+resumen|^tabla$)/iu', $clean)) {
+            $entities->set('formato_presentacion', 'tabla', null, 1.0);
+        } elseif (preg_match('/(?:(?:en|hacer|ver)\s+gr[aá]fic[ao]|gr[aá]fic[ao]\s+estad[ií]stico|^gr[aá]fic[ao]$)/iu', $clean)) {
+            $entities->set('formato_presentacion', 'grafico', null, 1.0);
         }
 
         if (preg_match('/(?:excel|descargar|b[aá]jame|exportar|xls|xlsx)/iu', $clean)) {
             $entities->set('solicita_exportacion', true, null, 1.0);
+            if (preg_match('/(?:en\s+excel|solo\s+excel|descargar\s+excel|a\s+excel)/iu', $clean)) {
+                $entities->set('formato_presentacion', 'excel', null, 1.0);
+            }
+        }
+
+        // 10. Detección de Referencia Anafórica (Seguimiento de Hilo)
+        if (preg_match('/(?:mostrarl[oa]s?|verl[oa]s?|ponl[oa]s?|d[aá]mel[oa]s?|de\s+(?:es[oa]|ell[oa]s|est[oa]s|lo\s+anterior|esas?\s+patolog[ií]as?|esos?\s+diagn[oó]sticos?))/iu', $clean)) {
+            $entities->set('referencia_anterior', true, null, 1.0);
         }
 
         return $entities;

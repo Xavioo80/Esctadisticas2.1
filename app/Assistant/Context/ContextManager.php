@@ -33,14 +33,19 @@ class ContextManager implements ContextManagerInterface
                 'content' => $msg->content ?? '',
             ];
 
-            if ($msg->role === 'assistant' && !empty($msg->metadata)) {
-                $meta = is_string($msg->metadata) ? json_decode($msg->metadata, true) : $msg->metadata;
-                if (!empty($meta['intent'])) {
-                    $lastIntent = IntentType::tryFrom($meta['intent']);
+            if ($msg->role === 'assistant') {
+                $meta = $msg->tool_calls ?: $msg->metadata;
+                if (is_string($meta)) {
+                    $meta = json_decode($meta, true);
                 }
-                if (!empty($meta['entities']) && is_array($meta['entities'])) {
-                    foreach ($meta['entities'] as $type => $val) {
-                        $activeEntities->set($type, $val);
+                if (!empty($meta) && is_array($meta)) {
+                    if (!empty($meta['intent'])) {
+                        $lastIntent = IntentType::tryFrom($meta['intent']);
+                    }
+                    if (!empty($meta['entities']) && is_array($meta['entities'])) {
+                        foreach ($meta['entities'] as $type => $val) {
+                            $activeEntities->set($type, $val);
+                        }
                     }
                 }
             }
@@ -58,12 +63,12 @@ class ContextManager implements ContextManagerInterface
             'content' => $message->text,
         ]);
 
-        // Guardar respuesta del asistente con metadata estructurada de contexto
+        // Guardar respuesta del asistente con metadata estructurada de contexto en tool_calls
         AiMessage::create([
             'conversation_id' => $conversationId,
             'role' => 'assistant',
             'content' => $responseContent,
-            'metadata' => !empty($metadata) ? json_encode($metadata, JSON_UNESCAPED_UNICODE) : null,
+            'tool_calls' => !empty($metadata) ? $metadata : null,
         ]);
     }
 }

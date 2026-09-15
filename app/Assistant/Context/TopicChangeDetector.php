@@ -31,6 +31,18 @@ class TopicChangeDetector
             return true;
         }
 
+        // 2.1 Continuación prioritaria de hilo por formato, anáfora o modificadores de desglose
+        // Ejemplo: "mostrarlos en tabla", "en gráfica", "por médico", "en excel", "de eso"
+        if ($currentEntities->has('referencia_anterior') || $currentEntities->has('formato_presentacion')) {
+            return false;
+        }
+
+        $esModificadorSeguimiento = preg_match('/(?:mostrarl[oa]s?|verl[oa]s?|ponl[oa]s?|p[aá]sal[oa]s?|d[aá]mel[oa]s?|cambial[oa]s?|en\s+tabla|en\s+resumen|en\s+gr[aá]fic[ao]|en\s+excel|a\s+excel|por\s+m[eé]dicos?|por\s+doctores?|por\s+edad(?:es)?|por\s+grupos?\s+de\s+edad|por\s+sexos?|por\s+colonias?|en\s+hombres|en\s+mujeres|individual(?:es)?|en\s+detalle)/iu', $message->cleanText);
+
+        if ($esModificadorSeguimiento) {
+            return false;
+        }
+
         // 3. REGLA CLAVE: De Operativo/Médico a Clínico/Epidemiológico
         // Ejemplo: Estaba en rendimiento/HSC y ahora menciona DIARREAS, DENGUE, NEUMONIAS, MENORES DE 5
         $intencionesOperativas = [IntentType::CONSULTAR_RENDIMIENTO, IntentType::CONSULTAR_HSC, IntentType::CONSULTAR_HORA_MEDICO];
@@ -70,6 +82,9 @@ class TopicChangeDetector
 
         // 8. Si la intención actual es desconocida o baja, no forzar cambio radical pero tampoco heredar ciegamente
         if ($currentIntent->intent === IntentType::DESCONOCIDO) {
+            if ($esModificadorSeguimiento || $currentEntities->has('formato_presentacion') || $currentEntities->has('referencia_anterior')) {
+                return false;
+            }
             // Si tiene entidades que no cuadran con el tema previo, marcar cambio de tema
             if ($currentEntities->has('diagnostico') && in_array($prevIntent, $intencionesOperativas)) {
                 return true;

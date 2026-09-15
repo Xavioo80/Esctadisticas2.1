@@ -41,12 +41,29 @@ class ContextResolver
             $contextUsed = false;
         } else {
             // Continuación válida del tema previo: Heredar selectivamente dimensiones no especificadas
-            if ($context->previousIntent && $resolvedIntent === IntentType::ACLARAR) {
-                // Caso: "¿y en abril?" heredando de consultar_morbilidad
-                $resolvedIntent = $context->previousIntent;
-                $resolvedConfidence = 0.95;
-                $resolvedReason = "Heredando intención previa {$context->previousIntent->value} con nuevo modificador";
-                $contextUsed = true;
+            $tieneReferenciaAnterior = $finalEntities->has('referencia_anterior');
+            $formatoPresentacion = $finalEntities->getValue('formato_presentacion');
+
+            if ($context->previousIntent) {
+                if ($formatoPresentacion === 'tabla') {
+                    // Cambio a tabla resumen: si venía de informes_at1 o morbilidad, va a morbilidad
+                    $resolvedIntent = in_array($context->previousIntent, [IntentType::CONSULTAR_INFORMES_AT1, IntentType::CONSULTAR_MORBILIDAD])
+                        ? IntentType::CONSULTAR_MORBILIDAD
+                        : $context->previousIntent;
+                    $resolvedConfidence = 0.95;
+                    $resolvedReason = "Continuación de hilo: cambio de formato a tabla resumen sobre {$context->previousIntent->value}";
+                    $contextUsed = true;
+                } elseif ($formatoPresentacion === 'informes_at1') {
+                    $resolvedIntent = IntentType::CONSULTAR_INFORMES_AT1;
+                    $resolvedConfidence = 0.95;
+                    $resolvedReason = "Continuación de hilo: cambio de formato a registros individuales AT-1 sobre {$context->previousIntent->value}";
+                    $contextUsed = true;
+                } elseif ($resolvedIntent === IntentType::ACLARAR || $resolvedIntent === IntentType::DESCONOCIDO || $tieneReferenciaAnterior) {
+                    $resolvedIntent = $context->previousIntent;
+                    $resolvedConfidence = 0.95;
+                    $resolvedReason = "Heredando intención previa {$context->previousIntent->value} con nuevo modificador de hilo";
+                    $contextUsed = true;
+                }
             }
 
             // Heredar entidades que no entren en conflicto con el mensaje actual
