@@ -84,7 +84,9 @@ class RuleBasedIntentClassifier implements IntentClassifierInterface
         $esFormatoAt1 = preg_match('/(?:individual(?:es)?|detalle|registros\s+individuales|lista\s+individual|informes?\s*at-?1|tabla\s+at-?1)/iu', $clean);
         $esFormatoGrafico = preg_match('/(?:(?:mostrar(?:los)?|ver(?:los)?|hacer|en|generar|sacar|dame|presentar)\s+)?gr[aá]fic[ao]s?(?:\s+estad[ií]stic[ao]s?)?|^gr[aá]fic[ao]s?$/iu', $clean);
         $esAnaforaSeguimiento = preg_match('/^(?:mostrarl[oa]s?|verl[oa]s?|ponl[oa]s?|d[aá]mel[oa]s?|de\s+(?:es[oa]s?|ell[oa]s)|(?:ahora\s+)?(?:por|seg[uú]n)\s+(?:m[eé]dicos?|edades?|grupos?\s+de\s+edad|sexos?|colonias?))/iu', $clean);
-        $esModificadorTemporal = preg_match('/^[¿¡]?(?:ahora\s+(?:en|para)|y\s+(?:en|para)|en|para|qu[eé]\s+tal\s+(?:en|para)|y|pero\s+en|solo\s+(?:el\s+)?(?:mes\s+de\s+)?|[uú]nicamente\s+(?:el\s+)?(?:mes\s+de\s+)?|del\s+mes\s+de\s+)?\s*(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)(?:\s+(?:del?\s+)?202[0-9])?[\s\.,?!¿¡]*$/iu', $clean);
+        $mesesPattern = '(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)';
+        $rangoPattern = "(?:(?:(?:en\s+el\s+)?(?:periodo|rango)(?:\s+de\s+meses|\s+de)?|desde|del?|de|entre|meses\s+de)\s+)?(?:(?:el\s+|los\s+)?mes(?:es)?\s+de\s+)?{$mesesPattern}\s*(?:hasta|al?|a|y|-|\/)\s*(?:(?:el\s+|los\s+)?mes(?:es)?\s+de\s+)?{$mesesPattern}";
+        $esModificadorTemporal = preg_match('/^[¿¡]?(?:ahora\s+(?:en|para)|y\s+(?:en|para)|en|para|qu[eé]\s+tal\s+(?:en|para)|y|pero\s+en|solo\s+(?:el\s+)?(?:mes\s+de\s+)?|[uú]nicamente\s+(?:el\s+)?(?:mes\s+de\s+)?|del\s+mes\s+de\s+)?\s*(?:' . $rangoPattern . '|' . $mesesPattern . '|semana\s*\d+|se\s*\d+)(?:\s+(?:del?\s+)?202[0-9])?[\s\.,?!¿¡]*$/iu', $clean);
 
         if ($context && $context->previousIntent) {
             if ($esFormatoTabla) {

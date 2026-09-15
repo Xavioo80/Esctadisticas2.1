@@ -246,7 +246,35 @@ class AiChatController extends Controller
 
         $meses = null;
         if (!empty($mes)) {
-            $mesesArr = is_array($mes) ? $mes : explode(',', $mes);
+            $mesesPattern = 'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre';
+            $rangoPattern = '/\b(?:(?:(?:en\s+el\s+)?(?:periodo|rango)(?:\s+de\s+meses|\s+de)?|desde\s+(?:los\s+meses\s+de|el\s+mes\s+de|el\s+mes|el\s+periodo\s+de|el\s+rango\s+de)?|del?\s+(?:los\s+meses\s+de|el\s+mes\s+de|el\s+mes|el\s+periodo\s+de|el\s+rango\s+de)?|de\s+(?:los\s+meses\s+de|el\s+mes\s+de|el\s+mes|el\s+periodo\s+de|el\s+rango\s+de)?|entre\s+(?:los\s+meses\s+de|el\s+mes\s+de|el\s+mes)?|meses\s+de)?\s*(?:el\s+mes\s+de\s+|el\s+mes\s+)?(' . $mesesPattern . ')\s*(?:hasta\s+(?:el\s+mes\s+de|el\s+mes|los\s+meses\s+de)?|al?\s+(?:el\s+mes\s+de|el\s+mes|los\s+meses\s+de)?|a\s+(?:el\s+mes\s+de|el\s+mes|los\s+meses\s+de)?|y\s+(?:el\s+mes\s+de|el\s+mes|los\s+meses\s+de)?|-|\/)\s*(?:el\s+mes\s+de\s+|el\s+mes\s+)?(' . $mesesPattern . '))\b/iu';
+
+            $mesAliases = [
+                'enero' => 1, 'febrero' => 2, 'marzo' => 3, 'abril' => 4,
+                'mayo' => 5, 'junio' => 6, 'julio' => 7, 'agosto' => 8,
+                'septiembre' => 9, 'setiembre' => 9, 'octubre' => 10, 'noviembre' => 11, 'diciembre' => 12
+            ];
+
+            if (is_string($mes) && preg_match($rangoPattern, $mes, $mRange)) {
+                $m1Nom = strtolower(trim($mRange[1]));
+                $m2Nom = strtolower(trim($mRange[2]));
+                if (isset($mesAliases[$m1Nom], $mesAliases[$m2Nom])) {
+                    $numInicio = $mesAliases[$m1Nom];
+                    $numFin = $mesAliases[$m2Nom];
+                    $mesesArr = [];
+                    if ($numInicio <= $numFin) {
+                        for ($i = $numInicio; $i <= $numFin; $i++) $mesesArr[] = $mesesMap[$i];
+                    } else {
+                        for ($i = $numInicio; $i <= 12; $i++) $mesesArr[] = $mesesMap[$i];
+                        for ($i = 1; $i <= $numFin; $i++) $mesesArr[] = $mesesMap[$i];
+                    }
+                } else {
+                    $mesesArr = [$mes];
+                }
+            } else {
+                $mesesArr = is_array($mes) ? $mes : explode(',', $mes);
+            }
+
             $expandedMeses = [];
             foreach ($mesesArr as $m) {
                 $mTrim = trim($m);
@@ -304,6 +332,10 @@ class AiChatController extends Controller
                 ->where('ano', (int) $anoVal)
                 ->whereNotNull('mes')
                 ->where('mes', '!=', '');
+
+            if (!empty($meses)) {
+                $q->whereIn(\Illuminate\Support\Facades\DB::raw("UPPER(TRIM(mes))"), array_map('strtoupper', (array)$meses));
+            }
 
             if (!empty($diagList)) {
                 $q->where(function($sub) use ($diagList) {

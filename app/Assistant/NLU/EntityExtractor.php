@@ -165,19 +165,61 @@ class EntityExtractor implements EntityExtractorInterface
             }
         } catch (\Throwable $e) {}
 
-        // 1. Normalización de Tiempo (Meses y Años múltiples)
-        $meses = [
+        // 1. Normalización de Tiempo (Meses y Años múltiples, Rangos de Meses)
+        $mesesCanonicos = [
+            1 => 'ENERO', 2 => 'FEBRERO', 3 => 'MARZO', 4 => 'ABRIL',
+            5 => 'MAYO', 6 => 'JUNIO', 7 => 'JULIO', 8 => 'AGOSTO',
+            9 => 'SEPTIEMBRE', 10 => 'OCTUBRE', 11 => 'NOVIEMBRE', 12 => 'DICIEMBRE'
+        ];
+        $mesesAliases = [
             'enero' => 1, 'febrero' => 2, 'marzo' => 3, 'abril' => 4,
             'mayo' => 5, 'junio' => 6, 'julio' => 7, 'agosto' => 8,
-            'septiembre' => 9, 'octubre' => 10, 'noviembre' => 11, 'diciembre' => 12
+            'septiembre' => 9, 'setiembre' => 9, 'octubre' => 10, 'noviembre' => 11, 'diciembre' => 12
         ];
+        $mesesPattern = 'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre';
+        $rangoPattern = '/\b(?:(?:(?:en\s+el\s+)?(?:periodo|rango)(?:\s+de\s+meses|\s+de)?|desde|del?|de|entre|meses\s+de)\s+)?(?:(?:el\s+|los\s+)?mes(?:es)?\s+de\s+)?(' . $mesesPattern . ')\s*(?:hasta|al?|a|y|-|\/)\s*(?:(?:el\s+|los\s+)?mes(?:es)?\s+de\s+)?(' . $mesesPattern . ')\b/iu';
 
         $matchedMeses = [];
         $matchedMesesNums = [];
-        foreach ($meses as $mNom => $mNum) {
-            if (preg_match('/\b' . $mNom . '\b/iu', $clean)) {
-                $matchedMeses[] = strtoupper($mNom);
-                $matchedMesesNums[] = $mNum;
+        $esRangoMeses = false;
+        $rangoTexto = null;
+
+        if (preg_match($rangoPattern, $clean, $mRange)) {
+            $m1Nom = strtolower(trim($mRange[1]));
+            $m2Nom = strtolower(trim($mRange[2]));
+            if (isset($mesesAliases[$m1Nom], $mesesAliases[$m2Nom])) {
+                $numInicio = $mesesAliases[$m1Nom];
+                $numFin = $mesesAliases[$m2Nom];
+                $esRangoMeses = true;
+
+                if ($numInicio <= $numFin) {
+                    for ($i = $numInicio; $i <= $numFin; $i++) {
+                        $matchedMeses[] = $mesesCanonicos[$i];
+                        $matchedMesesNums[] = $i;
+                    }
+                } else {
+                    // Rango interanual (ej: de noviembre a febrero)
+                    for ($i = $numInicio; $i <= 12; $i++) {
+                        $matchedMeses[] = $mesesCanonicos[$i];
+                        $matchedMesesNums[] = $i;
+                    }
+                    for ($i = 1; $i <= $numFin; $i++) {
+                        $matchedMeses[] = $mesesCanonicos[$i];
+                        $matchedMesesNums[] = $i;
+                    }
+                }
+                $rangoTexto = "De {$mesesCanonicos[$numInicio]} a {$mesesCanonicos[$numFin]}";
+            }
+        }
+
+        // Si no fue rango, detectar meses individuales mencionados
+        if (empty($matchedMeses)) {
+            foreach ($mesesAliases as $mNom => $mNum) {
+                if ($mNom === 'setiembre') continue; // evitar duplicar
+                if (preg_match('/\b' . $mNom . '\b/iu', $clean) || ($mNom === 'septiembre' && preg_match('/\bsetiembre\b/iu', $clean))) {
+                    $matchedMeses[] = $mesesCanonicos[$mNum];
+                    $matchedMesesNums[] = $mNum;
+                }
             }
         }
 
@@ -185,9 +227,23 @@ class EntityExtractor implements EntityExtractorInterface
             $entities->set('mes', $matchedMeses[0], implode(', ', $matchedMeses), 1.0, [
                 'numero_mes' => $matchedMesesNums[0],
                 'meses' => $matchedMeses,
-                'numeros_meses' => $matchedMesesNums
+                'numeros_meses' => $matchedMesesNums,
+                'es_rango' => $esRangoMeses,
+                'rango_texto' => $rangoTexto
             ]);
-            $entities->set('meses', $matchedMeses, null, 1.0, ['numeros' => $matchedMesesNums]);
+            $entities->set('meses', $matchedMeses, null, 1.0, [
+                'numeros' => $matchedMesesNums,
+                'es_rango' => $esRangoMeses,
+                'rango_texto' => $rangoTexto
+            ]);
+            if ($esRangoMeses) {
+                $entities->set('rango_meses', [
+                    'inicio' => $matchedMeses[0],
+                    'fin' => end($matchedMeses),
+                    'meses' => $matchedMeses,
+                    'texto' => $rangoTexto
+                ], $rangoTexto, 1.0);
+            }
         }
 
         if (preg_match_all('/\b(202[0-9])\b/', $clean, $ymMatches)) {

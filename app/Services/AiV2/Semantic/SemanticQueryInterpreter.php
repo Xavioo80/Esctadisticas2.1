@@ -103,6 +103,63 @@ class SemanticQueryInterpreter
             }
         }
 
+        // A.0 Detección de Continuación con Rango de Meses ("de enero a mayo", "enero hasta mayo", "desde enero a mayo", "entre enero y mayo")
+        $mesesCanonicos = [
+            1 => 'ENERO', 2 => 'FEBRERO', 3 => 'MARZO', 4 => 'ABRIL',
+            5 => 'MAYO', 6 => 'JUNIO', 7 => 'JULIO', 8 => 'AGOSTO',
+            9 => 'SEPTIEMBRE', 10 => 'OCTUBRE', 11 => 'NOVIEMBRE', 12 => 'DICIEMBRE'
+        ];
+        $mesesAliases = [
+            'enero' => 1, 'febrero' => 2, 'marzo' => 3, 'abril' => 4,
+            'mayo' => 5, 'junio' => 6, 'julio' => 7, 'agosto' => 8,
+            'septiembre' => 9, 'setiembre' => 9, 'octubre' => 10, 'noviembre' => 11, 'diciembre' => 12
+        ];
+        $mesesPattern = 'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre';
+        $rangoSeguimientoPattern = '/^[¿¡]?(?:ahora\s+(?:en|para)|y\s+(?:en|para)|en|para|qu[eé]\s+tal\s+(?:en|para)|y|pero\s+en|solo\s+(?:el\s+)?(?:mes\s+de\s+)?|[uú]nicamente\s+(?:el\s+)?(?:mes\s+de\s+)?|del\s+mes\s+de\s+)?\s*(?:(?:(?:(?:en\s+el\s+)?(?:periodo|rango)(?:\s+de\s+meses|\s+de)?|desde|del?|de|entre|meses\s+de)\s+)?(?:(?:el\s+|los\s+)?mes(?:es)?\s+de\s+)?(' . $mesesPattern . ')\s*(?:hasta|al?|a|y|-|\/)\s*(?:(?:el\s+|los\s+)?mes(?:es)?\s+de\s+)?(' . $mesesPattern . '))\b(?:\s+(?:del?\s+)?(202[0-9]))?[\s\.,?!¿¡]*$/iu';
+
+        if (preg_match($rangoSeguimientoPattern, $clean, $mRange)) {
+            $m1Nom = strtolower(trim($mRange[1]));
+            $m2Nom = strtolower(trim($mRange[2]));
+            if (isset($mesesAliases[$m1Nom], $mesesAliases[$m2Nom])) {
+                $numInicio = $mesesAliases[$m1Nom];
+                $numFin = $mesesAliases[$m2Nom];
+                $expandedMonths = [];
+                if ($numInicio <= $numFin) {
+                    for ($i = $numInicio; $i <= $numFin; $i++) $expandedMonths[] = $mesesCanonicos[$i];
+                } else {
+                    for ($i = $numInicio; $i <= 12; $i++) $expandedMonths[] = $mesesCanonicos[$i];
+                    for ($i = 1; $i <= $numFin; $i++) $expandedMonths[] = $mesesCanonicos[$i];
+                }
+
+                $query->es_continuacion_hilo = true;
+                $query->meses = $expandedMonths;
+                $query->mes = $expandedMonths[0];
+                $query->ano = !empty($mRange[3]) ? (int)$mRange[3] : $prevYear;
+
+                $rangoLabel = ucfirst(strtolower($m1Nom)) . " a " . ucfirst(strtolower($m2Nom));
+
+                if ($prevPathology === 'DENGUE') {
+                    $query->intencion = 'dengue_desglose_clinico';
+                    $query->patologia = 'DENGUE';
+                    $query->explicacion = "Desglose clínico de dengue en rango {$rangoLabel} {$query->ano}";
+                    $query->confianza = 1.0;
+                    return $query;
+                } elseif ($prevPathology) {
+                    $query->intencion = 'patologia_por_mes';
+                    $query->patologia = $prevPathology;
+                    $query->codigo_cie10 = $prevCie;
+                    $query->explicacion = "Casos de {$prevPathology} en rango {$rangoLabel} {$query->ano}";
+                    $query->confianza = 1.0;
+                    return $query;
+                } else {
+                    $query->intencion = 'atenciones_por_mes';
+                    $query->explicacion = "Atenciones médicas en rango {$rangoLabel} {$query->ano}";
+                    $query->confianza = 0.95;
+                    return $query;
+                }
+            }
+        }
+
         // A. Detección de Continuación de Hilo Temporal ("ahora en junio", "y en julio", "en mayo", "solo el mes de julio")
         if (preg_match('/^(?:ahora\s+(?:en|para)|y\s+(?:en|para)|en|para|qu[eé]\s+tal\s+(?:en|para)|y|pero\s+en|solo\s+(?:el\s+)?(?:mes\s+de\s+)?|[uú]nicamente\s+(?:el\s+)?(?:mes\s+de\s+)?|del\s+mes\s+de\s+)?\s*(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)(?:\s+(?:del?\s+)?(202[0-9]))?[\s\.,?!]*$/iu', $clean, $mMonth)) {
             $query->es_continuacion_hilo = true;
@@ -171,15 +228,37 @@ class SemanticQueryInterpreter
         $esPorMedico = preg_match('/(?:qui[eé]n|qui[eé]nes|qu[eé]\s+m[eé]dico|qu[eé]\s+doctor|cu[aá]l\s+m[eé]dico|cu[aá]l\s+doctor|por\s+m[eé]dico|por\s+doctor|por\s+cada\s+m[eé]dico|por\s+cada\s+doctor|por\s+profesional|por\s+m[eé]dicos|atendido\s+por|m[eé]dico\s+con\s+m[aá]s|doctor\s+con\s+m[aá]s)/iu', $clean);
         $esPorColonia = preg_match('/(?:d[oó]nde|en\s+d[oó]nde|qu[eé]\s+colonia|cu[aá]l\s+colonia|en\s+qu[eé]\s+colonia|por\s+colonia|por\s+barrio|en\s+qu[eé]\s+colonias|distribuci[oó]n\s+por\s+colonia|por\s+comunidad|colonias\s+con\s+m[aá]s)/iu', $clean);
 
-        // Detectar mes explícito en la consulta (ej: "de mayo", "en junio")
-        $mesesNombres = [
-            'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-            'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
-        ];
-        foreach ($mesesNombres as $mNom) {
-            if (preg_match('/\b' . $mNom . '\b/iu', $clean)) {
-                $query->mes = strtoupper($mNom);
-                break;
+        // Detectar rango de meses o mes explícito en la consulta (ej: "de enero a mayo", "enero hasta mayo", "de mayo")
+        $rangoGenPattern = '/\b(?:(?:(?:en\s+el\s+)?(?:periodo|rango)(?:\s+de\s+meses|\s+de)?|desde|del?|de|entre|meses\s+de)\s+)?(?:(?:el\s+|los\s+)?mes(?:es)?\s+de\s+)?(' . $mesesPattern . ')\s*(?:hasta|al?|a|y|-|\/)\s*(?:(?:el\s+|los\s+)?mes(?:es)?\s+de\s+)?(' . $mesesPattern . ')\b/iu';
+
+        if (preg_match($rangoGenPattern, $clean, $mRangeGen)) {
+            $m1Nom = strtolower(trim($mRangeGen[1]));
+            $m2Nom = strtolower(trim($mRangeGen[2]));
+            if (isset($mesesAliases[$m1Nom], $mesesAliases[$m2Nom])) {
+                $numInicio = $mesesAliases[$m1Nom];
+                $numFin = $mesesAliases[$m2Nom];
+                $expandedMonths = [];
+                if ($numInicio <= $numFin) {
+                    for ($i = $numInicio; $i <= $numFin; $i++) $expandedMonths[] = $mesesCanonicos[$i];
+                } else {
+                    for ($i = $numInicio; $i <= 12; $i++) $expandedMonths[] = $mesesCanonicos[$i];
+                    for ($i = 1; $i <= $numFin; $i++) $expandedMonths[] = $mesesCanonicos[$i];
+                }
+                $query->meses = $expandedMonths;
+                $query->mes = $expandedMonths[0];
+            }
+        }
+
+        if (empty($query->meses)) {
+            $mesesNombres = [
+                'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+                'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
+            ];
+            foreach ($mesesNombres as $mNom) {
+                if (preg_match('/\b' . $mNom . '\b/iu', $clean)) {
+                    $query->mes = strtoupper($mNom);
+                    break;
+                }
             }
         }
 

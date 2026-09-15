@@ -69,7 +69,9 @@ class TopicChangeDetector
         }
 
         // 6. Si el mensaje es una frase de continuación temporal explícita ("¿y en abril?", "solo el mes de julio", "y en la semana 31")
-        $esModificadorTemporal = preg_match('/^[¿¡]?(?:ahora\s+(?:en|para)|y\s+(?:en|para)|en|para|qu[eé]\s+tal\s+(?:en|para)|y|pero\s+en|solo\s+(?:el\s+)?(?:mes\s+de\s+)?|[uú]nicamente\s+(?:el\s+)?(?:mes\s+de\s+)?|del\s+mes\s+de\s+)?\s*(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|semana\s*\d+|se\s*\d+)(?:\s+(?:del?\s+)?202[0-9])?[\s\.,?!¿¡]*$/iu', $message->cleanText);
+        $mesesPattern = '(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)';
+        $rangoPattern = "(?:(?:(?:en\s+el\s+)?(?:periodo|rango)(?:\s+de\s+meses|\s+de)?|desde|del?|de|entre|meses\s+de)\s+)?(?:(?:el\s+|los\s+)?mes(?:es)?\s+de\s+)?{$mesesPattern}\s*(?:hasta|al?|a|y|-|\/)\s*(?:(?:el\s+|los\s+)?mes(?:es)?\s+de\s+)?{$mesesPattern}";
+        $esModificadorTemporal = preg_match('/^[¿¡]?(?:ahora\s+(?:en|para)|y\s+(?:en|para)|en|para|qu[eé]\s+tal\s+(?:en|para)|y|pero\s+en|solo\s+(?:el\s+)?(?:mes\s+de\s+)?|[uú]nicamente\s+(?:el\s+)?(?:mes\s+de\s+)?|del\s+mes\s+de\s+)?\s*(?:' . $rangoPattern . '|' . $mesesPattern . '|semana\s*\d+|se\s*\d+)(?:\s+(?:del?\s+)?202[0-9])?[\s\.,?!¿¡]*$/iu', $message->cleanText);
 
         if ($esModificadorTemporal) {
             return false; // Es continuación del tema previo

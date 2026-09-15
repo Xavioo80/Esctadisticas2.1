@@ -359,7 +359,16 @@ class SemanticQueryExecutor
         }
 
         $tituloMedico = !empty($medicos) ? " de " . implode(', ', $medicos) : "";
-        $tituloMeses = !empty($mesesFiltro) ? " (" . implode(', ', array_map('ucfirst', array_map('strtolower', $mesesFiltro))) . ")" : "";
+        $tituloMeses = "";
+        if (!empty($mesesFiltro)) {
+            $primerMes = ucfirst(strtolower($mesesFiltro[0]));
+            $ultimoMes = ucfirst(strtolower(end($mesesFiltro)));
+            if (count($mesesFiltro) > 1 && count($mesesFiltro) < 12) {
+                $tituloMeses = " ({$primerMes} a {$ultimoMes})";
+            } elseif (count($mesesFiltro) === 1) {
+                $tituloMeses = " (Mes: {$primerMes})";
+            }
+        }
         $subtituloTipo = $porEdad ? "Desglosados por Rangos de Edad" : "Desglosados por Mes";
 
         $chartCategories = [];
@@ -1057,13 +1066,29 @@ class SemanticQueryExecutor
             'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
         ];
 
+        $mesesFiltro = !empty($query->meses) ? $query->meses : (!empty($query->mes) ? [$query->mes] : []);
+        if (!empty($mesesFiltro)) {
+            $mesesOrden = array_values(array_filter($mesesOrden, fn($m) => in_array($m, array_map('strtoupper', $mesesFiltro))));
+        }
+
+        $tituloMeses = "";
+        if (!empty($mesesFiltro)) {
+            $primerMes = ucfirst(strtolower($mesesFiltro[0]));
+            $ultimoMes = ucfirst(strtolower(end($mesesFiltro)));
+            if (count($mesesFiltro) > 1 && count($mesesFiltro) < 12) {
+                $tituloMeses = " ({$primerMes} a {$ultimoMes})";
+            } elseif (count($mesesFiltro) === 1) {
+                $tituloMeses = " (Mes: {$primerMes})";
+            }
+        }
+
         $rowsKeyed = [];
         foreach ($results as $r) {
             $rowsKeyed[$r->mes] = $r;
         }
 
         $tituloMedico = !empty($medico) ? " del **{$medico}**" : "";
-        $md = "### **👶 Casos de " . mb_strtoupper($displayName) . "{$tituloMedico} en {$grupoNombre} (Año: {$ano})**\n\n";
+        $md = "### **👶 Casos de " . mb_strtoupper($displayName) . "{$tituloMedico} en {$grupoNombre}{$tituloMeses} (Año: {$ano})**\n\n";
         $md .= "| Mes | Total Casos | < 1 Mes | 1 a 11 Meses | 1 a 4 Años | Nuevos (N) | Subsecuentes (S) |\n";
         $md .= "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |\n";
 
@@ -1190,6 +1215,11 @@ class SemanticQueryExecutor
             });
         }
 
+        $mesesFiltro = !empty($query->meses) ? $query->meses : (!empty($query->mes) ? [$query->mes] : []);
+        if (!empty($mesesFiltro)) {
+            $dbQuery->whereIn(DB::raw("UPPER(TRIM(mes))"), array_map('strtoupper', $mesesFiltro));
+        }
+
         $results = $dbQuery->groupBy('mes')->get();
 
         $mesesOrden = [
@@ -1197,13 +1227,28 @@ class SemanticQueryExecutor
             'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
         ];
 
+        if (!empty($mesesFiltro)) {
+            $mesesOrden = array_values(array_filter($mesesOrden, fn($m) => in_array($m, array_map('strtoupper', $mesesFiltro))));
+        }
+
+        $tituloMeses = "";
+        if (!empty($mesesFiltro)) {
+            $primerMes = ucfirst(strtolower($mesesFiltro[0]));
+            $ultimoMes = ucfirst(strtolower(end($mesesFiltro)));
+            if (count($mesesFiltro) > 1 && count($mesesFiltro) < 12) {
+                $tituloMeses = " ({$primerMes} a {$ultimoMes})";
+            } elseif (count($mesesFiltro) === 1) {
+                $tituloMeses = " (Mes: {$primerMes})";
+            }
+        }
+
         $rowsKeyed = [];
         foreach ($results as $r) {
             $rowsKeyed[$r->mes] = $r;
         }
 
         $tituloMedico = !empty($medico) ? " de **{$medico}**" : "";
-        $md = "### **📊 Resumen de Atenciones Médicas{$tituloMedico} por Mes (Año: {$ano})**\n\n";
+        $md = "### **📊 Resumen de Atenciones Médicas{$tituloMedico} por Mes{$tituloMeses} (Año: {$ano})**\n\n";
         $md .= "| Mes | Total Atenciones | Mujeres (M) | Hombres (H) | Primeras Consultas (N) | Subsecuentes (S) |\n";
         $md .= "| :--- | :---: | :---: | :---: | :---: | :---: |\n";
 
