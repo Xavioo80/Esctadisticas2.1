@@ -12,7 +12,7 @@
         /* ─── Configuración de Página: Tamaño Oficio (Legal) Vertical ─── */
         @page {
             size: 8.5in 14in portrait; /* Oficio / Legal Vertical: 215.9mm x 355.6mm */
-            margin: 4mm 6mm 4mm 6mm;
+            margin: 3mm 4mm 3mm 4mm;
         }
 
         * {
@@ -49,7 +49,7 @@
         }
 
         .btn-ctrl {
-            font-size: 0.82rem;
+            font-size: 0.80rem;
             font-weight: 700;
             padding: 6px 14px;
             border-radius: 6px;
@@ -80,7 +80,7 @@
 
         .info-pill-print {
             color: #93c5fd;
-            font-size: 0.74rem;
+            font-size: 0.72rem;
             font-weight: 600;
             display: flex;
             align-items: center;
@@ -100,10 +100,9 @@
 
         .print-page {
             width: 8.5in;
-            height: 13.8in;
-            max-height: 13.85in;
+            min-height: 13.5in;
             background: #ffffff;
-            padding: 4mm 6mm 4mm 6mm;
+            padding: 3mm 4mm 3mm 4mm;
             box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
             display: flex;
             flex-direction: column;
@@ -111,7 +110,6 @@
             box-sizing: border-box;
             page-break-inside: avoid;
             page-break-after: always;
-            overflow: hidden;
             position: relative;
         }
 
@@ -128,44 +126,44 @@
         /* ─── Encabezado Institucional ─── */
         .header-grid {
             display: grid;
-            grid-template-columns: 90px 1fr 90px;
+            grid-template-columns: 80px 1fr 80px;
             align-items: center;
-            margin-bottom: 5px;
+            margin-bottom: 2px;
         }
 
         .header-title-box {
             text-align: center;
-            line-height: 1.18;
+            line-height: 1.15;
         }
 
         .header-title-box .inst-1 {
-            font-size: 0.85rem;
+            font-size: 0.74rem;
             font-weight: 800;
             color: #0f172a;
-            letter-spacing: 0.4px;
+            letter-spacing: 0.3px;
             text-transform: uppercase;
         }
 
         .header-title-box .inst-2 {
-            font-size: 0.76rem;
+            font-size: 0.66rem;
             font-weight: 700;
             color: #334155;
             text-transform: uppercase;
         }
 
         .header-title-box .inst-3 {
-            font-size: 0.68rem;
+            font-size: 0.58rem;
             font-weight: 600;
             color: #64748b;
             text-transform: uppercase;
         }
 
         .header-title-box .inst-report {
-            font-size: 0.98rem;
+            font-size: 0.84rem;
             font-weight: 900;
             color: #1e3a8a;
-            letter-spacing: 0.5px;
-            margin-top: 2px;
+            letter-spacing: 0.4px;
+            margin-top: 1px;
             text-transform: uppercase;
         }
 
@@ -173,12 +171,12 @@
             display: grid;
             grid-template-columns: 2fr 1.1fr 1fr 0.8fr;
             background-color: #f1f5f9;
-            border: 1.2px solid #000000;
-            padding: 4px 8px;
-            font-size: 0.75rem;
+            border: 1px solid #000000;
+            padding: 2px 6px;
+            font-size: 0.65rem;
             font-weight: 700;
-            margin-bottom: 5px;
-            line-height: 1.2;
+            margin-bottom: 2px;
+            line-height: 1.15;
         }
 
         .header-info-bar span.val {
@@ -190,10 +188,10 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            border-bottom: 1.5px solid #000000;
-            padding-bottom: 3px;
-            margin-bottom: 5px;
-            font-size: 0.72rem;
+            border-bottom: 1.2px solid #000000;
+            padding-bottom: 2px;
+            margin-bottom: 2px;
+            font-size: 0.65rem;
             font-weight: 800;
             color: #0f172a;
         }
@@ -202,7 +200,7 @@
         .table-at2rn {
             width: 100%;
             border-collapse: collapse !important;
-            border: 1.5px solid #000000 !important;
+            border: 1.2px solid #000000 !important;
             table-layout: fixed;
             margin-bottom: 0 !important;
         }
@@ -220,7 +218,7 @@
             color: #000000 !important;
             font-weight: 800 !important;
             text-align: center !important;
-            border-bottom: 1.5px solid #000000 !important;
+            border-bottom: 1.2px solid #000000 !important;
             text-transform: uppercase;
         }
 
@@ -255,55 +253,55 @@
             color: #000000 !important;
         }
 
-        /* Página 1: 40 filas - Fuente más grande, concepto más angosto para envolver texto y llenar la página a lo alto */
+        /* Página 1: 40 filas exactas (Hasta Total Menores de 5 Años) */
         .table-page-1 th {
-            padding: 5px 3px !important;
-            font-size: 0.80rem !important;
-            line-height: 1.15 !important;
+            padding: 2.8px 2px !important;
+            font-size: 0.70rem !important;
+            line-height: 1.1 !important;
         }
         .table-page-1 td {
-            padding: 5.6px 4.5px !important;
-            font-size: 0.82rem !important;
-            line-height: 1.28 !important;
+            padding: 2.6px 3.5px !important;
+            font-size: 0.71rem !important;
+            line-height: 1.16 !important;
         }
         .table-page-1 td.col-num {
-            font-size: 0.83rem !important;
+            font-size: 0.72rem !important;
             font-weight: 800 !important;
         }
         .table-page-1 td.col-label {
-            font-size: 0.81rem !important;
+            font-size: 0.70rem !important;
             font-weight: 600 !important;
-            padding-left: 6px !important;
+            padding-left: 4px !important;
         }
         .table-page-1 td.col-val,
         .table-page-1 td.col-tot {
-            font-size: 0.84rem !important;
+            font-size: 0.73rem !important;
             font-weight: 700 !important;
         }
 
-        /* Página 2: ~48 filas + Firmas - Fuente y padding balanceados para ocupar toda la página */
+        /* Página 2: ~48 filas + Firmas */
         .table-page-2 th {
-            padding: 3.5px 3px !important;
-            font-size: 0.72rem !important;
-            line-height: 1.1 !important;
+            padding: 2.2px 2px !important;
+            font-size: 0.66rem !important;
+            line-height: 1.08 !important;
         }
         .table-page-2 td {
-            padding: 3.6px 3.5px !important;
-            font-size: 0.74rem !important;
-            line-height: 1.20 !important;
+            padding: 2.0px 3px !important;
+            font-size: 0.67rem !important;
+            line-height: 1.10 !important;
         }
         .table-page-2 td.col-num {
-            font-size: 0.74rem !important;
+            font-size: 0.68rem !important;
             font-weight: 800 !important;
         }
         .table-page-2 td.col-label {
-            font-size: 0.72rem !important;
+            font-size: 0.66rem !important;
             font-weight: 600 !important;
-            padding-left: 5px !important;
+            padding-left: 3.5px !important;
         }
         .table-page-2 td.col-val,
         .table-page-2 td.col-tot {
-            font-size: 0.75rem !important;
+            font-size: 0.69rem !important;
             font-weight: 700 !important;
         }
 
@@ -311,18 +309,18 @@
         .table-at2rn tr.row-total-print td {
             background-color: #e2e8f0 !important;
             font-weight: 900 !important;
-            border-top: 1.5px solid #000000 !important;
-            border-bottom: 1.5px solid #000000 !important;
+            border-top: 1.2px solid #000000 !important;
+            border-bottom: 1.2px solid #000000 !important;
         }
 
         .table-at2rn tr.row-header-section td {
             background-color: #0f172a !important;
             color: #ffffff !important;
             font-weight: 900 !important;
-            font-size: 0.74rem !important;
+            font-size: 0.68rem !important;
             text-align: center !important;
-            letter-spacing: 2px;
-            padding: 4px !important;
+            letter-spacing: 1.5px;
+            padding: 2px !important;
             border: 1px solid #000000 !important;
         }
 
@@ -330,22 +328,22 @@
         .signatures-container {
             display: grid;
             grid-template-columns: 1fr 1fr 1fr;
-            gap: 12px;
-            margin-top: 8px;
-            padding-top: 6px;
-            border-top: 1.5px solid #000000;
+            gap: 10px;
+            margin-top: 4px;
+            padding-top: 3px;
+            border-top: 1.2px solid #000000;
         }
 
         .signature-box {
             text-align: center;
-            font-size: 0.68rem;
+            font-size: 0.62rem;
             color: #000000;
-            line-height: 1.25;
+            line-height: 1.18;
         }
 
         .signature-line {
-            border-top: 1.2px solid #000000;
-            margin: 30px auto 4px auto;
+            border-top: 1.1px solid #000000;
+            margin: 20px auto 2px auto;
             width: 85%;
         }
 
@@ -353,13 +351,13 @@
             font-weight: 800;
             text-transform: uppercase;
             letter-spacing: 0.3px;
-            font-size: 0.70rem;
+            font-size: 0.64rem;
         }
 
         .signature-subtitle {
             font-weight: 600;
             color: #334155;
-            font-size: 0.62rem;
+            font-size: 0.56rem;
         }
 
         /* ─── Pie de Página de Hoja ─── */
@@ -367,12 +365,12 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 0.60rem;
+            font-size: 0.56rem;
             font-weight: 700;
             color: #475569;
             border-top: 0.8px solid #94a3b8;
-            padding-top: 2px;
-            margin-top: 3px;
+            padding-top: 1.5px;
+            margin-top: 2px;
         }
 
         /* ─── Media Print Específico ─── */
@@ -382,7 +380,6 @@
                 margin: 0 !important;
                 padding: 0 !important;
                 width: 100% !important;
-                height: 100% !important;
             }
 
             .no-print,
@@ -399,15 +396,15 @@
             .print-page {
                 box-shadow: none !important;
                 margin: 0 !important;
+                padding: 2.5mm 3.5mm 2.5mm 3.5mm !important;
                 width: 100% !important;
                 max-width: 100% !important;
-                height: 13.8in !important;
-                max-height: 13.85in !important;
-                min-height: 13.75in !important;
-                padding: 3mm 4mm 3mm 4mm !important;
+                min-height: 13.5in !important;
+                height: auto !important;
+                max-height: none !important;
                 page-break-after: always !important;
                 page-break-inside: avoid !important;
-                overflow: hidden !important;
+                overflow: visible !important;
             }
 
             .print-page:last-of-type {
@@ -469,7 +466,7 @@
                 <!-- Encabezado Institucional Hoja 1 -->
                 <div class="header-grid">
                     <div style="text-align: left;">
-                        <img src="{{ asset('img/logos/logo_sesal.png') }}" alt="SESAL" style="max-height: 46px; max-width: 90px; object-fit: contain;">
+                        <img src="{{ asset('img/logos/logo_sesal.png') }}" alt="SESAL" style="max-height: 38px; max-width: 80px; object-fit: contain;">
                     </div>
                     <div class="header-title-box">
                         <div class="inst-1">SECRETARÍA DE SALUD DE HONDURAS</div>
@@ -478,7 +475,7 @@
                         <div class="inst-report">INFORME MENSUAL DE ATENCIONES Y CONSULTAS (AT-2R N)</div>
                     </div>
                     <div style="text-align: right;">
-                        <img src="{{ asset('img/logos/logo_izquierdo.png') }}" alt="Logo" style="max-height: 46px; max-width: 90px; object-fit: contain;">
+                        <img src="{{ asset('img/logos/logo_izquierdo.png') }}" alt="Logo" style="max-height: 38px; max-width: 80px; object-fit: contain;">
                     </div>
                 </div>
 
@@ -494,26 +491,26 @@
                 <table class="table-at2rn table-page-1">
                     <colgroup>
                         <col style="width: 4%;">   <!-- N° -->
-                        <col style="width: 36%;">  <!-- CONCEPTO (Más compacto para provocar salto de línea vertical) -->
-                        <col style="width: 12%;">  <!-- AUXILIARES -->
-                        <col style="width: 12%;">  <!-- NUTRI / PSICO -->
-                        <col style="width: 12%;">  <!-- GENERAL -->
-                        <col style="width: 12%;">  <!-- ESPECIALISTA -->
-                        <col style="width: 12%;">  <!-- TOTAL -->
+                        <col style="width: 44%;">  <!-- CONCEPTO -->
+                        <col style="width: 10.4%;"> <!-- AUXILIARES -->
+                        <col style="width: 10.4%;"> <!-- NUTRI / PSICO -->
+                        <col style="width: 10.4%;"> <!-- GENERAL -->
+                        <col style="width: 10.4%;"> <!-- ESPECIALISTA -->
+                        <col style="width: 10.4%;"> <!-- TOTAL -->
                     </colgroup>
                     <thead>
                         <tr>
                             <th rowspan="2" style="width: 4%;">N°</th>
-                            <th rowspan="2" style="width: 36%;">CONCEPTO</th>
-                            <th colspan="2" style="width: 24%;">ENFERMERA</th>
-                            <th colspan="2" style="width: 24%;">MÉDICO</th>
-                            <th rowspan="2" class="th-total" style="width: 12%;">TOTAL</th>
+                            <th rowspan="2" style="width: 44%;">CONCEPTO</th>
+                            <th colspan="2" style="width: 20.8%;">ENFERMERA</th>
+                            <th colspan="2" style="width: 20.8%;">MÉDICO</th>
+                            <th rowspan="2" class="th-total" style="width: 10.4%;">TOTAL</th>
                         </tr>
                         <tr>
-                            <th style="width: 12%;">AUXILIARES</th>
-                            <th style="width: 12%;">NUTRI. / PSICO.</th>
-                            <th style="width: 12%;">GENERAL</th>
-                            <th style="width: 12%;">ESPECIALISTA</th>
+                            <th style="width: 10.4%;">AUXILIARES</th>
+                            <th style="width: 10.4%;">NUTRI. / PSICO.</th>
+                            <th style="width: 10.4%;">GENERAL</th>
+                            <th style="width: 10.4%;">ESPECIALISTA</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -564,26 +561,26 @@
                 <table class="table-at2rn table-page-2">
                     <colgroup>
                         <col style="width: 4%;">   <!-- N° -->
-                        <col style="width: 36%;">  <!-- CONCEPTO -->
-                        <col style="width: 12%;">  <!-- AUXILIARES -->
-                        <col style="width: 12%;">  <!-- NUTRI / PSICO -->
-                        <col style="width: 12%;">  <!-- GENERAL -->
-                        <col style="width: 12%;">  <!-- ESPECIALISTA -->
-                        <col style="width: 12%;">  <!-- TOTAL -->
+                        <col style="width: 44%;">  <!-- CONCEPTO -->
+                        <col style="width: 10.4%;"> <!-- AUXILIARES -->
+                        <col style="width: 10.4%;"> <!-- NUTRI / PSICO -->
+                        <col style="width: 10.4%;"> <!-- GENERAL -->
+                        <col style="width: 10.4%;"> <!-- ESPECIALISTA -->
+                        <col style="width: 10.4%;"> <!-- TOTAL -->
                     </colgroup>
                     <thead>
                         <tr>
                             <th rowspan="2" style="width: 4%;">N°</th>
-                            <th rowspan="2" style="width: 36%;">CONCEPTO</th>
-                            <th colspan="2" style="width: 24%;">ENFERMERA</th>
-                            <th colspan="2" style="width: 24%;">MÉDICO</th>
-                            <th rowspan="2" class="th-total" style="width: 12%;">TOTAL</th>
+                            <th rowspan="2" style="width: 44%;">CONCEPTO</th>
+                            <th colspan="2" style="width: 20.8%;">ENFERMERA</th>
+                            <th colspan="2" style="width: 20.8%;">MÉDICO</th>
+                            <th rowspan="2" class="th-total" style="width: 10.4%;">TOTAL</th>
                         </tr>
                         <tr>
-                            <th style="width: 12%;">AUXILIARES</th>
-                            <th style="width: 12%;">NUTRI. / PSICO.</th>
-                            <th style="width: 12%;">GENERAL</th>
-                            <th style="width: 12%;">ESPECIALISTA</th>
+                            <th style="width: 10.4%;">AUXILIARES</th>
+                            <th style="width: 10.4%;">NUTRI. / PSICO.</th>
+                            <th style="width: 10.4%;">GENERAL</th>
+                            <th style="width: 10.4%;">ESPECIALISTA</th>
                         </tr>
                     </thead>
                     <tbody>
