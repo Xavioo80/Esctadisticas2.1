@@ -613,13 +613,68 @@
     padding-left: 6px !important;
   }
 
-  #at2rTable tbody tr:hover > td.sticky-col-first,
-  #at2rTable tbody tr:hover > td.sticky-col-num {
-    background-color: #e2e8f0 !important;
+  /* ── HOVER EXCLUSIVO POR CELDA: Resalta únicamente la celda activa sin desplazar celdas sticky ── */
+  #at2rTable tbody td:hover {
+    background-color: rgba(59, 130, 246, 0.22) !important;
+    box-shadow: inset 0 0 0 2px #3b82f6 !important;
+    position: relative !important;
+    z-index: 35 !important;
   }
-  [data-theme="dark"] #at2rTable tbody tr:hover > td.sticky-col-first,
-  [data-theme="dark"] #at2rTable tbody tr:hover > td.sticky-col-num {
-    background-color: #17253b !important;
+  #at2rTable tbody td.sticky-col-num:hover {
+    position: sticky !important;
+    left: 0 !important;
+    background-color: rgba(30, 58, 138, 0.65) !important;
+    box-shadow: inset 0 0 0 2px #3b82f6 !important;
+    color: #93c5fd !important;
+    z-index: 36 !important;
+  }
+  #at2rTable tbody td.sticky-col-first:hover {
+    position: sticky !important;
+    left: 36px !important;
+    text-align: left !important;
+    padding-left: 10px !important;
+    padding-right: 6px !important;
+    background-color: rgba(30, 58, 138, 0.65) !important;
+    box-shadow: inset 0 0 0 2px #3b82f6 !important;
+    color: #93c5fd !important;
+    z-index: 36 !important;
+  }
+  #at2rTable tbody td.col-total:hover {
+    background-color: rgba(59, 130, 246, 0.35) !important;
+    box-shadow: inset 0 0 0 2px #3b82f6 !important;
+    z-index: 35 !important;
+  }
+
+  /* Hover de celda en modo claro */
+  [data-theme="light"] #at2rTable tbody td:hover {
+    background-color: rgba(37, 99, 235, 0.14) !important;
+    box-shadow: inset 0 0 0 2px #2563eb !important;
+    position: relative !important;
+    z-index: 35 !important;
+  }
+  [data-theme="light"] #at2rTable tbody td.sticky-col-num:hover {
+    position: sticky !important;
+    left: 0 !important;
+    background-color: rgba(219, 234, 254, 0.95) !important;
+    box-shadow: inset 0 0 0 2px #2563eb !important;
+    color: #1d4ed8 !important;
+    z-index: 36 !important;
+  }
+  [data-theme="light"] #at2rTable tbody td.sticky-col-first:hover {
+    position: sticky !important;
+    left: 36px !important;
+    text-align: left !important;
+    padding-left: 10px !important;
+    padding-right: 6px !important;
+    background-color: rgba(219, 234, 254, 0.95) !important;
+    box-shadow: inset 0 0 0 2px #2563eb !important;
+    color: #1d4ed8 !important;
+    z-index: 36 !important;
+  }
+  [data-theme="light"] #at2rTable tbody td.col-total:hover {
+    background-color: rgba(191, 219, 254, 0.95) !important;
+    box-shadow: inset 0 0 0 2px #2563eb !important;
+    z-index: 35 !important;
   }
 
   #at2rTable tbody td {
@@ -633,6 +688,14 @@
     padding: 0 !important;
     background-color: var(--bg-surface);
     color: var(--text-primary);
+  }
+
+  /* Asegurar alineación a la izquierda y espaciado correcto para Conceptos */
+  #at2rTable tbody td.sticky-col-first,
+  #at2rTable thead th.sticky-col-first {
+    text-align: left !important;
+    padding-left: 8px !important;
+    padding-right: 6px !important;
   }
 
   #at2rTable tbody td.cell-clickable {
@@ -651,12 +714,75 @@
     background-color: var(--bg-subtle) !important;
   }
 
+  /* ── FILAS DE TOTALES (row-total-highlight): Sin recuadro ni resaltado invasivo ── */
   #at2rTable tbody tr.row-total-highlight td {
-    background-color: var(--bg-subtle) !important;
+    background-color: var(--bg-surface) !important;
+    color: var(--text-primary) !important;
     font-weight: 700 !important;
+    box-shadow: none !important;
+  }
+  #at2rTable tbody tr.row-total-highlight td:first-child,
+  #at2rTable tbody tr.row-total-highlight td.sticky-col-num {
+    background-color: var(--bg-surface) !important;
+    box-shadow: none !important;
   }
   #at2rTable tbody tr.row-total-highlight td.sticky-col-first {
+    background-color: var(--bg-surface) !important;
+    color: var(--text-primary) !important;
     font-weight: 800 !important;
+    box-shadow: none !important;
+    text-align: left !important;
+    padding-left: 8px !important;
+  }
+  #at2rTable tbody tr.row-total-highlight td.col-total {
+    background-color: var(--bg-subtle) !important;
+    color: var(--text-primary) !important;
+    font-weight: 800 !important;
+    box-shadow: none !important;
+  }
+
+  /* Modo claro para row-total-highlight */
+  [data-theme="light"] #at2rTable tbody tr.row-total-highlight td {
+    background-color: #ffffff !important;
+    color: var(--text-primary) !important;
+    box-shadow: none !important;
+  }
+  [data-theme="light"] #at2rTable tbody tr.row-total-highlight td:first-child,
+  [data-theme="light"] #at2rTable tbody tr.row-total-highlight td.sticky-col-num {
+    background-color: #ffffff !important;
+    box-shadow: none !important;
+  }
+  [data-theme="light"] #at2rTable tbody tr.row-total-highlight td.sticky-col-first {
+    background-color: #ffffff !important;
+    color: var(--text-primary) !important;
+    box-shadow: none !important;
+    text-align: left !important;
+    padding-left: 8px !important;
+  }
+  [data-theme="light"] #at2rTable tbody tr.row-total-highlight td.col-total {
+    background-color: #f8fafc !important;
+    color: var(--text-primary) !important;
+    box-shadow: none !important;
+  }
+
+  /* ── MORBILIDAD SUMMARY BOX ── */
+  .morb-summary-box,
+  .morb-summary-box-compact {
+    border: 1.5px solid #3b82f6 !important;
+  }
+  .morb-summary-box:hover,
+  .morb-summary-box-compact:hover {
+    border-color: #60a5fa !important;
+    box-shadow: 0 0 10px rgba(59, 130, 246, 0.4) !important;
+  }
+  [data-theme="light"] .morb-summary-box,
+  [data-theme="light"] .morb-summary-box-compact {
+    border: 1.5px solid #2563eb !important;
+  }
+  [data-theme="light"] .morb-summary-box:hover,
+  [data-theme="light"] .morb-summary-box-compact:hover {
+    border-color: #1d4ed8 !important;
+    box-shadow: 0 0 10px rgba(37, 99, 235, 0.3) !important;
   }
 </style>
 @endpush

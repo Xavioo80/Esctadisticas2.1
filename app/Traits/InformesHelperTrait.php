@@ -248,9 +248,15 @@ trait InformesHelperTrait
             'GINECO-OBSTETRA' => 4,
             'G.O.' => 4,
         ];
-        $omitir = ['TRABAJO SOCIAL', 'ODONTOLOGIA', 'ODONTOLOGÍA', 'CONSEJERIA', 'CONSEJERÍA', 'CONSEJERIAS', 'CONSEJERÍAS'];
+        $omitir = [
+            'TRABAJO SOCIAL', 'ODONTOLOGIA', 'ODONTOLOGÍA',
+            'CONSEJERIA', 'CONSEJERÍA', 'CONSEJERIAS', 'CONSEJERÍAS',
+            'PSICOLOGIA', 'PSICOLOGÍA', 'PSICOLOGO', 'PSICÓLOGO',
+            'NUTRICION', 'NUTRICIÓN', 'LICENCIADA EN NUTRICION', 'LICENCIADAS EN NUTRICION', 'LICENCIADA EN NUTRICIÓN', 'LICENCIADAS EN NUTRICIÓN', 'NUTRICIONISTA',
+            'FARMACIA', 'LABORATORIO'
+        ];
 
-        if (in_array($prof, $omitir)) {
+        if (!$force && in_array($prof, $omitir)) {
             return null;
         }
 
@@ -265,7 +271,7 @@ trait InformesHelperTrait
 
         // Chequeos por subcadena en la profesión
         if (str_contains($prof, 'AUXILIAR')) return 1;
-        if (str_contains($prof, 'ENFERMER') || str_contains($prof, 'NUTRICI') || str_contains($prof, 'PSICOLOG') || str_contains($prof, 'MENTAL')) return 2;
+        if (str_contains($prof, 'ENFERMER') || str_contains($prof, 'LICENCIAD')) return 2;
         if ($prof === 'MEDICO GENERAL' || $prof === 'MÉDICO GENERAL' || str_contains($prof, 'GENERAL') || str_contains($prof, 'ASISTENCIAL') || str_contains($prof, 'SERVICIO SOCIAL')) return 3;
         if (str_contains($prof, 'ESPECIALISTA') || str_contains($prof, 'PSIQUIATR') || str_contains($prof, 'GINECOL') || str_contains($prof, 'PEDIATR') || str_contains($prof, 'OBSTETR')) return 4;
 

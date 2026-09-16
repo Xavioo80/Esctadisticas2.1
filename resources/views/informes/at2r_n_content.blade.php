@@ -14,7 +14,7 @@
             <thead class="thead-premium sticky-top">
                 <tr class="bg-light">
                     <th rowspan="2" class="sticky-col-num align-middle text-center">N°</th>
-                    <th rowspan="2" class="sticky-col-first align-middle">CONCEPTO</th>
+                    <th rowspan="2" class="sticky-col-first align-middle text-start text-left" style="text-align: left !important; padding-left: 10px !important;">CONCEPTO</th>
                     <th colspan="2" class="text-primary">ENFERMERA</th>
                     <th colspan="2" class="text-danger">MÉDICO</th>
                     <th rowspan="2" class="align-middle bg-primary-soft">TOTAL</th>
@@ -58,7 +58,7 @@
                                 <td class="sticky-col-num text-center font-bold text-muted {{ $rowClass ? $rowClass.'-sticky' : '' }}" style="font-size: 0.74rem;">
                                     {{ $row['num'] ?? '' }}
                                 </td>
-                                <td class="sticky-col-first {{ $rowClass ? $rowClass.'-sticky' : '' }}">
+                                <td class="sticky-col-first text-start text-left {{ $rowClass ? $rowClass.'-sticky' : '' }}" style="text-align: left !important; padding-left: 10px !important; padding-right: 6px !important;">
                                     {{ $row['label'] }}
                                 </td>
                                 @if($row['is_manual'] ?? false)

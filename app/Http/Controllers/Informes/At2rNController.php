@@ -442,7 +442,7 @@ class At2rNController extends Controller
             }
         }
 
-        if ($idxPrenatalAdol !== null && $idxMujeresAdol !== null) {
+        if ($idxMujeresAdol !== null) {
             $totalMujeres1019 = [1 => 0, 2 => 0, 3 => 0, 4 => 0];
             foreach ($atencionesRaw as $r) {
                 $col = $getCol($r->prof, $r->medico ?? '');
@@ -451,24 +451,24 @@ class At2rNController extends Controller
                 }
             }
             for ($c = 1; $c <= 4; $c++) {
-                $results[$idxMujeresAdol][$c] = max(0, $totalMujeres1019[$c] - $results[$idxPrenatalAdol][$c]);
+                $results[$idxMujeresAdol][$c] = $totalMujeres1019[$c];
             }
         }
 
         // ── Obtener referencia de Morbilidad para comprobación ────────────
         $morbRef = $this->getMorbilidadReferenceData($ano, $mes, $jornada, $fechaInicio, $fechaFin, $isFecha);
         $morbMap = [
-            'No. De niños/as menores de 5 años con diarrea nuevo' => ['val' => $morbRef['diarreas_nuevas'], 'key' => 'diarreas_nuevas'],
-            'No. De niños/as menores de 5 años con diarrea que acuden a cita de seguimiento' => ['val' => $morbRef['diarreas_subs'], 'key' => 'diarreas_subs'],
-            'No. De Niños/as menores de 5 años con casos de Neumonía nuevos en el año' => ['val' => $morbRef['neumonias_nuevas'], 'key' => 'neumonias_nuevas'],
-            'No. De Niños/as menores de 5 años con Neumonía que acuden a su cita de Seguimiento' => ['val' => $morbRef['neumonias_subs'], 'key' => 'neumonias_subs'],
-            'No. de niños/as menores de 5 años con algun grado de Síndrome anémico diagnosticado' => ['val' => $morbRef['anemias_nuevas'], 'key' => 'anemias_nuevas'],
-            'Número de atenciones brindadas Nuevas de Diabetes Mellitus' => ['val' => $morbRef['diabetes_nuevas'], 'key' => 'diabetes_nuevas'],
-            'Número de atenciones brindadas Subsiguientes de Diabetes Mellitus' => ['val' => $morbRef['diabetes_subs'], 'key' => 'diabetes_subs'],
-            'Número de atenciones brindadas Nuevas de Hipertensión Arterial' => ['val' => $morbRef['hta_nuevas'], 'key' => 'hta_nuevas'],
-            'Número de atenciones brindadas Subsiguientes de Hipertensión Arterial' => ['val' => $morbRef['hta_subs'], 'key' => 'hta_subs'],
-            'Número de atenciones brindadas Nuevas de Enfermedad Renal Crónica' => ['val' => $morbRef['erc_nuevas'], 'key' => 'erc_nuevas'],
-            'Número de atenciones brindadas Subsiguientes de Enfermedad Renal Crónica' => ['val' => $morbRef['erc_subs'], 'key' => 'erc_subs'],
+            'Número de menores de 5 años con Diarrea' => ['val' => $morbRef['diarreas_nuevas'], 'key' => 'diarreas_nuevas'],
+            'Número de menores de 5 años con Diarrea que acuden a la cita de SEGUIMIENTO' => ['val' => $morbRef['diarreas_subs'], 'key' => 'diarreas_subs'],
+            'Número de menores de 5 años con Casos de Neumonía nuevos' => ['val' => $morbRef['neumonias_nuevas'], 'key' => 'neumonias_nuevas'],
+            'Número de menores de 5 años con Casos de Neumonía en SEGUIMIENTO' => ['val' => $morbRef['neumonias_subs'], 'key' => 'neumonias_subs'],
+            'Número de menores de 5 años con Síndrome Anémico Diagnosticado por Laboratorio' => ['val' => $morbRef['anemias_nuevas'], 'key' => 'anemias_nuevas'],
+            'Número de de atenciones brindadas Nuevas de Diabetes Mellitus' => ['val' => $morbRef['diabetes_nuevas'], 'key' => 'diabetes_nuevas'],
+            'Número de de atenciones brindadas Subsiguientes de Diabetes Mellitus' => ['val' => $morbRef['diabetes_subs'], 'key' => 'diabetes_subs'],
+            'Número de de atenciones brindadas Nuevas de HTA' => ['val' => $morbRef['hta_nuevas'], 'key' => 'hta_nuevas'],
+            'Número de de atenciones brindadas Subsiguientes de HTA' => ['val' => $morbRef['hta_subs'], 'key' => 'hta_subs'],
+            'Número de de atenciones brindadas Nuevas de Enfermedad Renal Crónica' => ['val' => $morbRef['erc_nuevas'], 'key' => 'erc_nuevas'],
+            'Número de de atenciones brindadas Subsiguientes de Enfermedad Renal Crónica' => ['val' => $morbRef['erc_subs'], 'key' => 'erc_subs'],
         ];
 
         // ── Agrupación de Atenciones por Rangos de Edad en columna Morbilidad ──
@@ -1042,63 +1042,63 @@ class At2rNController extends Controller
 
         $matchers = [
             'diarreas_nuevas' => [
-                'label' => 'No. De niños/as menores de 5 años con diarrea nuevo',
+                'label' => 'Número de menores de 5 años con Diarrea',
                 'is_menor5' => true,
                 'cond' => 'N',
                 'has_trans2' => true,
                 'test' => fn($d, $c, $cod) => (str_contains($d, 'DIARREA') || $cod === 'A09.X') && $c === 'N',
             ],
             'diarreas_subs' => [
-                'label' => 'No. De niños/as menores de 5 años con diarrea que acuden a cita de seguimiento',
+                'label' => 'Número de menores de 5 años con Diarrea que acuden a la cita de SEGUIMIENTO',
                 'is_menor5' => true,
                 'cond' => 'S',
                 'has_trans2' => false,
                 'test' => fn($d, $c, $cod) => (str_contains($d, 'DIARREA') || $cod === 'A09.X') && $c === 'S',
             ],
             'neumonias_nuevas' => [
-                'label' => 'No. De Niños/as menores de 5 años con casos de Neumonía nuevos en el año',
+                'label' => 'Número de menores de 5 años con Casos de Neumonía nuevos',
                 'is_menor5' => true,
                 'cond' => 'N',
                 'has_trans2' => true,
                 'test' => fn($d, $c, $cod) => (str_contains($d, 'NEUMONIA') || str_contains($d, 'BRONCONEUMONIA')) && $c === 'N',
             ],
             'neumonias_subs' => [
-                'label' => 'No. De Niños/as menores de 5 años con Neumonía que acuden a su cita de Seguimiento',
+                'label' => 'Número de menores de 5 años con Casos de Neumonía en SEGUIMIENTO',
                 'is_menor5' => true,
                 'cond' => 'S',
                 'has_trans2' => false,
                 'test' => fn($d, $c, $cod) => (str_contains($d, 'NEUMONIA') || str_contains($d, 'BRONCONEUMONIA')) && $c === 'S',
             ],
             'anemias_nuevas' => [
-                'label' => 'No. de niños/as menores de 5 años con algun grado de Síndrome anémico diagnosticado',
+                'label' => 'Número de menores de 5 años con Síndrome Anémico Diagnosticado por Laboratorio',
                 'is_menor5' => true,
                 'cond' => 'N',
                 'has_trans2' => true,
                 'test' => fn($d, $c, $cod) => str_contains($d, 'ANEMIA') && $c === 'N',
             ],
             'diabetes_nuevas' => [
-                'label' => 'Número de atenciones brindadas Nuevas de Diabetes Mellitus',
+                'label' => 'Número de de atenciones brindadas Nuevas de Diabetes Mellitus',
                 'is_menor5' => false,
                 'cond' => 'N',
                 'has_trans2' => true,
                 'test' => fn($d, $c, $cod) => (str_contains($d, 'DIABETES') || $cod === 'E14.9' || $d === 'DM2') && $c === 'N',
             ],
             'diabetes_subs' => [
-                'label' => 'Número de atenciones brindadas Subsiguientes de Diabetes Mellitus',
+                'label' => 'Número de de atenciones brindadas Subsiguientes de Diabetes Mellitus',
                 'is_menor5' => false,
                 'cond' => 'S',
                 'has_trans2' => false,
                 'test' => fn($d, $c, $cod) => (str_contains($d, 'DIABETES') || $cod === 'E14.9' || $d === 'DM2') && $c === 'S',
             ],
             'hta_nuevas' => [
-                'label' => 'Número de atenciones brindadas Nuevas de Hipertensión Arterial',
+                'label' => 'Número de de atenciones brindadas Nuevas de HTA',
                 'is_menor5' => false,
                 'cond' => 'N',
                 'has_trans2' => true,
                 'test' => fn($d, $c, $cod) => (str_contains($d, 'HIPERTENSION') || $d === 'HTA' || $cod === 'I10.X') && $c === 'N',
             ],
             'hta_subs' => [
-                'label' => 'Número de atenciones brindadas Subsiguientes de Hipertensión Arterial',
+                'label' => 'Número de de atenciones brindadas Subsiguientes de HTA',
                 'is_menor5' => false,
                 'cond' => 'S',
                 'has_trans2' => false,
@@ -1631,30 +1631,30 @@ class At2rNController extends Controller
     private function getAgeRows(): array
     {
         return [
-            ['label' => 'menores de 1 mes primera vez', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'D' || (strtoupper(trim($r->tipo ?? '')) === 'M' && (int)$r->edad === 0) || (strtoupper(trim($r->tipo ?? '')) === 'A' && $r->edad !== null && (int)$r->edad === 0)) || ($r->edad === null && str_contains($r->rango ?? '', 'MENOR DE 1 MES'))) && $this->getCondRecord($r) === 'N'],
-            ['label' => 'menores de 1 mes subsiguiente', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'D' || (strtoupper(trim($r->tipo ?? '')) === 'M' && (int)$r->edad === 0) || (strtoupper(trim($r->tipo ?? '')) === 'A' && $r->edad !== null && (int)$r->edad === 0)) || ($r->edad === null && str_contains($r->rango ?? '', 'MENOR DE 1 MES'))) && $this->getCondRecord($r) === 'S'],
-            ['label' => '1 mes a un año primera vez', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'M' && (int)$r->edad >= 1) || ($r->edad === null && str_contains($r->rango ?? '', '1 MES A 1 AÑO'))) && $this->getCondRecord($r) === 'N'],
-            ['label' => '1 mes a un año subsiguiente', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'M' && (int)$r->edad >= 1) || ($r->edad === null && str_contains($r->rango ?? '', '1 MES A 1 AÑO'))) && $this->getCondRecord($r) === 'S'],
-            ['label' => '1-4 años primera vez', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 1 && (int)$r->edad <= 4) || ($r->edad === null && str_contains($r->rango ?? '', '1 A 4 AÑOS'))) && $this->getCondRecord($r) === 'N'],
-            ['label' => '1-4 años subsiguiente', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 1 && (int)$r->edad <= 4) || ($r->edad === null && str_contains($r->rango ?? '', '1 A 4 AÑOS'))) && $this->getCondRecord($r) === 'S'],
-            ['label' => '5-9 años primera vez', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 5 && (int)$r->edad <= 9) || ($r->edad === null && str_contains($r->rango ?? '', '5 A 9 AÑOS'))) && $this->getCondRecord($r) === 'N'],
-            ['label' => '5-9 años subsiguiente', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 5 && (int)$r->edad <= 9) || ($r->edad === null && str_contains($r->rango ?? '', '5 A 9 AÑOS'))) && $this->getCondRecord($r) === 'S'],
-            ['label' => '10-14 años primera vez', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 10 && (int)$r->edad <= 14) || ($r->edad === null && str_contains($r->rango ?? '', '10 A 14 AÑOS'))) && $this->getCondRecord($r) === 'N'],
-            ['label' => '10-14 años subsiguiente', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 10 && (int)$r->edad <= 14) || ($r->edad === null && str_contains($r->rango ?? '', '10 A 14 AÑOS'))) && $this->getCondRecord($r) === 'S'],
-            ['label' => '15-19 años primera vez', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 15 && (int)$r->edad <= 19) || ($r->edad === null && str_contains($r->rango ?? '', '15 A 19 AÑOS'))) && $this->getCondRecord($r) === 'N'],
-            ['label' => '15-19 años sub siguiente', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 15 && (int)$r->edad <= 19) || ($r->edad === null && str_contains($r->rango ?? '', '15 A 19 AÑOS'))) && $this->getCondRecord($r) === 'S'],
-            ['label' => '20-49 años primera vez', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 20 && (int)$r->edad <= 49) || ($r->edad === null && str_contains($r->rango ?? '', '20 A 49 AÑOS'))) && $this->getCondRecord($r) === 'N'],
-            ['label' => '20-49 años subsiguiente', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 20 && (int)$r->edad <= 49) || ($r->edad === null && str_contains($r->rango ?? '', '20 A 49 AÑOS'))) && $this->getCondRecord($r) === 'S'],
-            ['label' => '50-59 años primera vez', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 50 && (int)$r->edad <= 59) || ($r->edad === null && str_contains($r->rango ?? '', '50 A 59 AÑOS'))) && $this->getCondRecord($r) === 'N'],
-            ['label' => '50-59 años subsiguiente', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 50 && (int)$r->edad <= 59) || ($r->edad === null && str_contains($r->rango ?? '', '50 A 59 AÑOS'))) && $this->getCondRecord($r) === 'S'],
-            ['label' => '60...- años primera vez', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 60) || ($r->edad === null && (str_contains($r->rango ?? '', '60') || str_contains($r->rango ?? '', 'MAYORES')))) && $this->getCondRecord($r) === 'N'],
-            ['label' => '60...- años subsiguiente', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 60) || ($r->edad === null && (str_contains($r->rango ?? '', '60') || str_contains($r->rango ?? '', 'MAYORES')))) && $this->getCondRecord($r) === 'S'],
-            ['label' => 'TOTAL PACIENTES ATENDIDOS', 'sum' => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], 'color' => 'bg-info-soft'],
+            ['label' => 'Menores de 1 MES 1a. VEZ', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'D' || (strtoupper(trim($r->tipo ?? '')) === 'M' && (int)$r->edad === 0) || (strtoupper(trim($r->tipo ?? '')) === 'A' && $r->edad !== null && (int)$r->edad === 0)) || ($r->edad === null && str_contains($r->rango ?? '', 'MENOR DE 1 MES'))) && $this->getCondRecord($r) === 'N'],
+            ['label' => 'Menores de 1 MES SUBSIGUIENTE', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'D' || (strtoupper(trim($r->tipo ?? '')) === 'M' && (int)$r->edad === 0) || (strtoupper(trim($r->tipo ?? '')) === 'A' && $r->edad !== null && (int)$r->edad === 0)) || ($r->edad === null && str_contains($r->rango ?? '', 'MENOR DE 1 MES'))) && $this->getCondRecord($r) === 'S'],
+            ['label' => '1 Mes a 1 año 1a. VEZ', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'M' && (int)$r->edad >= 1) || ($r->edad === null && str_contains($r->rango ?? '', '1 MES A 1 AÑO'))) && $this->getCondRecord($r) === 'N'],
+            ['label' => '1 Mes a 1 año SUBSIGUIENTE', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'M' && (int)$r->edad >= 1) || ($r->edad === null && str_contains($r->rango ?? '', '1 MES A 1 AÑO'))) && $this->getCondRecord($r) === 'S'],
+            ['label' => '1 - 4 Años 1a. VEZ', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 1 && (int)$r->edad <= 4) || ($r->edad === null && str_contains($r->rango ?? '', '1 A 4 AÑOS'))) && $this->getCondRecord($r) === 'N'],
+            ['label' => '1 - 4 Años SUBSIGUIENTE', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 1 && (int)$r->edad <= 4) || ($r->edad === null && str_contains($r->rango ?? '', '1 A 4 AÑOS'))) && $this->getCondRecord($r) === 'S'],
+            ['label' => '5 - 9 Años 1a. VEZ', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 5 && (int)$r->edad <= 9) || ($r->edad === null && str_contains($r->rango ?? '', '5 A 9 AÑOS'))) && $this->getCondRecord($r) === 'N'],
+            ['label' => '5 - 9 Años SUBSIGUIENTE', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 5 && (int)$r->edad <= 9) || ($r->edad === null && str_contains($r->rango ?? '', '5 A 9 AÑOS'))) && $this->getCondRecord($r) === 'S'],
+            ['label' => '10 - 14 Años 1a. VEZ', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 10 && (int)$r->edad <= 14) || ($r->edad === null && str_contains($r->rango ?? '', '10 A 14 AÑOS'))) && $this->getCondRecord($r) === 'N'],
+            ['label' => '10 - 14 Años SUBSIGUIENTE', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 10 && (int)$r->edad <= 14) || ($r->edad === null && str_contains($r->rango ?? '', '10 A 14 AÑOS'))) && $this->getCondRecord($r) === 'S'],
+            ['label' => '15 - 19 Años 1a. VEZ', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 15 && (int)$r->edad <= 19) || ($r->edad === null && str_contains($r->rango ?? '', '15 A 19 AÑOS'))) && $this->getCondRecord($r) === 'N'],
+            ['label' => '15 - 19 Años SUBSIGUIENTE', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 15 && (int)$r->edad <= 19) || ($r->edad === null && str_contains($r->rango ?? '', '15 A 19 AÑOS'))) && $this->getCondRecord($r) === 'S'],
+            ['label' => '20 - 49 Años 1a. VEZ', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 20 && (int)$r->edad <= 49) || ($r->edad === null && str_contains($r->rango ?? '', '20 A 49 AÑOS'))) && $this->getCondRecord($r) === 'N'],
+            ['label' => '20 - 49 Años SUBSIGUIENTE', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 20 && (int)$r->edad <= 49) || ($r->edad === null && str_contains($r->rango ?? '', '20 A 49 AÑOS'))) && $this->getCondRecord($r) === 'S'],
+            ['label' => '50 - 59 Años 1a. VEZ', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 50 && (int)$r->edad <= 59) || ($r->edad === null && str_contains($r->rango ?? '', '50 A 59 AÑOS'))) && $this->getCondRecord($r) === 'N'],
+            ['label' => '50 - 59 Años SUBSIGUIENTE', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 50 && (int)$r->edad <= 59) || ($r->edad === null && str_contains($r->rango ?? '', '50 A 59 AÑOS'))) && $this->getCondRecord($r) === 'S'],
+            ['label' => '60 y + Años 1a. VEZ', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 60) || ($r->edad === null && (str_contains($r->rango ?? '', '60') || str_contains($r->rango ?? '', 'MAYORES')))) && $this->getCondRecord($r) === 'N'],
+            ['label' => '60 y + Años SUBSIGUIENTE', 'match' => fn($r) => ((strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 60) || ($r->edad === null && (str_contains($r->rango ?? '', '60') || str_contains($r->rango ?? '', 'MAYORES')))) && $this->getCondRecord($r) === 'S'],
+            ['label' => 'Total Pacientes Atendidos', 'sum' => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], 'color' => 'bg-info-soft'],
             ['label' => 'Número de Atenciones de Mujeres', 'match' => fn($r) => strtoupper(trim($r->sexo ?? '')) === 'M'],
             ['label' => 'Número de Atenciones de Hombres', 'match' => fn($r) => strtoupper(trim($r->sexo ?? '')) === 'H'],
             ['label' => 'Total atenciones a mujeres y hombres', 'sum' => [19, 20], 'color' => 'bg-info-soft', 'hidden' => true],
-            ['label' => 'No. Consultas espontaneas', 'diff' => [18, 23]],
-            ['label' => 'No. Consultas referidas', 'match' => fn($r) => trim($r->referido_de ?? '') !== '' || (
+            ['label' => 'Número de Atenciones Espontáneas', 'diff' => [18, 23]],
+            ['label' => 'Número de Atenciones Referidas', 'match' => fn($r) => trim($r->referido_de ?? '') !== '' || (
                 (strtoupper($r->diagnostico_1 ?? '') == 'REFERENCIAS RECIBIDAS' ||
                  strtoupper($r->diagnostico_2 ?? '') == 'REFERENCIAS RECIBIDAS' ||
                  strtoupper($r->diagnostico_3 ?? '') == 'REFERENCIAS RECIBIDAS' ||
@@ -1718,9 +1718,9 @@ class At2rNController extends Controller
         ];
 
         return [
-            ['label' => 'Numero de Atenciones del Recién Nacido para Control Temprano antes de los 5 dias', 'match_atencion' => fn($r) => trim(strtoupper($r->tipo ?? '')) == 'D' && $r->edad < 5, 'color' => 'bg-green-soft'],
+            ['label' => 'Número de Atenciones del Recién Nacido para Control Temprano antes de los 5 días', 'match_atencion' => fn($r) => trim(strtoupper($r->tipo ?? '')) == 'D' && $r->edad < 5, 'color' => 'bg-green-soft'],
             [
-                'label' => 'No. De niños/as menores de 5 años con diarrea nuevo',
+                'label' => 'Número de menores de 5 años con Diarrea',
                 'match' => function($r) {
                     $t = strtoupper(trim($r->tipo ?? ''));
                     $e = (int)($r->edad ?? 0);
@@ -1734,7 +1734,7 @@ class At2rNController extends Controller
                 'color' => 'bg-green-soft'
             ],
             [
-                'label' => 'No. De niños/as menores de 5 años con diarrea que acuden a cita de seguimiento',
+                'label' => 'Número de menores de 5 años con Diarrea que acuden a la cita de SEGUIMIENTO',
                 'match' => function($r) {
                     $t = strtoupper(trim($r->tipo ?? ''));
                     $e = (int)($r->edad ?? 0);
@@ -1747,9 +1747,9 @@ class At2rNController extends Controller
                 },
                 'color' => 'bg-green-soft'
             ],
-            ['label' => 'No. De Niños/as menores de 5 años con deshidratación rehidratados en la US', 'diag' => 'REHIDRATACION ORAL', 'age_max' => 4, 'color' => 'bg-green-soft', 'is_manual' => true, 'manual_key' => 'rehidratados'],
+            ['label' => 'Número de menores de 5 años con Deshidratación Rehidratados en el ES', 'diag' => 'REHIDRATACION ORAL', 'age_max' => 4, 'color' => 'bg-green-soft', 'is_manual' => true, 'manual_key' => 'rehidratados'],
             [
-                'label' => 'No. De Niños/as menores de 5 años con casos de Neumonía nuevos en el año',
+                'label' => 'Número de menores de 5 años con Casos de Neumonía nuevos',
                 'match' => function($r) {
                     $t = strtoupper(trim($r->tipo ?? ''));
                     $e = (int)($r->edad ?? 0);
@@ -1763,7 +1763,7 @@ class At2rNController extends Controller
                 'color' => 'bg-green-soft'
             ],
             [
-                'label' => 'No. De Niños/as menores de 5 años con Neumonía que acuden a su cita de Seguimiento',
+                'label' => 'Número de menores de 5 años con Casos de Neumonía en SEGUIMIENTO',
                 'match' => function($r) {
                     $t = strtoupper(trim($r->tipo ?? ''));
                     $e = (int)($r->edad ?? 0);
@@ -1777,7 +1777,7 @@ class At2rNController extends Controller
                 'color' => 'bg-green-soft'
             ],
             [
-                'label' => 'No. de niños/as menores de 5 años con algun grado de Síndrome anémico diagnosticado',
+                'label' => 'Número de menores de 5 años con Síndrome Anémico Diagnosticado por Laboratorio',
                 'match' => function($r) {
                     $t = strtoupper(trim($r->tipo ?? ''));
                     $e = (int)($r->edad ?? 0);
@@ -1790,11 +1790,11 @@ class At2rNController extends Controller
                 },
                 'color' => 'bg-green-soft'
             ],
-            ['label' => 'Número de menores de 5 años con crecimiento adecuado (Gráficas peso/talla y talla/edad)', 'diff' => [27, 37, 39, 40, 41], 'color' => 'bg-green-soft'],
-            ['label' => 'Número de menores de 5 años sin desnutrición crónica (Gráfica talla/edad)', 'diff' => [27, 37, 39, 40, 41], 'color' => 'bg-green-soft'],
-            ['label' => 'Número de menores de 5 años con baja talla y baja talla severa (Gráfica talla/edad)', 'match' => fn($r) => in_array(strtoupper(trim($r->diagnostico ?? '')), ['BAJA TALLA', 'BAJA TALLA SEVERA', 'TALLA BAJA', 'TALLA BAJA SEVERA']) && (strtoupper($r->tipo) == 'D' || strtoupper($r->tipo) == 'M' || (strtoupper($r->tipo) == 'A' && $r->edad < 5)), 'color' => 'bg-green-soft'],
-            ['label' => 'Número de menores de 5 años sin desnutrición aguda ni sobrepeso/obesidad (Gráfica peso/talla)', 'diff' => [27, 37, 39, 40, 41], 'color' => 'bg-green-soft'],
-            ['label' => 'Número de menores de 5 años emaciados y severamente emaciados (Gráfica peso/talla)', 'match' => fn($r) => in_array(strtoupper(trim($r->diagnostico ?? '')), ['DESNUTRICION AGUDA', 'DESNUTRICION AGUDA SEVERA', 'EMACIADO', 'EMACIADO SEVERO']) && (strtoupper($r->tipo) == 'D' || strtoupper($r->tipo) == 'M' || (strtoupper($r->tipo) == 'A' && $r->edad < 5)), 'color' => 'bg-green-soft'],
+            ['label' => 'Número de menores de 5 años con crecimiento adecuado equivale a normal (Gráficas longitud/talla para la edad y peso para la longitud/talla entre +2 y -2 DE)', 'diff' => [27, 37, 39, 40, 41], 'color' => 'bg-green-soft'],
+            ['label' => 'Número de menores de 5 años sin desnutrición crónica (Gráfica Longitud/talla para la edad mayor o igual a -2 DE)', 'diff' => [27, 37, 39, 40, 41], 'color' => 'bg-green-soft'],
+            ['label' => 'Número de menores de 5 años con baja talla y baja talla severa (Gráfica Longitud/talla para la edad debajo -2 DE)', 'match' => fn($r) => in_array(strtoupper(trim($r->diagnostico ?? '')), ['BAJA TALLA', 'BAJA TALLA SEVERA', 'TALLA BAJA', 'TALLA BAJA SEVERA']) && (strtoupper($r->tipo) == 'D' || strtoupper($r->tipo) == 'M' || (strtoupper($r->tipo) == 'A' && $r->edad < 5)), 'color' => 'bg-green-soft'],
+            ['label' => 'Número de menores de 5 años sin desnutrición aguda ni sobrepeso/obesidad (Gráfica peso para la Longitud/talla entre +2 DE y -2 DE o perímetro braquial igual o superior a 12.5 cm, o sin edema nutricional)', 'diff' => [27, 37, 39, 40, 41], 'color' => 'bg-green-soft'],
+            ['label' => 'Número de menores de 5 años emaciados y severamente emaciados ( Gráfica peso para Longitud/talla debajo -2 DE o perímetro braquial menor de 12.5cm o edema nutricional)', 'match' => fn($r) => in_array(strtoupper(trim($r->diagnostico ?? '')), ['DESNUTRICION AGUDA', 'DESNUTRICION AGUDA SEVERA', 'EMACIADO', 'EMACIADO SEVERO']) && (strtoupper($r->tipo) == 'D' || strtoupper($r->tipo) == 'M' || (strtoupper($r->tipo) == 'A' && $r->edad < 5)), 'color' => 'bg-green-soft'],
             ['label' => 'Número de menores de 5 años con sobrepeso y obesidad (Gráfica peso para la Longitud/Talla mayor o igual a +2 DE)', 'diag' => ['OBESIDAD', 'SOBREPESO', 'OBESIDAD SEVERA'], 'age_max' => 4, 'color' => 'bg-green-soft'],
             ['label' => 'Número de menores de 5 años con crecimiento inadecuado persistente (en 2 controles sucesivos) en el mes.', 'diag' => ['CRECIMIENTO INADECUADO', 'CRECIMIENTO INADECUADO PERSISTENTE'], 'age_max' => 4, 'color' => 'bg-green-soft'],
             ['label' => 'Número de menores de 5 años con Discapacidad Nuevos', 'diag' => ['DISCAPACIDAD', 'DISCAPACITADO', 'DISCAPACIDAD NUEVO'], 'cond' => 'N', 'age_max' => 4, 'color' => 'bg-green-soft'],
@@ -1806,8 +1806,8 @@ class At2rNController extends Controller
             ['label' => 'Número de mujeres que se les aplicó autoinyectables trimestral', 'diag' => 'MUJERES QUE SE LES APLICÓ AUTOINYECTABLES TRIMESTRAL', 'color' => 'bg-purple-lite'],
             ['label' => 'Número de DIU con cobre insertados', 'diag' => ['DIU CON COBRE INSERTADOS', 'DIU INSERTADOS', 'DIU CON COBRE'], 'color' => 'bg-purple-lite'],
             ['label' => 'Número de DIU con levonorgestrel insertados', 'diag' => ['DIU CON LEVONORGESTREL INSERTADOS', 'DIU CON LEVONORGESTREL', 'DIU LNG', 'MIRENA'], 'color' => 'bg-purple-lite'],
-            ['label' => 'Número de mujeres que se les insertó Implante con levonorgestrel 5 años (JADELLE)', 'diag' => 'INSERCIÓN DE IMPLANTE CON LEVONORGESTREL 5 AÑOS (JADELLE)', 'color' => 'bg-purple-lite'],
-            ['label' => 'Número de mujeres que se les insertó Implante con Etonogestrel 3 años (NXT)', 'diag' => ['INSERCIÓN DE IMPLANTE CON ETONOGESTREL 3 AÑOS (NXT)', 'IMPLANTE SUB DERMICO', 'IMPLANTE CON ETONOGESTREL', 'NXT'], 'color' => 'bg-purple-lite'],
+            ['label' => 'Número de mujeres que se les insertó Implante con levonorgestrel 5 años', 'diag' => ['INSERCIÓN DE IMPLANTE CON LEVONORGESTREL 5 AÑOS (JADELLE)', 'IMPLANTON LEVONORGESTREL 5 AÑOS', 'JADELLE'], 'color' => 'bg-purple-lite'],
+            ['label' => 'Número de mujeres que se les insertó Implante con Etonogestrel 3 años', 'diag' => ['INSERCIÓN DE IMPLANTE CON ETONOGESTREL 3 AÑOS (NXT)', 'IMPLANTE SUB DERMICO', 'IMPLANTE CON ETONOGESTREL', 'NXT', 'IMPLANON'], 'color' => 'bg-purple-lite'],
             ['label' => 'Número de mujeres que se les retiró implante', 'diag' => ['RETIRO DE IMPLANTE', 'RETIRO IMPLANON'], 'color' => 'bg-purple-lite'],
             ['label' => 'Número de mujeres que se les retiró DIU', 'diag' => 'RETIRO DE DIU', 'color' => 'bg-purple-lite'],
             [
@@ -1877,7 +1877,7 @@ class At2rNController extends Controller
                 'color' => 'bg-orange-soft'
             ],
             [
-                'label' => 'Controles Puerperales',
+                'label' => 'Total de Controles Puerperales',
                 'sum_rows' => [66, 67],
                 'color' => 'bg-orange-soft'
             ],
@@ -1886,7 +1886,7 @@ class At2rNController extends Controller
             ['label' => 'Número de atencion de adolescentes de 10 a 19 años varones', 'match_atencion' => fn($r) => $r->tipo == 'A' && $r->edad >= 10 && $r->edad <= 19 && strtoupper($r->sexo) == 'H', 'color' => 'bg-info-soft'],
             ['label' => 'Detección de Casos presuntivos de Tuberculosis', 'diag' => ['DETECCIÓN DE CASOS PRESUNTIVOS DE TUBERCULOSIS', 'CASO PRESUNTIVO DE TUBERCULOSIS', 'SINTOMATICO RESPIRATORIO'], 'cond' => 'N', 'color' => 'bg-info-soft'],
             [
-                'label' => 'Número de atenciones brindadas Nuevas de Diabetes Mellitus',
+                'label' => 'Número de de atenciones brindadas Nuevas de Diabetes Mellitus',
                 'match' => function($r) {
                     $d = $this->cleanDiag($r->diagnostico ?? '');
                     return (str_contains($d, 'DIABETES') || $d === 'DM2' || trim($r->cod ?? '') === 'E14.9') && strtoupper(trim($r->cond_diag ?? '')) === 'N';
@@ -1894,7 +1894,7 @@ class At2rNController extends Controller
                 'color' => 'bg-green-soft'
             ],
             [
-                'label' => 'Número de atenciones brindadas Subsiguientes de Diabetes Mellitus',
+                'label' => 'Número de de atenciones brindadas Subsiguientes de Diabetes Mellitus',
                 'match' => function($r) {
                     $d = $this->cleanDiag($r->diagnostico ?? '');
                     return (str_contains($d, 'DIABETES') || $d === 'DM2' || trim($r->cod ?? '') === 'E14.9') && strtoupper(trim($r->cond_diag ?? '')) === 'S';
@@ -1902,7 +1902,7 @@ class At2rNController extends Controller
                 'color' => 'bg-green-soft'
             ],
             [
-                'label' => 'Número de atenciones brindadas Nuevas de Hipertensión Arterial',
+                'label' => 'Número de de atenciones brindadas Nuevas de HTA',
                 'match' => function($r) {
                     $d = $this->cleanDiag($r->diagnostico ?? '');
                     return (str_contains($d, 'HIPERTENSION') || $d === 'HTA' || trim($r->cod ?? '') === 'I10.X') && strtoupper(trim($r->cond_diag ?? '')) === 'N';
@@ -1910,7 +1910,7 @@ class At2rNController extends Controller
                 'color' => 'bg-green-soft'
             ],
             [
-                'label' => 'Número de atenciones brindadas Subsiguientes de Hipertensión Arterial',
+                'label' => 'Número de de atenciones brindadas Subsiguientes de HTA',
                 'match' => function($r) {
                     $d = $this->cleanDiag($r->diagnostico ?? '');
                     return (str_contains($d, 'HIPERTENSION') || $d === 'HTA' || trim($r->cod ?? '') === 'I10.X') && strtoupper(trim($r->cond_diag ?? '')) === 'S';
@@ -1918,7 +1918,7 @@ class At2rNController extends Controller
                 'color' => 'bg-green-soft'
             ],
             [
-                'label' => 'Número de atenciones brindadas Nuevas de Enfermedad Renal Crónica',
+                'label' => 'Número de de atenciones brindadas Nuevas de Enfermedad Renal Crónica',
                 'match' => function($r) {
                     $d = $this->cleanDiag($r->diagnostico ?? '');
                     return (str_contains($d, 'RENAL CRONICA') || str_contains($d, 'ENFERMEDAD RENAL') || $d === 'ERC') && strtoupper(trim($r->cond_diag ?? '')) === 'N';
@@ -1926,19 +1926,19 @@ class At2rNController extends Controller
                 'color' => 'bg-orange-soft'
             ],
             [
-                'label' => 'Número de atenciones brindadas Subsiguientes de Enfermedad Renal Crónica',
+                'label' => 'Número de de atenciones brindadas Subsiguientes de Enfermedad Renal Crónica',
                 'match' => function($r) {
                     $d = $this->cleanDiag($r->diagnostico ?? '');
                     return (str_contains($d, 'RENAL CRONICA') || str_contains($d, 'ENFERMEDAD RENAL') || $d === 'ERC') && strtoupper(trim($r->cond_diag ?? '')) === 'S';
                 },
                 'color' => 'bg-orange-soft'
             ],
-            ['label' => 'Número de atenciones brindadas Nuevas de Cáncer Cérvico Uterino', 'diag' => ['CANCER DE CERVIX', 'CCU', 'CANCER CCU', 'CANCER CERVICO UTERINO', 'CÁNCER CÉRVICO UTERINO'], 'cond' => 'N', 'color' => 'bg-orange-soft'],
-            ['label' => 'Número de atenciones brindadas Subsiguientes de Cáncer Cérvico Uterino', 'diag' => ['CANCER DE CERVIX', 'CCU', 'CANCER CCU', 'CANCER CERVICO UTERINO', 'CÁNCER CÉRVICO UTERINO'], 'cond' => 'S', 'color' => 'bg-orange-soft'],
+            ['label' => 'Número de de atenciones brindadas Nuevas de Cáncer Cérvico Uterino', 'diag' => ['CANCER DE CERVIX', 'CCU', 'CANCER CCU', 'CANCER CERVICO UTERINO', 'CÁNCER CÉRVICO UTERINO'], 'cond' => 'N', 'color' => 'bg-orange-soft'],
+            ['label' => 'Número de de atenciones brindadas Subsiguientes de Cáncer Cérvico Uterino', 'diag' => ['CANCER DE CERVIX', 'CCU', 'CANCER CCU', 'CANCER CERVICO UTERINO', 'CÁNCER CÉRVICO UTERINO'], 'cond' => 'S', 'color' => 'bg-orange-soft'],
 
 
-            ['label' => 'Número de atenciones brindadas Nuevas de Cáncer Priorizados', 'match' => fn($r) => (str_contains(strtoupper(trim($r->diagnostico ?? '')), 'CANCER') || str_contains(strtoupper(trim($r->diagnostico ?? '')), 'CÁNCER')) && strtoupper(trim($r->cond_diag ?? '')) == 'N', 'color' => 'bg-orange-soft'],
-            ['label' => 'Número de atenciones brindadas Subsiguientes de Cáncer Priorizados', 'match' => fn($r) => (str_contains(strtoupper(trim($r->diagnostico ?? '')), 'CANCER') || str_contains(strtoupper(trim($r->diagnostico ?? '')), 'CÁNCER')) && strtoupper(trim($r->cond_diag ?? '')) == 'S', 'color' => 'bg-orange-soft'],
+            ['label' => 'Número de de atenciones brindadas Nuevas de Cáncer Priorizados', 'match' => fn($r) => (str_contains(strtoupper(trim($r->diagnostico ?? '')), 'CANCER') || str_contains(strtoupper(trim($r->diagnostico ?? '')), 'CÁNCER')) && strtoupper(trim($r->cond_diag ?? '')) == 'N', 'color' => 'bg-orange-soft'],
+            ['label' => 'Número de de atenciones brindadas Subsiguientes de Cáncer Priorizados', 'match' => fn($r) => (str_contains(strtoupper(trim($r->diagnostico ?? '')), 'CANCER') || str_contains(strtoupper(trim($r->diagnostico ?? '')), 'CÁNCER')) && strtoupper(trim($r->cond_diag ?? '')) == 'S', 'color' => 'bg-orange-soft'],
             ['label' => 'Número de atenciones por psicología-psiquiatría', 'match_atencion' => fn($r) => (str_contains(strtoupper($r->prof ?? ''), 'PSICOLOG') || str_contains(strtoupper($r->prof ?? ''), 'PSIQ')), 'color' => 'bg-info-soft'],
             ['label' => 'Número de atenciones brindadas a Migrantes Irregulares', 'diag' => 'MIGRANTES IRREGULARES', 'color' => 'bg-info-soft'],
             ['label' => 'Número de atenciones brindadas a Migrantes hondureños retornados', 'diag' => 'MIGRANTES HONDUREÑOS RETORNADOS', 'color' => 'bg-info-soft'],
