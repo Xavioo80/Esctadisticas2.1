@@ -258,29 +258,50 @@
             color: #000000 !important;
         }
 
-        /* Página 1: 40 filas exactas calibradas para llenar la primera hoja sin desbordar */
+        /* Página 1: Filas 1 a 19 (Grupos Etarios y Totales) */
         .table-page-1 thead th {
-            padding: 3.2px 2px !important;
-            font-size: 0.80rem !important;
+            padding: 3.5px 2px !important;
+            font-size: 0.82rem !important;
             line-height: 1.15 !important;
         }
         .table-page-1 td {
-            padding: 2.6px 4px !important;
-            font-size: 0.81rem !important;
-            line-height: 1.20 !important;
+            padding: 3.0px 4px !important;
+            font-size: 0.85rem !important;
+            line-height: 1.22 !important;
         }
         .table-page-1 td.col-num {
-            font-size: 0.83rem !important;
+            font-size: 0.86rem !important;
             font-weight: 800 !important;
         }
         .table-page-1 td.col-label {
-            font-size: 0.81rem !important;
+            font-size: 0.84rem !important;
             font-weight: 600 !important;
             padding-left: 5px !important;
         }
         .table-page-1 td.col-val,
         .table-page-1 td.col-tot {
-            font-size: 0.84rem !important;
+            font-size: 0.87rem !important;
+            font-weight: 700 !important;
+        }
+
+        /* Página 1: Filas 20 a 40 (Reducidas 0.5 para que las descripciones largas no desborden) */
+        .table-page-1 tr.row-range-20-40 td {
+            padding: 1.8px 4px !important;
+            font-size: 0.73rem !important;
+            line-height: 1.12 !important;
+        }
+        .table-page-1 tr.row-range-20-40 td.col-num {
+            font-size: 0.74rem !important;
+            font-weight: 800 !important;
+        }
+        .table-page-1 tr.row-range-20-40 td.col-label {
+            font-size: 0.72rem !important;
+            font-weight: 600 !important;
+            padding-left: 5px !important;
+        }
+        .table-page-1 tr.row-range-20-40 td.col-val,
+        .table-page-1 tr.row-range-20-40 td.col-tot {
+            font-size: 0.75rem !important;
             font-weight: 700 !important;
         }
 
@@ -534,10 +555,12 @@
                                 </tr>
                             @else
                                 @php
+                                    $rowNum = (int)($row['num'] ?? 0);
+                                    $is20to40 = ($rowNum >= 20 && $rowNum <= 40);
                                     $lbl = strtolower(trim($row['label']));
                                     $isTotRow = str_starts_with($lbl, 'total') || in_array($lbl, ['total pacientes atendidos', 'total de consultas', 'total de menores de 5 años atendidos']);
                                 @endphp
-                                <tr class="{{ $isTotRow ? 'row-total-print' : '' }}">
+                                <tr class="{{ $isTotRow ? 'row-total-print' : '' }} {{ $is20to40 ? 'row-range-20-40' : '' }}">
                                     <td class="col-num">{{ $row['num'] ?? '' }}</td>
                                     <td class="col-label">{{ $row['label'] }}</td>
                                     <td class="col-val">{{ number_format($row['cols'][1] ?? 0) }}</td>
