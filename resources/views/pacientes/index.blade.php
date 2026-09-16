@@ -156,30 +156,43 @@
             padding: 0 0.75rem !important;
         }
     }
-    /* Tabla ultra compacta y responsiva */
+    /* Tabla ultra compacta, responsiva y al 100% de ancho */
     .pacientes-compact-table {
-        font-size: 0.67rem !important;
+        width: 100% !important;
+        min-width: 100% !important;
+        font-size: 0.73rem !important;
         border-collapse: separate !important;
         border-spacing: 0 !important;
+        table-layout: auto !important;
     }
     .pacientes-compact-table th {
-        padding: 3px 5px !important;
-        font-size: 0.68rem !important;
+        padding: 5px 8px !important;
+        font-size: 0.72rem !important;
         font-weight: 700 !important;
         color: var(--text-muted) !important;
         border-right: 1px solid var(--border-color) !important;
         white-space: nowrap !important;
+        letter-spacing: 0.02em;
+    }
+    .pacientes-compact-table th:last-child {
+        border-right: none !important;
     }
     .pacientes-compact-table td {
-        padding: 2px 5px !important;
-        font-size: 0.67rem !important;
+        padding: 4px 8px !important;
+        font-size: 0.73rem !important;
         border-right: 1px solid var(--border-color) !important;
         white-space: nowrap !important;
         vertical-align: middle !important;
     }
+    .pacientes-compact-table td:last-child {
+        border-right: none !important;
+    }
+    .pacientes-compact-table tr:hover td {
+        background-color: var(--bg-hover, rgba(77, 124, 254, 0.05)) !important;
+    }
     .pacientes-compact-table .table-text-truncate {
         display: inline-block;
-        max-width: 220px;
+        max-width: 320px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -187,26 +200,26 @@
     }
     .pacientes-compact-table .table-text-truncate-sm {
         display: inline-block;
-        max-width: 140px;
+        max-width: 200px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
         vertical-align: middle;
     }
     .pacientes-compact-table .tel-direct-input {
-        width: 80px;
-        height: 22px;
-        font-size: 0.67rem;
-        padding: 0 3px;
+        width: 95px;
+        height: 24px;
+        font-size: 0.72rem;
+        padding: 0 4px;
     }
     .pacientes-compact-table .btn-action-cell {
-        width: 21px;
-        height: 21px;
+        width: 24px;
+        height: 24px;
         border-radius: var(--radius-sm, 4px);
         padding: 0;
     }
     .pacientes-compact-table .btn-action-cell i {
-        font-size: 0.68rem;
+        font-size: 0.75rem;
     }
 
     /* En pantallas medianas y laptops (<= 1366px): compactar TODO */
@@ -471,7 +484,7 @@
     </div>
 
     <!-- Contenedor principal de la tabla adaptativo -->
-    <div id="pacientes-table-container" class="flex-grow-1 position-relative d-flex flex-column overflow-hidden" style="min-height: 400px;">
+    <div id="pacientes-table-container" class="flex-grow-1 position-relative d-flex flex-column overflow-hidden w-100" style="min-height: 400px; width: 100%;">
         @include('pacientes.partials.table')
     </div>
 </div>
