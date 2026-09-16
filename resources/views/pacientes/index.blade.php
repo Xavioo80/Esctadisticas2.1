@@ -596,10 +596,98 @@
     }
     function ocultarStatus() { $('#status-message').addClass('d-none'); }
 
+    // ── Estado de Scroll Infinito Dinámico (100 en 100) ────────────────
+    let currentPage = 1;
+    let hasMorePages = true;
+    let isLoadingMore = false;
+
+    function initInfiniteScroll() {
+        const $root = $('#pacientes-table-root');
+        if ($root.length) {
+            currentPage = parseInt($root.data('current-page')) || 1;
+            hasMorePages = $root.data('has-more') == '1';
+            isLoadingMore = false;
+        }
+
+        const $scrollContainer = $('#pacientes-scroll-container');
+        $scrollContainer.off('scroll.infinite').on('scroll.infinite', function () {
+            if (isLoadingMore || !hasMorePages) return;
+
+            const scrollTop = $(this).scrollTop();
+            const innerHeight = $(this).innerHeight();
+            const scrollHeight = $(this)[0].scrollHeight;
+
+            // Disparar carga cuando esté a 250px del fondo
+            if (scrollTop + innerHeight >= scrollHeight - 250) {
+                cargarSiguientesPacientes();
+            }
+        });
+
+        $('#btn-scroll-top').off('click').on('click', function () {
+            $('#pacientes-scroll-container').animate({ scrollTop: 0 }, 250);
+        });
+    }
+
+    function cargarSiguientesPacientes() {
+        if (isLoadingMore || !hasMorePages) return;
+
+        isLoadingMore = true;
+        $('#infinite-scroll-loader').removeClass('d-none');
+        $('#badge-scroll-status').html('<i class="spinner-border spinner-border-sm me-1" style="width:0.65rem;height:0.65rem;border-width:1.5px;"></i> Cargando siguientes 100...');
+
+        const s = $('#input-search-pacientes').val() || '';
+        const nextPage = currentPage + 1;
+
+        $.ajax({
+            url: PACIENTES_INDEX_URL,
+            type: 'GET',
+            data: {
+                search: s,
+                page: nextPage,
+                per_page: 100,
+                append: 1
+            },
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            success: function (res) {
+                if (res && res.success) {
+                    if (res.html && res.html.trim().length > 0) {
+                        $('#pacientes-tbody').append(res.html);
+                        bindDirectTelInputs();
+                        bindResyncRowButtons();
+                        bindRecalcEdadButtons();
+                        bindGuardarFilaButtons();
+                    }
+
+                    currentPage = res.current_page;
+                    hasMorePages = res.has_more;
+
+                    $('#lbl-cargados').text(Number(res.count_loaded).toLocaleString());
+                    $('#lbl-total').text(Number(res.total).toLocaleString());
+
+                    if (!hasMorePages) {
+                        $('#infinite-scroll-end').removeClass('d-none');
+                        $('#badge-scroll-status').html('<i class="bi bi-check2-all me-1"></i> Lista completa cargada');
+                    } else {
+                        $('#infinite-scroll-end').addClass('d-none');
+                        $('#badge-scroll-status').html('<i class="bi bi-arrow-down-up me-1"></i> Desplazamiento dinámico (100 en 100)');
+                    }
+                }
+            },
+            error: function (xhr) {
+                console.error("Error al cargar más pacientes:", xhr);
+                $('#badge-scroll-status').html('<i class="bi bi-exclamation-triangle me-1"></i> Error de carga');
+            },
+            complete: function () {
+                isLoadingMore = false;
+                $('#infinite-scroll-loader').addClass('d-none');
+            }
+        });
+    }
+
     function recargarTabla(appendSearch = true) {
         const $container = $('#pacientes-table-container');
         $container.css('opacity', '0.5').css('pointer-events', 'none');
-        const data = {};
+        const data = { per_page: 100 };
         if (appendSearch) {
             const s = $('#input-search-pacientes').val();
             if (s) data.search = s;
@@ -615,6 +703,7 @@
                 bindResyncRowButtons();
                 bindRecalcEdadButtons();
                 bindGuardarFilaButtons();
+                initInfiniteScroll();
             },
             error: function () {
                 $container.css('opacity', '1').css('pointer-events', 'auto');
@@ -634,6 +723,9 @@
     }
 
     $(document).ready(function () {
+        // ── Inicializar Scroll Infinito ─────────────────────────────────
+        initInfiniteScroll();
+
         // ── Búsqueda en tiempo real ─────────────────────────────────────
         let searchTimeout = null;
         $('#input-search-pacientes').on('input', function () {
@@ -644,7 +736,7 @@
                 $.ajax({
                     url: PACIENTES_INDEX_URL,
                     type: 'GET',
-                    data: { search: val },
+                    data: { search: val, per_page: 100 },
                     headers: { 'X-Requested-With': 'XMLHttpRequest' },
                     success: function (html) {
                         $('#pacientes-table-container').html(html).css('opacity', '1').css('pointer-events', 'auto');
@@ -652,6 +744,7 @@
                         bindResyncRowButtons();
                         bindRecalcEdadButtons();
                         bindGuardarFilaButtons();
+                        initInfiniteScroll();
                     },
                     error: function () {
                         $('#pacientes-table-container').css('opacity', '1').css('pointer-events', 'auto');
