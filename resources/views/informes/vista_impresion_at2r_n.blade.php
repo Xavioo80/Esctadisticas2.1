@@ -100,7 +100,7 @@
 
         .print-page {
             width: 8.5in;
-            height: 13.75in;
+            height: 13.8in;
             max-height: 13.85in;
             background: #ffffff;
             padding: 4mm 6mm 4mm 6mm;
@@ -119,12 +119,18 @@
             page-break-after: avoid;
         }
 
+        .page-content-wrapper {
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+        }
+
         /* ─── Encabezado Institucional ─── */
         .header-grid {
             display: grid;
             grid-template-columns: 85px 1fr 85px;
             align-items: center;
-            margin-bottom: 3px;
+            margin-bottom: 4px;
         }
 
         .header-title-box {
@@ -133,7 +139,7 @@
         }
 
         .header-title-box .inst-1 {
-            font-size: 0.72rem;
+            font-size: 0.78rem;
             font-weight: 800;
             color: #0f172a;
             letter-spacing: 0.4px;
@@ -141,21 +147,21 @@
         }
 
         .header-title-box .inst-2 {
-            font-size: 0.65rem;
+            font-size: 0.70rem;
             font-weight: 700;
             color: #334155;
             text-transform: uppercase;
         }
 
         .header-title-box .inst-3 {
-            font-size: 0.58rem;
+            font-size: 0.62rem;
             font-weight: 600;
             color: #64748b;
             text-transform: uppercase;
         }
 
         .header-title-box .inst-report {
-            font-size: 0.82rem;
+            font-size: 0.88rem;
             font-weight: 900;
             color: #1e3a8a;
             letter-spacing: 0.5px;
@@ -167,11 +173,11 @@
             display: grid;
             grid-template-columns: 2fr 1.1fr 1fr 0.8fr;
             background-color: #f1f5f9;
-            border: 1px solid #000000;
-            padding: 2px 6px;
-            font-size: 0.62rem;
+            border: 1.2px solid #000000;
+            padding: 3px 8px;
+            font-size: 0.68rem;
             font-weight: 700;
-            margin-bottom: 3px;
+            margin-bottom: 4px;
             line-height: 1.2;
         }
 
@@ -185,9 +191,9 @@
             justify-content: space-between;
             align-items: center;
             border-bottom: 1.5px solid #000000;
-            padding-bottom: 2px;
-            margin-bottom: 3px;
-            font-size: 0.64rem;
+            padding-bottom: 3px;
+            margin-bottom: 4px;
+            font-size: 0.68rem;
             font-weight: 800;
             color: #0f172a;
         }
@@ -204,20 +210,16 @@
         .table-at2rn th,
         .table-at2rn td {
             border: 1px solid #000000 !important;
-            padding: 1.6px 3px !important;
-            font-size: 0.66rem !important;
-            line-height: 1.1 !important;
             vertical-align: middle !important;
             word-wrap: break-word;
+            overflow-wrap: break-word;
         }
 
         .table-at2rn thead th {
             background-color: #f1f5f9 !important;
             color: #000000 !important;
             font-weight: 800 !important;
-            font-size: 0.64rem !important;
             text-align: center !important;
-            padding: 2px 2px !important;
             border-bottom: 1.5px solid #000000 !important;
             text-transform: uppercase;
         }
@@ -233,20 +235,16 @@
 
         .table-at2rn tbody td.col-num {
             text-align: center !important;
-            font-weight: 700 !important;
             color: #000000 !important;
         }
 
         .table-at2rn tbody td.col-label {
             text-align: left !important;
-            font-weight: 500 !important;
             color: #000000 !important;
-            padding-left: 4px !important;
         }
 
         .table-at2rn tbody td.col-val {
             text-align: center !important;
-            font-weight: 600 !important;
             color: #000000 !important;
         }
 
@@ -255,6 +253,58 @@
             font-weight: 800 !important;
             background-color: #f8fafc !important;
             color: #000000 !important;
+        }
+
+        /* Página 1: 40 filas - Mayor altura y fuente para llenar perfectamente la hoja Oficio */
+        .table-page-1 th {
+            padding: 3.5px 3px !important;
+            font-size: 0.72rem !important;
+            line-height: 1.15 !important;
+        }
+        .table-page-1 td {
+            padding: 4.8px 4px !important;
+            font-size: 0.74rem !important;
+            line-height: 1.25 !important;
+        }
+        .table-page-1 td.col-num {
+            font-size: 0.75rem !important;
+            font-weight: 800 !important;
+        }
+        .table-page-1 td.col-label {
+            font-size: 0.73rem !important;
+            font-weight: 600 !important;
+            padding-left: 5px !important;
+        }
+        .table-page-1 td.col-val,
+        .table-page-1 td.col-tot {
+            font-size: 0.76rem !important;
+            font-weight: 700 !important;
+        }
+
+        /* Página 2: ~48 filas + Firmas - Altura ajustada para calzar perfecto sin desbordar */
+        .table-page-2 th {
+            padding: 2.8px 3px !important;
+            font-size: 0.68rem !important;
+            line-height: 1.1 !important;
+        }
+        .table-page-2 td {
+            padding: 3.2px 3.5px !important;
+            font-size: 0.70rem !important;
+            line-height: 1.18 !important;
+        }
+        .table-page-2 td.col-num {
+            font-size: 0.70rem !important;
+            font-weight: 800 !important;
+        }
+        .table-page-2 td.col-label {
+            font-size: 0.69rem !important;
+            font-weight: 600 !important;
+            padding-left: 4px !important;
+        }
+        .table-page-2 td.col-val,
+        .table-page-2 td.col-tot {
+            font-size: 0.72rem !important;
+            font-weight: 700 !important;
         }
 
         /* Filas Especiales y Totales */
@@ -269,10 +319,10 @@
             background-color: #0f172a !important;
             color: #ffffff !important;
             font-weight: 900 !important;
-            font-size: 0.68rem !important;
+            font-size: 0.70rem !important;
             text-align: center !important;
             letter-spacing: 2px;
-            padding: 2px !important;
+            padding: 3px !important;
             border: 1px solid #000000 !important;
         }
 
@@ -281,21 +331,21 @@
             display: grid;
             grid-template-columns: 1fr 1fr 1fr;
             gap: 12px;
-            margin-top: 4px;
+            margin-top: 6px;
             padding-top: 4px;
             border-top: 1.5px solid #000000;
         }
 
         .signature-box {
             text-align: center;
-            font-size: 0.60rem;
+            font-size: 0.64rem;
             color: #000000;
             line-height: 1.2;
         }
 
         .signature-line {
             border-top: 1.2px solid #000000;
-            margin: 22px auto 3px auto;
+            margin: 26px auto 3px auto;
             width: 85%;
         }
 
@@ -303,12 +353,13 @@
             font-weight: 800;
             text-transform: uppercase;
             letter-spacing: 0.3px;
+            font-size: 0.66rem;
         }
 
         .signature-subtitle {
             font-weight: 600;
             color: #334155;
-            font-size: 0.55rem;
+            font-size: 0.58rem;
         }
 
         /* ─── Pie de Página de Hoja ─── */
@@ -316,12 +367,12 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 0.56rem;
+            font-size: 0.58rem;
             font-weight: 700;
             color: #475569;
             border-top: 0.8px solid #94a3b8;
             padding-top: 2px;
-            margin-top: 2px;
+            margin-top: 3px;
         }
 
         /* ─── Media Print Específico ─── */
@@ -350,7 +401,7 @@
                 margin: 0 !important;
                 width: 100% !important;
                 max-width: 100% !important;
-                height: 13.75in !important;
+                height: 13.8in !important;
                 max-height: 13.85in !important;
                 min-height: 13.75in !important;
                 padding: 3mm 4mm 3mm 4mm !important;
@@ -393,10 +444,17 @@
             }
         }
 
-        // Dividir exactamente en 2 páginas balanceadas
-        // Page 1: Primeras 46 filas
-        // Page 2: Filas restantes (47 en adelante) + Bloque de Firmas
-        $splitPoint = 46;
+        // Encontrar dinámicamente el punto de corte para Página 1:
+        // Debe llegar exactamente hasta "Total de menores de 5 años Atendidos" (Fila 40)
+        $splitPoint = 40;
+        foreach ($visibleRows as $idx => $r) {
+            $lbl = mb_strtolower(trim($r['label'] ?? ''));
+            if (str_contains($lbl, 'total de menores de 5') || str_contains($lbl, 'total menores de 5')) {
+                $splitPoint = $idx + 1; // Incluye esta fila en la página 1
+                break;
+            }
+        }
+
         $page1Rows = array_slice($visibleRows, 0, $splitPoint);
         $page2Rows = array_slice($visibleRows, $splitPoint);
     @endphp
@@ -407,7 +465,7 @@
         {{-- HOJA 1: PÁGINA 1 DE 2                                            --}}
         {{-- ══════════════════════════════════════════════════════════════════ --}}
         <div class="print-page">
-            <div>
+            <div class="page-content-wrapper">
                 <!-- Encabezado Institucional Hoja 1 -->
                 <div class="header-grid">
                     <div style="text-align: left;">
@@ -433,7 +491,7 @@
                 </div>
 
                 <!-- Tabla Hoja 1 -->
-                <table class="table-at2rn">
+                <table class="table-at2rn table-page-1">
                     <colgroup>
                         <col style="width: 4%;">   <!-- N° -->
                         <col style="width: 46%;">  <!-- CONCEPTO -->
@@ -467,7 +525,7 @@
                             @else
                                 @php
                                     $lbl = strtolower(trim($row['label']));
-                                    $isTotRow = str_starts_with($lbl, 'total') || in_array($lbl, ['total pacientes atendidos', 'total de consultas']);
+                                    $isTotRow = str_starts_with($lbl, 'total') || in_array($lbl, ['total pacientes atendidos', 'total de consultas', 'total de menores de 5 años atendidos']);
                                 @endphp
                                 <tr class="{{ $isTotRow ? 'row-total-print' : '' }}">
                                     <td class="col-num">{{ $row['num'] ?? '' }}</td>
@@ -495,7 +553,7 @@
         {{-- HOJA 2: PÁGINA 2 DE 2                                            --}}
         {{-- ══════════════════════════════════════════════════════════════════ --}}
         <div class="print-page">
-            <div>
+            <div class="page-content-wrapper">
                 <!-- Encabezado de Continuidad Hoja 2 -->
                 <div class="header-page2-mini">
                     <span><i class="bi bi-file-earmark-text me-1"></i> INFORME MENSUAL DE ATENCIONES Y CONSULTAS (AT-2R N) — CONTINUACIÓN</span>
@@ -503,7 +561,7 @@
                 </div>
 
                 <!-- Tabla Hoja 2 -->
-                <table class="table-at2rn">
+                <table class="table-at2rn table-page-2">
                     <colgroup>
                         <col style="width: 4%;">   <!-- N° -->
                         <col style="width: 46%;">  <!-- CONCEPTO -->
