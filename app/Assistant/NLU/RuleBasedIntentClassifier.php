@@ -34,6 +34,17 @@ class RuleBasedIntentClassifier implements IntentClassifierInterface
             return new IntentResult(IntentType::APRENDIZAJE_MEMORIA, 1.0, 'Comando de aprendizaje autónomo', 'RuleBased');
         }
 
+        // 3.5 Detección de Top / Ranking / Reglas Condicionales Estilo Excel de Morbilidad y Diagnósticos
+        $esReglaCondicional = preg_match('/(?:mayor(?:es)?\s+(?:que|a)|m[aá]s\s+de|>\s*\d+|menor(?:es)?\s+(?:que|a)|menos\s+de|<\s*\d+|entre\s+\d+\s+y\s+\d+|de\s+\d+\s+a\s+\d+\s+casos|igual\s+(?:a|=)|por\s+encima\s+del?\s+(?:promedio|media)|por\s+debajo\s+del?\s+(?:promedio|media)|superiores?\s+al?\s+promedio|inferiores?\s+al?\s+promedio|[uú]ltim[oa]s?\s*(?:\d+)?|bottom\s*(?:\d+)?|(?:menos|menor)\s+frecuentes?|que\s+contengan?|con\s+palabra)\b/iu', $clean);
+        
+        $esTopMorbilidad = preg_match('/(?:top\s*(?:\d+)?|primeras?\s*(?:\d+)?|\d+\s*primeras?|primeros?\s*(?:\d+)?|\d+\s*primeros?|principales|ranking|(?:m[aá]s|mayor(?:es)?)\s+(?:frecuentes?|comunes?|atendid[ao]s?|registrad[ao]s?))\s*(?:de\s+)?(?:morbilidad|patolog[ií]as?|diagn[oó]sticos?|enfermedad(?:es)?|causas?)/iu', $clean)
+            || preg_match('/(?:causas?\s+de\s+morbilidad|diagn[oó]sticos?\s+m[aá]s\s+frecuentes?|patolog[ií]as?\s+m[aá]s\s+frecuentes?|ranking\s+de\s+morbilidad)/iu', $clean)
+            || ($esReglaCondicional && preg_match('/(?:morbilidad|patolog[ií]as?|diagn[oó]sticos?|casos|enfermedades)/iu', $clean));
+
+        if ($esTopMorbilidad) {
+            return new IntentResult(IntentType::CONSULTAR_TOP_DIAGNOSTICOS, 0.99, 'Consulta de top / reglas condicionales de morbilidad y diagnósticos', 'RuleBased');
+        }
+
         // 4. Detección de Patologías / Morbilidad / Diagnósticos
         $tieneDiagnostico = preg_match('/(?:diarrea|gastroenterit|resfri|gripe|catarro|dengue|hipertens|presion alta|diabet|azucar|asucar|neumon|asma|parasit|faringit|amigdalit)/iu', $clean);
         $esInformesAt1 = preg_match('/(?:individual(?:es)?|detalle|registros|lista|informes?\s*at-?1|tabla\s+at-?1)/iu', $clean);

@@ -58,6 +58,27 @@ class SemanticQuery
     /** @var array<string> Lista de colonias para multiconsultas */
     public array $colonias = [];
 
+    /** @var int Límite de resultados para rankings/top consultas */
+    public int $limite = 10;
+
+    /** @var string|null Tipo de regla condicional estilo Excel ('mayor_que', 'menor_que', 'entre', 'igual_a', 'top_n', 'bottom_n', 'top_porcentaje', 'bottom_porcentaje', 'por_encima_promedio', 'por_debajo_promedio', 'texto_contiene') */
+    public ?string $regla_tipo = null;
+
+    /** @var float|null Primer valor para la regla condicional */
+    public ?float $regla_valor_1 = null;
+
+    /** @var float|null Segundo valor para reglas de rango ('entre') */
+    public ?float $regla_valor_2 = null;
+
+    /** @var string Campo evaluado en la condición ('total', 'nuevos', 'subsiguientes', 'mujeres', 'hombres') */
+    public string $regla_campo = 'total';
+
+    /** @var string|null Texto para reglas de coincidencia textual */
+    public ?string $regla_texto = null;
+
+    /** @var string Dirección de ordenación ('desc' o 'asc') */
+    public string $orden = 'desc';
+
     /** @var string|null Jornada laboral ('MATUTINA', 'VESPERTINA', 'FIN DE SEMANA') */
     public ?string $jornada = null;
 

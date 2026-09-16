@@ -231,6 +231,100 @@ class SemanticQueryInterpreter
             }
         }
 
+        // A.0.2 Detección de Top / Ranking / Reglas Condicionales Estilo Excel de Morbilidad y Diagnósticos
+        // Ej: "top 10 causas de morbilidad", "diagnósticos con más de 500 casos", "diagnósticos entre 100 y 300 casos", "por encima del promedio", "10 menos frecuentes"
+        $esReglaCondicional = (bool)preg_match('/(?:mayor(?:es)?\s+(?:que|a)|m[aá]s\s+de|>\s*\d+|menor(?:es)?\s+(?:que|a)|menos\s+de|<\s*\d+|entre\s+\d+\s+y\s+\d+|de\s+\d+\s+a\s+\d+\s+casos|igual\s+(?:a|=)|por\s+encima\s+del?\s+(?:promedio|media)|por\s+debajo\s+del?\s+(?:promedio|media)|superiores?\s+al?\s+promedio|inferiores?\s+al?\s+promedio|[uú]ltim[oa]s?\s*(?:\d+)?|bottom\s*(?:\d+)?|(?:menos|menor)\s+frecuentes?|que\s+contengan?|con\s+palabra)\b/iu', $clean);
+
+        $esTopMorbilidad = (bool)(
+            preg_match('/(?:top\s*(?:\d+)?|primeras?\s*(?:\d+)?|\d+\s*primeras?|primeros?\s*(?:\d+)?|\d+\s*primeros?|principales|ranking|(?:m[aá]s|mayor(?:es)?)\s+(?:frecuentes?|comunes?|atendid[ao]s?|registrad[ao]s?))\s*(?:de\s+)?(?:morbilidad|patolog[ií]as?|diagn[oó]sticos?|enfermedad(?:es)?|causas?)/iu', $clean)
+            || preg_match('/(?:causas?\s+de\s+morbilidad|diagn[oó]sticos?\s+m[aá]s\s+frecuentes?|patolog[ií]as?\s+m[aá]s\s+frecuentes?|ranking\s+de\s+morbilidad)/iu', $clean)
+            || ($esReglaCondicional && preg_match('/(?:morbilidad|patolog[ií]as?|diagn[oó]sticos?|casos|enfermedades)/iu', $clean))
+        );
+
+        if ($esTopMorbilidad) {
+            $query->intencion = 'top_diagnosticos';
+            $lim = 10;
+
+            if (preg_match('/\b(?:[uú]ltim[oa]s?|bottom|(?:menos|menor)\s+frecuentes?)\s*(\d+)?\b/iu', $clean, $mBot)) {
+                $lim = !empty($mBot[1]) ? (int)$mBot[1] : 10;
+                $query->regla_tipo = 'bottom_n';
+                $query->orden = 'asc';
+            } elseif (preg_match('/\b(?:top|primeras?|primeros?|ranking)\s*(\d+)\b/iu', $clean, $mLim)) {
+                $lim = (int)$mLim[1];
+                $query->regla_tipo = 'top_n';
+                $query->orden = 'desc';
+            } elseif (preg_match('/\b(\d+)\s*(?:primeras?|primeros?|principales|causas?|patolog[ií]as?|diagn[oó]sticos?)\b/iu', $clean, $mLim)) {
+                $lim = (int)$mLim[1];
+                $query->regla_tipo = 'top_n';
+                $query->orden = 'desc';
+            }
+
+            // Reglas de comparación numérica (Excel Style)
+            if (preg_match('/\b(?:entre|de)\s+(\d+(?:\.\d+)?)\s*(?:y|a|-)\s*(\d+(?:\.\d+)?)\b/iu', $clean, $mRange)) {
+                $query->regla_tipo = 'entre';
+                $query->regla_valor_1 = (float)$mRange[1];
+                $query->regla_valor_2 = (float)$mRange[2];
+                $lim = 100;
+            } elseif (preg_match('/\b(?:mayor(?:es)?\s+(?:que|a)|m[aá]s\s+de|superiores?\s+a|>\s*)\s*(\d+(?:\.\d+)?)\b/iu', $clean, $mGt)) {
+                $query->regla_tipo = 'mayor_que';
+                $query->regla_valor_1 = (float)$mGt[1];
+                $lim = 100;
+            } elseif (preg_match('/\b(?:menor(?:es)?\s+(?:que|a)|menos\s+de|inferiores?\s+a|<\s*)\s*(\d+(?:\.\d+)?)\b/iu', $clean, $mLt)) {
+                $query->regla_tipo = 'menor_que';
+                $query->regla_valor_1 = (float)$mLt[1];
+                $lim = 100;
+            } elseif (preg_match('/\b(?:igual\s+(?:a|=)|exactamente)\s*(\d+(?:\.\d+)?)\b/iu', $clean, $mEq)) {
+                $query->regla_tipo = 'igual_a';
+                $query->regla_valor_1 = (float)$mEq[1];
+                $lim = 100;
+            } elseif (preg_match('/\b(?:por\s+encima\s+del?\s+(?:promedio|media)|superiores?\s+al?\s+promedio)\b/iu', $clean)) {
+                $query->regla_tipo = 'por_encima_promedio';
+                $lim = 100;
+            } elseif (preg_match('/\b(?:por\s+debajo\s+del?\s+(?:promedio|media)|inferiores?\s+al?\s+promedio)\b/iu', $clean)) {
+                $query->regla_tipo = 'por_debajo_promedio';
+                $lim = 100;
+            } elseif (preg_match('/\b(?:que\s+contengan?|con\s+palabra|que\s+tengan?)\s+[\'"]?([a-záéíóúñ\s]+)[\'"]?/iu', $clean, $mTxt)) {
+                $txt = trim($mTxt[1]);
+                if (!empty($txt)) {
+                    $query->regla_tipo = 'texto_contiene';
+                    $query->regla_texto = $txt;
+                    $lim = 100;
+                }
+            }
+
+            // Campo objetivo de la regla
+            if (preg_match('/(?:casos?\s+nuevos?|nuevos?)/iu', $clean)) {
+                $query->regla_campo = 'nuevos';
+            } elseif (preg_match('/(?:subsiguientes?|casos?\s+subsiguientes?)/iu', $clean)) {
+                $query->regla_campo = 'subsiguientes';
+            } elseif (preg_match('/(?:mujeres?|femenin[oa]s?)/iu', $clean)) {
+                $query->regla_campo = 'mujeres';
+            } elseif (preg_match('/(?:hombres?|masculin[oa]s?)/iu', $clean)) {
+                $query->regla_campo = 'hombres';
+            } else {
+                $query->regla_campo = 'total';
+            }
+
+            $query->limite = ($lim > 0 && $lim <= 500) ? $lim : 10;
+            $query->ano = preg_match('/\b(202[0-9])\b/', $clean, $ym) ? (int)$ym[1] : ($prevYear ?: (int)date('Y'));
+            
+            // Meses
+            $mesesNombres = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+            foreach ($mesesNombres as $mNom) {
+                if (preg_match('/\b' . $mNom . '\b/iu', $clean)) {
+                    $query->mes = strtoupper($mNom);
+                    break;
+                }
+            }
+
+            $query->formato = (preg_match('/(?:gr[aá]fic[ao]s?)/iu', $clean) ? 'grafico' : (preg_match('/(?:excel|descarga)/iu', $clean) ? 'excel' : 'tabla'));
+            $query->solicita_grafico = ($query->formato === 'grafico');
+            $query->solicita_excel = ($query->formato === 'excel');
+            $query->explicacion = "Consulta condicional estilo Excel de morbilidad ({$query->regla_tipo})" . ($query->mes ? " en {$query->mes}" : "") . " en el año {$query->ano}";
+            $query->confianza = 1.0;
+            return $query;
+        }
+
         // A. Detección de Continuación de Hilo Temporal ("ahora en junio", "y en julio", "en mayo", "solo el mes de julio")
         if (preg_match('/^(?:ahora\s+(?:en|para)|y\s+(?:en|para)|en|para|qu[eé]\s+tal\s+(?:en|para)|y|pero\s+en|solo\s+(?:el\s+)?(?:mes\s+de\s+)?|[uú]nicamente\s+(?:el\s+)?(?:mes\s+de\s+)?|del\s+mes\s+de\s+)?\s*(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)(?:\s+(?:del?\s+)?(202[0-9]))?[\s\.,?!]*$/iu', $clean, $mMonth)) {
             $query->es_continuacion_hilo = true;

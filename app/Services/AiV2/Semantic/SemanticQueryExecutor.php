@@ -53,6 +53,9 @@ class SemanticQueryExecutor
             case 'patologia_resumen':
                 return $this->executePatologiaPorMes($query, $t0);
 
+            case 'top_diagnosticos':
+                return $this->executeTopDiagnosticos($query, $t0);
+
             case 'atenciones_por_mes':
                 return $this->executeAtencionesPorMes($query, $t0);
 
@@ -1684,6 +1687,285 @@ class SemanticQueryExecutor
                     'tool' => 'semantic_informes_at1_diagnosticos',
                     'args' => ['patologias' => $patologias, 'medicos' => $medicos, 'meses' => $meses, 'ano' => $ano],
                     'result' => ['total_registros' => $totalCasos]
+                ]
+            ],
+            'latency_ms' => round((microtime(true) - $t0) * 1000)
+        ];
+    }
+
+    /**
+     * Ejecuta el ranking de Top N y Reglas de Formato Condicional Estilo Excel
+     * (Mayor que, Menor que, Entre, Igual a, Por encima del promedio, Top/Bottom N, Texto)
+     */
+    protected function executeTopDiagnosticos(SemanticQuery $query, float $t0): array
+    {
+        $ano = $query->ano ?: (int)date('Y');
+        $mes = $query->mes;
+        $limite = ($query->limite > 0 && $query->limite <= 500) ? $query->limite : 10;
+        $reglaTipo = $query->regla_tipo ?: 'top_n';
+        $reglaCampo = $query->regla_campo ?: 'total';
+        $v1 = $query->regla_valor_1;
+        $v2 = $query->regla_valor_2;
+        $txt = $query->regla_texto;
+        $orden = $query->orden ?: ($reglaTipo === 'bottom_n' ? 'asc' : 'desc');
+
+        // Mapeo de columna a evaluar
+        $colMap = [
+            'total' => 'COUNT(*)',
+            'nuevos' => "SUM(CASE WHEN cond_diagnostico = 'N' OR cond = 'N' THEN 1 ELSE 0 END)",
+            'subsiguientes' => "SUM(CASE WHEN cond_diagnostico = 'S' OR cond = 'S' THEN 1 ELSE 0 END)",
+            'mujeres' => "SUM(CASE WHEN sexo IN ('M', 'FEMENINO') THEN 1 ELSE 0 END)",
+            'hombres' => "SUM(CASE WHEN sexo IN ('H', 'MASCULINO') THEN 1 ELSE 0 END)"
+        ];
+        $evalCol = $colMap[$reglaCampo] ?? 'COUNT(*)';
+
+        // 1. Consulta base consolidada en tabla informes
+        $q = DB::table('informes')
+            ->select(
+                'diagnostico',
+                DB::raw("COALESCE(NULLIF(cod, ''), 'S/C') as codigo_cie10"),
+                DB::raw("COUNT(*) as total"),
+                DB::raw("SUM(CASE WHEN cond_diagnostico = 'N' OR cond = 'N' THEN 1 ELSE 0 END) as nuevos"),
+                DB::raw("SUM(CASE WHEN cond_diagnostico = 'S' OR cond = 'S' THEN 1 ELSE 0 END) as subsiguientes"),
+                DB::raw("SUM(CASE WHEN sexo IN ('M', 'FEMENINO') THEN 1 ELSE 0 END) as mujeres"),
+                DB::raw("SUM(CASE WHEN sexo IN ('H', 'MASCULINO') THEN 1 ELSE 0 END) as hombres")
+            )
+            ->whereNotNull('diagnostico')
+            ->where('diagnostico', '!=', '');
+
+        if (!empty($query->anos) && count($query->anos) > 1) {
+            $q->whereIn('ano', $query->anos);
+        } elseif ($ano) {
+            $q->where('ano', $ano);
+        }
+
+        if (!empty($query->meses) && count($query->meses) > 1) {
+            $q->whereIn('mes', $query->meses);
+        } elseif ($mes) {
+            $q->where(function($sub) use ($mes) {
+                $sub->where('mes', $mes)
+                    ->orWhere('mes', ucfirst(strtolower($mes)))
+                    ->orWhere('mes', strtoupper($mes));
+            });
+        }
+
+        if (!empty($query->medicos)) {
+            $q->where(function($sub) use ($query) {
+                foreach ($query->medicos as $med) {
+                    $sub->orWhere('medico', 'LIKE', '%' . $med . '%');
+                }
+            });
+        } elseif ($query->medico) {
+            $q->where('medico', 'LIKE', '%' . $query->medico . '%');
+        }
+
+        // Regla de texto que contiene
+        if ($reglaTipo === 'texto_contiene' && !empty($txt)) {
+            $q->where('diagnostico', 'LIKE', '%' . $txt . '%');
+        }
+
+        $q->groupBy('diagnostico', 'cod');
+
+        // Cálculo de promedio general si la regla es por encima / por debajo del promedio
+        $promedioCasos = 0;
+        if (in_array($reglaTipo, ['por_encima_promedio', 'por_debajo_promedio'])) {
+            try {
+                $subQ = clone $q;
+                $promedioCasos = (float)DB::table(DB::raw("({$subQ->toSql()}) as sub"))
+                    ->mergeBindings($subQ)
+                    ->avg('total');
+            } catch (\Throwable $e) {
+                $promedioCasos = 0;
+            }
+        }
+
+        // Aplicación de cláusulas HAVING según la regla condicional estilo Excel
+        if ($reglaTipo === 'mayor_que' && $v1 !== null) {
+            $q->havingRaw("{$evalCol} > ?", [$v1]);
+        } elseif ($reglaTipo === 'menor_que' && $v1 !== null) {
+            $q->havingRaw("{$evalCol} < ?", [$v1]);
+        } elseif ($reglaTipo === 'entre' && $v1 !== null && $v2 !== null) {
+            $minV = min($v1, $v2);
+            $maxV = max($v1, $v2);
+            $q->havingRaw("{$evalCol} BETWEEN ? AND ?", [$minV, $maxV]);
+        } elseif ($reglaTipo === 'igual_a' && $v1 !== null) {
+            $q->havingRaw("{$evalCol} = ?", [$v1]);
+        } elseif ($reglaTipo === 'por_encima_promedio' && $promedioCasos > 0) {
+            $q->havingRaw("{$evalCol} >= ?", [$promedioCasos]);
+        } elseif ($reglaTipo === 'por_debajo_promedio' && $promedioCasos > 0) {
+            $q->havingRaw("{$evalCol} < ?", [$promedioCasos]);
+        }
+
+        // Ordenación
+        if ($orden === 'asc') {
+            $q->orderBy('total', 'asc');
+        } else {
+            $q->orderByDesc('total');
+        }
+
+        $results = $q->limit($limite)->get();
+
+        // Total general de morbilidad en el periodo para calcular porcentaje
+        $qTot = DB::table('informes')
+            ->whereNotNull('diagnostico')
+            ->where('diagnostico', '!=', '');
+        if ($ano) $qTot->where('ano', $ano);
+        if ($mes) {
+            $qTot->where(function($sub) use ($mes) {
+                $sub->where('mes', $mes)->orWhere('mes', strtoupper($mes));
+            });
+        }
+        $totalMorbilidadPeriodo = (int)$qTot->count();
+        if ($totalMorbilidadPeriodo === 0) {
+            $totalMorbilidadPeriodo = (int)$results->sum('total');
+        }
+
+        $periodoStr = ($mes ? "Mes: " . ucfirst(strtolower($mes)) . " | " : "") . "Año: {$ano}";
+
+        // Título descriptivo según la regla condicional aplicada
+        $tituloRegla = match($reglaTipo) {
+            'mayor_que' => "Diagnósticos con {$reglaCampo} > " . number_format($v1),
+            'menor_que' => "Diagnósticos con {$reglaCampo} < " . number_format($v1),
+            'entre' => "Diagnósticos con {$reglaCampo} Entre " . number_format(min($v1, $v2)) . " y " . number_format(max($v1, $v2)),
+            'igual_a' => "Diagnósticos con {$reglaCampo} = " . number_format($v1),
+            'por_encima_promedio' => "Diagnósticos Por Encima del Promedio (Media: " . number_format($promedioCasos, 1) . " casos)",
+            'por_debajo_promedio' => "Diagnósticos Por Debajo del Promedio (Media: " . number_format($promedioCasos, 1) . " casos)",
+            'bottom_n' => "Últimos {$limite} Diagnósticos Menos Frecuentes",
+            'texto_contiene' => "Diagnósticos que Contienen '{$txt}'",
+            default => "Top {$limite} Principales Causas de Morbilidad"
+        };
+
+        $badgeRegla = match($reglaTipo) {
+            'mayor_que' => "🟢 Condición: > {$v1}",
+            'menor_que' => "🔵 Condición: < {$v1}",
+            'entre' => "🟣 Condición: Entre {$v1} y {$v2}",
+            'igual_a' => "⚪ Condición: = {$v1}",
+            'por_encima_promedio' => "🟢 Condición: ≥ Promedio (" . number_format($promedioCasos, 1) . ")",
+            'por_debajo_promedio' => "🔴 Condición: < Promedio (" . number_format($promedioCasos, 1) . ")",
+            'bottom_n' => "🔽 Menor Frecuencia",
+            'texto_contiene' => "🔍 Filtro Texto: '{$txt}'",
+            default => "🏆 Ranking Superior"
+        };
+
+        $md = "### **📊 Formato Condicional Excel: {$tituloRegla} ({$periodoStr})**\n\n";
+        $md .= "🏷️ **Regla Aplicada:** `{$badgeRegla}` | **Total Coincidencias:** `" . count($results) . " diagnósticos`\n\n";
+
+        if ($results->isEmpty()) {
+            $md .= "⚠️ *No se encontraron diagnósticos que cumplan la condición solicitada en este período.* Proba ajustando los valores de umbral.\n\n";
+            $md .= "[SUGGESTIONS: Top 10 causas de morbilidad | Diagnósticos con más de 100 casos | Diagnósticos entre 50 y 300 casos | Por encima del promedio]";
+            return [
+                'success' => true,
+                'content' => $md,
+                'total_rows' => 0,
+                'provider' => 'Capa Semántica (Safe Query Execution)',
+                'model' => 'Laravel Safe Query Executor ⚡',
+                'tools_used' => [
+                    [
+                        'tool' => 'semantic_top_diagnosticos',
+                        'args' => ['regla_tipo' => $reglaTipo, 'limite' => $limite, 'ano' => $ano],
+                        'result' => ['coincidencias' => 0]
+                    ]
+                ],
+                'latency_ms' => round((microtime(true) - $t0) * 1000)
+            ];
+        }
+
+        $md .= "| # | Código CIE-10 | Diagnóstico / Patología | Total Casos | % Morbilidad | Escala Visual | Nuevos (N) | Subsiguientes (S) | Femenino (M) | Masculino (H) |\n";
+        $md .= "| :---: | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n";
+
+        $maxVal = (int)($results->max('total') ?: 1);
+        $totG = 0; $nueG = 0; $subG = 0; $mujG = 0; $homG = 0;
+
+        foreach ($results as $idx => $r) {
+            $pos = $idx + 1;
+            if ($orden === 'desc') {
+                $badge = ($pos === 1) ? '🥇 1º' : (($pos === 2) ? '🥈 2º' : (($pos === 3) ? '🥉 3º' : "{$pos}º"));
+            } else {
+                $badge = "🔻 {$pos}º";
+            }
+
+            $cod = $r->codigo_cie10 ?: 'S/C';
+            $diag = mb_strtoupper($r->diagnostico ?? 'SIN DIAGNÓSTICO');
+            $tot = (int)$r->total;
+            $pct = $totalMorbilidadPeriodo > 0 ? round(($tot / $totalMorbilidadPeriodo) * 100, 2) : 0;
+            $nue = (int)$r->nuevos;
+            $sub = (int)$r->subsiguientes;
+            $muj = (int)$r->mujeres;
+            $hom = (int)$r->hombres;
+
+            $totG += $tot; $nueG += $nue; $subG += $sub; $mujG += $muj; $homG += $hom;
+
+            // Barra de datos estilo celda Excel (Data Bars)
+            $barRatio = max(1, min(10, (int)round(($tot / $maxVal) * 10)));
+            $colorIcon = ($barRatio >= 7) ? '🟩' : (($barRatio >= 4) ? '🟨' : '🟦');
+            $dataBar = str_repeat($colorIcon, min(5, (int)ceil($barRatio / 2)));
+
+            $md .= "| {$badge} | `{$cod}` | **{$diag}** | **`" . number_format($tot) . "`** | `{$pct}%` | {$dataBar} | `" . number_format($nue) . "` | `" . number_format($sub) . "` | `" . number_format($muj) . "` | `" . number_format($hom) . "` |\n";
+        }
+
+        $pctTopTotal = $totalMorbilidadPeriodo > 0 ? round(($totG / $totalMorbilidadPeriodo) * 100, 2) : 0;
+        $md .= "| :---: | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n";
+        $md .= "| 🏆 | **TOTAL RESULTADO** | **" . count($results) . " Diagnósticos Filtrados** | **`" . number_format($totG) . "`** | **`{$pctTopTotal}%`** | 📊 | **`" . number_format($nueG) . "`** | **`" . number_format($subG) . "`** | **`" . number_format($mujG) . "`** | **`" . number_format($homG) . "`** |\n\n";
+
+        $pMujTot = $totG > 0 ? round(($mujG / $totG) * 100, 1) : 0;
+        $pHomTot = $totG > 0 ? round(($homG / $totG) * 100, 1) : 0;
+        $md .= "👥 **Demografía Acumulada del Filtro:** 👩 Mujeres: `" . number_format($mujG) . "` ({$pMujTot}%) | 👨 Hombres: `" . number_format($homG) . "` ({$pHomTot}%)\n\n";
+
+        $esGrafico = ($query->formato === 'grafico' || !empty($query->solicita_grafico));
+        $esExcel = (!empty($query->solicita_excel) || $query->formato === 'excel');
+
+        // Gráfico ApexChart
+        $chartCategories = [];
+        $chartData = [];
+        foreach ($results->take(15) as $r) {
+            $shortName = mb_strimwidth(mb_strtoupper($r->diagnostico), 0, 24, '...');
+            $chartCategories[] = $shortName;
+            $chartData[] = (int)$r->total;
+        }
+
+        if (!empty($chartCategories)) {
+            $chartConfig = [
+                'id' => 'chart_condicional_' . uniqid(),
+                'type' => 'bar',
+                'title' => "{$tituloRegla} ({$periodoStr})",
+                'horizontal' => true,
+                'categories' => $chartCategories,
+                'series' => [
+                    [
+                        'name' => 'Casos Registrados',
+                        'data' => $chartData
+                    ]
+                ],
+                'colors' => ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6']
+            ];
+            $chartsMd = "\n[APEX_CHART: " . json_encode($chartConfig, JSON_UNESCAPED_UNICODE) . "]\n\n";
+            if ($esGrafico) {
+                $md = "### **📊 Gráfico Estadístico: {$tituloRegla} ({$periodoStr})**\n\n" . $chartsMd . $md;
+            } else {
+                $md .= $chartsMd;
+            }
+        }
+
+        if ($esExcel) {
+            $excelUrl = "/ai/export/excel?type=top_morbilidad&regla=" . urlencode($reglaTipo) . "&limite={$limite}&ano={$ano}" . ($mes ? "&mes=" . urlencode($mes) : "");
+            $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|formato_condicional_morbilidad_{$ano}.xlsx]\n\n";
+        }
+
+        $sugGraf = !$esGrafico ? "Ver en gráficos | " : "";
+        $md .= "[SUGGESTIONS: {$sugGraf}Diagnósticos con más de 500 casos | Diagnósticos entre 100 y 500 casos | Por encima del promedio | 10 menos frecuentes | Top 20 diagnósticos | Descargar tabla en Excel]";
+        $md .= "\n\n> 💡 *Motor de Formato Condicional Clínico Estilo Excel integrado con análisis multivariable (D1 a D20).*";
+
+        return [
+            'success' => true,
+            'content' => $md,
+            'total_rows' => count($results),
+            'provider' => 'Capa Semántica (Safe Query Execution)',
+            'model' => 'Laravel Safe Query Executor ⚡',
+            'tools_used' => [
+                [
+                    'tool' => 'semantic_top_diagnosticos',
+                    'args' => ['regla_tipo' => $reglaTipo, 'campo' => $reglaCampo, 'valor_1' => $v1, 'valor_2' => $v2, 'limite' => $limite, 'ano' => $ano],
+                    'result' => ['total_filtrado' => $totG, 'diagnosticos_contados' => count($results)]
                 ]
             ],
             'latency_ms' => round((microtime(true) - $t0) * 1000)

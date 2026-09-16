@@ -7,6 +7,7 @@ enum IntentType: string
     case CONSULTAR_RENDIMIENTO = 'consultar_rendimiento';
     case CONSULTAR_ATENCIONES = 'consultar_atenciones';
     case CONSULTAR_MORBILIDAD = 'consultar_morbilidad';
+    case CONSULTAR_TOP_DIAGNOSTICOS = 'consultar_top_diagnosticos';
     case CONSULTAR_HORA_MEDICO = 'consultar_hora_medico';
     case CONSULTAR_HSC = 'consultar_hsc';
     case CONSULTAR_INFORMES_AT1 = 'consultar_informes_at1';
@@ -26,6 +27,7 @@ enum IntentType: string
             self::CONSULTAR_RENDIMIENTO => 'Productividad y Rendimiento Médico',
             self::CONSULTAR_ATENCIONES => 'Consultas y Atenciones Médicas',
             self::CONSULTAR_MORBILIDAD => 'Morbilidad y Diagnósticos Clínicos',
+            self::CONSULTAR_TOP_DIAGNOSTICOS => 'Top Causas de Morbilidad y Ranking de Diagnósticos',
             self::CONSULTAR_HORA_MEDICO => 'Horas Médico y Cumplimiento',
             self::CONSULTAR_HSC => 'Horas Sin Consulta (HSC)',
             self::CONSULTAR_INFORMES_AT1 => 'Registros Individuales Informes AT-1',

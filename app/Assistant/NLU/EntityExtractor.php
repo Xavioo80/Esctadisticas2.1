@@ -392,6 +392,69 @@ class EntityExtractor implements EntityExtractorInterface
             $entities->set('referencia_anterior', true, null, 1.0);
         }
 
+        // 11. Normalización de Límite / Top N y Bottom N
+        if (preg_match('/\b(?:[uú]ltim[oa]s?|bottom|(?:menos|menor)\s+frecuentes?)\s*(\d+)?\b/iu', $clean, $mBot)) {
+            $lim = !empty($mBot[1]) ? (int)$mBot[1] : 10;
+            $entities->set('limite', $lim, (string)$lim, 1.0);
+            $entities->set('regla_tipo', 'bottom_n', 'Últimos ' . $lim, 1.0);
+            $entities->set('orden', 'asc', 'asc', 1.0);
+        } elseif (preg_match('/\b(?:top|primeras?|\d+\s*primeras?|primeros?|\d+\s*primeros?|ranking)\s*(\d+)\b/iu', $clean, $mLim)) {
+            $entities->set('limite', (int)$mLim[1], $mLim[0], 1.0);
+            $entities->set('regla_tipo', 'top_n', 'Top ' . (int)$mLim[1], 1.0);
+            $entities->set('orden', 'desc', 'desc', 1.0);
+        } elseif (preg_match('/\b(\d+)\s*(?:primeras?|primeros?|principales|causas?|patolog[ií]as?|diagn[oó]sticos?)\b/iu', $clean, $mLim)) {
+            $entities->set('limite', (int)$mLim[1], $mLim[0], 1.0);
+            $entities->set('regla_tipo', 'top_n', 'Top ' . (int)$mLim[1], 1.0);
+            $entities->set('orden', 'desc', 'desc', 1.0);
+        } elseif (preg_match('/\b(?:top|primeras?|primeros?|ranking|principales)\b/iu', $clean)) {
+            $entities->set('limite', 10, '10', 1.0);
+            $entities->set('regla_tipo', 'top_n', 'Top 10', 1.0);
+            $entities->set('orden', 'desc', 'desc', 1.0);
+        }
+
+        // 12. Reglas Condicionales Estilo Excel (Mayor que, Menor que, Entre, Igual a, Promedio, Texto)
+        $campoEval = 'total';
+        if (preg_match('/(?:casos?\s+nuevos?|nuevos?)/iu', $clean)) {
+            $campoEval = 'nuevos';
+        } elseif (preg_match('/(?:subsiguientes?|casos?\s+subsiguientes?)/iu', $clean)) {
+            $campoEval = 'subsiguientes';
+        } elseif (preg_match('/(?:mujeres?|femenin[oa]s?)/iu', $clean)) {
+            $campoEval = 'mujeres';
+        } elseif (preg_match('/(?:hombres?|masculin[oa]s?)/iu', $clean)) {
+            $campoEval = 'hombres';
+        }
+        $entities->set('regla_campo', $campoEval, $campoEval, 1.0);
+
+        if (preg_match('/\b(?:entre|de)\s+(\d+(?:\.\d+)?)\s*(?:y|a|-)\s*(\d+(?:\.\d+)?)\b/iu', $clean, $mRange)) {
+            $v1 = (float)$mRange[1];
+            $v2 = (float)$mRange[2];
+            $entities->set('regla_tipo', 'entre', "Entre {$v1} y {$v2}", 1.0);
+            $entities->set('regla_valor_1', $v1, (string)$v1, 1.0);
+            $entities->set('regla_valor_2', $v2, (string)$v2, 1.0);
+        } elseif (preg_match('/\b(?:mayor(?:es)?\s+(?:que|a)|m[aá]s\s+de|superiores?\s+a|>\s*)\s*(\d+(?:\.\d+)?)\b/iu', $clean, $mGt)) {
+            $v1 = (float)$mGt[1];
+            $entities->set('regla_tipo', 'mayor_que', "Mayor que {$v1}", 1.0);
+            $entities->set('regla_valor_1', $v1, (string)$v1, 1.0);
+        } elseif (preg_match('/\b(?:menor(?:es)?\s+(?:que|a)|menos\s+de|inferiores?\s+a|<\s*)\s*(\d+(?:\.\d+)?)\b/iu', $clean, $mLt)) {
+            $v1 = (float)$mLt[1];
+            $entities->set('regla_tipo', 'menor_que', "Menor que {$v1}", 1.0);
+            $entities->set('regla_valor_1', $v1, (string)$v1, 1.0);
+        } elseif (preg_match('/\b(?:igual\s+(?:a|=)|exactamente)\s*(\d+(?:\.\d+)?)\b/iu', $clean, $mEq)) {
+            $v1 = (float)$mEq[1];
+            $entities->set('regla_tipo', 'igual_a', "Igual a {$v1}", 1.0);
+            $entities->set('regla_valor_1', $v1, (string)$v1, 1.0);
+        } elseif (preg_match('/\b(?:por\s+encima\s+del?\s+(?:promedio|media)|superiores?\s+al?\s+promedio)\b/iu', $clean)) {
+            $entities->set('regla_tipo', 'por_encima_promedio', 'Por Encima del Promedio', 1.0);
+        } elseif (preg_match('/\b(?:por\s+debajo\s+del?\s+(?:promedio|media)|inferiores?\s+al?\s+promedio)\b/iu', $clean)) {
+            $entities->set('regla_tipo', 'por_debajo_promedio', 'Por Debajo del Promedio', 1.0);
+        } elseif (preg_match('/\b(?:que\s+contengan?|con\s+palabra|que\s+tengan?)\s+[\'"]?([a-záéíóúñ\s]+)[\'"]?/iu', $clean, $mTxt)) {
+            $txt = trim($mTxt[1]);
+            if (!empty($txt)) {
+                $entities->set('regla_tipo', 'texto_contiene', "Contiene '{$txt}'", 1.0);
+                $entities->set('regla_texto', $txt, $txt, 1.0);
+            }
+        }
+
         return $entities;
     }
 

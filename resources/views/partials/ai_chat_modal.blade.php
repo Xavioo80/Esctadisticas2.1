@@ -87,6 +87,10 @@
                   <i class="bi bi-question-circle text-warning"></i>
                   <span>¿Cómo se calcula la proporción de primeras consultas vs subsecuentes?</span>
                 </div>
+                <div class="ai-suggestion-chip" style="border: 1px solid rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.08);" onclick="window.abrirModalReglasExcel()">
+                  <i class="bi bi-file-earmark-spreadsheet-fill text-success"></i>
+                  <span class="fw-bold">📊 Formato Condicional Estilo Excel (Mayor que, Entre, Top N...)</span>
+                </div>
                 <div class="ai-suggestion-chip" style="border: 1px solid rgba(139, 92, 246, 0.4); background: rgba(139, 92, 246, 0.08);" onclick="window.enviarSugerenciaIA('entrenar')">
                   <i class="bi bi-cpu-fill text-primary"></i>
                   <span class="fw-bold">🧪 Modo Entrenamiento Semántico ('entrenar')</span>
@@ -107,13 +111,16 @@
             <div id="aiTypeaheadContainer" class="ai-typeahead-container d-none"></div>
 
             <form id="aiChatForm" class="ai-input-form" onsubmit="window.handleAiSubmit(event)">
+              <button type="button" class="btn-ai-mic me-1" id="btnAiExcelRules" onclick="window.abrirModalReglasExcel()" title="Reglas de Formato Condicional Estilo Excel (Mayor que, Entre, Top N...)">
+                <i class="bi bi-file-earmark-spreadsheet-fill text-success"></i>
+              </button>
               <button type="button" class="btn-ai-mic me-1" id="btnAiMic" onclick="window.toggleSpeechRecognition()" title="Dictar por voz (Web Speech API)">
                 <i class="bi bi-mic-fill"></i>
               </button>
               <input type="text" 
                      id="aiChatInput" 
                      class="ai-chat-input" 
-                     placeholder="Escribe o habla aquí... (ej. 'rendimiento de mayo de Varela' o 'casos de dengue')" 
+                     placeholder="Escribe o habla aquí... (ej. 'diagnósticos mayores a 500' o 'top 10 morbilidad')" 
                      autocomplete="off">
               <button type="submit" class="btn-ai-send" id="btnAiSend" title="Enviar mensaje">
                 <i class="bi bi-send-fill"></i>
@@ -130,6 +137,180 @@
 
         </div>
 
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Nueva Regla de Formato Condicional Estilo Excel -->
+<div class="modal fade" id="aiExcelRulesModal" tabindex="-1" role="dialog" aria-labelledby="aiExcelRulesModalLabel" aria-hidden="true" style="z-index: 1060;">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 620px;" role="document">
+    <div class="modal-content" style="background: var(--bg-surface, #1e293b); color: var(--text-primary, #f8fafc); border: 1px solid var(--border-color, #334155); border-radius: 12px; box-shadow: 0 20px 40px rgba(0,0,0,0.45);">
+      
+      <!-- Header Estilo Excel -->
+      <div class="modal-header d-flex align-items-center justify-content-between py-2 px-3" style="border-bottom: 1px solid var(--border-color, #334155); background: rgba(0,0,0,0.15);">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-file-earmark-spreadsheet-fill text-success fs-5"></i>
+          <h6 class="modal-title fw-bold mb-0" id="aiExcelRulesModalLabel" style="font-size: 0.95rem;">Nueva regla de formato (Estilo Excel)</h6>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Cerrar" onclick="window.cerrarModalReglasExcel()"></button>
+      </div>
+
+      <div class="modal-body p-3">
+        <!-- 1. Seleccionar un tipo de regla -->
+        <label class="form-label fw-bold small text-muted mb-1 text-uppercase" style="letter-spacing: 0.5px;">Seleccionar un tipo de regla:</label>
+        <div class="excel-rules-list mb-3" style="border: 1px solid var(--border-color, #334155); border-radius: 6px; background: rgba(0,0,0,0.2); overflow: hidden;">
+          
+          <div class="excel-rule-item active p-2 d-flex align-items-center gap-2" id="ruleType_celdas" onclick="window.seleccionarTipoReglaExcel('celdas')" style="cursor: pointer; border-bottom: 1px solid var(--border-color, rgba(255,255,255,0.06)); font-size: 0.85rem;">
+            <i class="bi bi-arrow-right-short text-primary fs-5"></i>
+            <span>Aplicar formato a las celdas según sus valores (Mayor que, Menor que, Entre, Igual a)</span>
+          </div>
+
+          <div class="excel-rule-item p-2 d-flex align-items-center gap-2" id="ruleType_rango" onclick="window.seleccionarTipoReglaExcel('rango')" style="cursor: pointer; border-bottom: 1px solid var(--border-color, rgba(255,255,255,0.06)); font-size: 0.85rem;">
+            <i class="bi bi-arrow-right-short text-primary fs-5"></i>
+            <span>Aplicar formato únicamente a los valores con rango inferior o superior (Top N / Bottom N)</span>
+          </div>
+
+          <div class="excel-rule-item p-2 d-flex align-items-center gap-2" id="ruleType_promedio" onclick="window.seleccionarTipoReglaExcel('promedio')" style="cursor: pointer; border-bottom: 1px solid var(--border-color, rgba(255,255,255,0.06)); font-size: 0.85rem;">
+            <i class="bi bi-arrow-right-short text-primary fs-5"></i>
+            <span>Aplicar formato únicamente a los valores que estén por encima o por debajo del promedio</span>
+          </div>
+
+          <div class="excel-rule-item p-2 d-flex align-items-center gap-2" id="ruleType_texto" onclick="window.seleccionarTipoReglaExcel('texto')" style="cursor: pointer; font-size: 0.85rem;">
+            <i class="bi bi-arrow-right-short text-primary fs-5"></i>
+            <span>Aplicar formato únicamente a las celdas que contengan texto específico</span>
+          </div>
+
+        </div>
+
+        <!-- 2. Editar la descripción de la regla -->
+        <label class="form-label fw-bold small text-muted mb-1 text-uppercase" style="letter-spacing: 0.5px;">Editar una descripción de regla:</label>
+        
+        <div class="p-3" style="border: 1px solid var(--border-color, #334155); border-radius: 6px; background: rgba(0,0,0,0.1);">
+          
+          <!-- Controles para Regla: Valor de Celdas -->
+          <div id="ruleControls_celdas" class="rule-controls-section">
+            <div class="row g-2 align-items-center mb-2">
+              <div class="col-12 col-md-4">
+                <label class="small text-muted mb-1">Campo evaluado:</label>
+                <select id="excelFieldSelect" class="form-select form-select-sm" style="background: var(--input-bg, #0f172a); color: var(--text-primary, #fff); border-color: var(--border-color, #334155);" onchange="window.actualizarVistaPreviaExcel()">
+                  <option value="total" selected>Total Casos</option>
+                  <option value="casos nuevos">Casos Nuevos (N)</option>
+                  <option value="subsiguientes">Subsiguientes (S)</option>
+                  <option value="mujeres">Mujeres (Femenino)</option>
+                  <option value="hombres">Hombres (Masculino)</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-md-4">
+                <label class="small text-muted mb-1">Condición:</label>
+                <select id="excelConditionSelect" class="form-select form-select-sm" style="background: var(--input-bg, #0f172a); color: var(--text-primary, #fff); border-color: var(--border-color, #334155);" onchange="window.cambiarCondicionExcel()">
+                  <option value="mayor que" selected>mayor que</option>
+                  <option value="menor que">menor que</option>
+                  <option value="entre">entre</option>
+                  <option value="igual a">igual a</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-md-4" id="colExcelVal1">
+                <label class="small text-muted mb-1" id="lblExcelVal1">Valor:</label>
+                <input type="number" id="excelVal1" class="form-control form-control-sm" placeholder="ej. 500" value="500" style="background: var(--input-bg, #0f172a); color: var(--text-primary, #fff); border-color: var(--border-color, #334155);" oninput="window.actualizarVistaPreviaExcel()">
+              </div>
+
+              <div class="col-12 col-md-4 d-none" id="colExcelVal2">
+                <label class="small text-muted mb-1">Hasta Valor:</label>
+                <input type="number" id="excelVal2" class="form-control form-control-sm" placeholder="ej. 2000" value="2000" style="background: var(--input-bg, #0f172a); color: var(--text-primary, #fff); border-color: var(--border-color, #334155);" oninput="window.actualizarVistaPreviaExcel()">
+              </div>
+            </div>
+          </div>
+
+          <!-- Controles para Regla: Rango Top / Bottom -->
+          <div id="ruleControls_rango" class="rule-controls-section d-none">
+            <div class="row g-2 align-items-center mb-2">
+              <div class="col-12 col-md-6">
+                <label class="small text-muted mb-1">Dirección de Rango:</label>
+                <select id="excelTopBottomSelect" class="form-select form-select-sm" style="background: var(--input-bg, #0f172a); color: var(--text-primary, #fff); border-color: var(--border-color, #334155);" onchange="window.actualizarVistaPreviaExcel()">
+                  <option value="primeros" selected>Primeros (Superiores / Más frecuentes)</option>
+                  <option value="ultimos">Últimos (Inferiores / Menos frecuentes)</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label class="small text-muted mb-1">Cantidad de Elementos (N):</label>
+                <input type="number" id="excelTopN" class="form-control form-control-sm" placeholder="ej. 10" value="10" min="1" max="100" style="background: var(--input-bg, #0f172a); color: var(--text-primary, #fff); border-color: var(--border-color, #334155);" oninput="window.actualizarVistaPreviaExcel()">
+              </div>
+            </div>
+          </div>
+
+          <!-- Controles para Regla: Promedio -->
+          <div id="ruleControls_promedio" class="rule-controls-section d-none">
+            <div class="row g-2 align-items-center mb-2">
+              <div class="col-12">
+                <label class="small text-muted mb-1">Criterio respecto al promedio:</label>
+                <select id="excelAvgSelect" class="form-select form-select-sm" style="background: var(--input-bg, #0f172a); color: var(--text-primary, #fff); border-color: var(--border-color, #334155);" onchange="window.actualizarVistaPreviaExcel()">
+                  <option value="por encima del promedio" selected>Por encima del promedio (≥ Media general de casos)</option>
+                  <option value="por debajo del promedio">Por debajo del promedio (< Media general de casos)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Controles para Regla: Texto -->
+          <div id="ruleControls_texto" class="rule-controls-section d-none">
+            <div class="row g-2 align-items-center mb-2">
+              <div class="col-12">
+                <label class="small text-muted mb-1">Texto que debe contener el diagnóstico:</label>
+                <input type="text" id="excelTextFilter" class="form-control form-control-sm" placeholder="ej. infeccion, faringitis, respiratorio, cronica" style="background: var(--input-bg, #0f172a); color: var(--text-primary, #fff); border-color: var(--border-color, #334155);" oninput="window.actualizarVistaPreviaExcel()">
+              </div>
+            </div>
+          </div>
+
+          <!-- Opciones adicionales: Formato de presentación -->
+          <div class="row g-2 mt-2 pt-2" style="border-top: 1px dashed var(--border-color, rgba(255,255,255,0.1));">
+            <div class="col-12 col-md-6">
+              <label class="small text-muted mb-1">Presentación del resultado:</label>
+              <select id="excelOutputFormat" class="form-select form-select-sm" style="background: var(--input-bg, #0f172a); color: var(--text-primary, #fff); border-color: var(--border-color, #334155);" onchange="window.actualizarVistaPreviaExcel()">
+                <option value="tabla" selected>📊 Tabla con Escalas Visuales y Badges</option>
+                <option value="grafico">📈 Gráfico Estadístico Interactivo (ApexChart)</option>
+                <option value="excel">📥 Descarga Directa en Formato Excel (.xlsx)</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="small text-muted mb-1">Período temporal (Opcional):</label>
+              <select id="excelPeriodSelect" class="form-select form-select-sm" style="background: var(--input-bg, #0f172a); color: var(--text-primary, #fff); border-color: var(--border-color, #334155);" onchange="window.actualizarVistaPreviaExcel()">
+                <option value="" selected>Año actual (2026)</option>
+                <option value="en enero">Enero</option>
+                <option value="en febrero">Febrero</option>
+                <option value="en marzo">Marzo</option>
+                <option value="en abril">Abril</option>
+                <option value="en mayo">Mayo</option>
+                <option value="en junio">Junio</option>
+                <option value="en julio">Julio</option>
+                <option value="en agosto">Agosto</option>
+                <option value="en septiembre">Septiembre</option>
+                <option value="en octubre">Octubre</option>
+                <option value="en noviembre">Noviembre</option>
+                <option value="en diciembre">Diciembre</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Vista Previa de la Consulta -->
+          <div class="mt-3 p-2 rounded" style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25);">
+            <div class="small fw-bold text-success mb-1"><i class="bi bi-eye-fill me-1"></i> Vista previa de la consulta a ejecutar:</div>
+            <div id="excelRulePromptPreview" class="small fst-italic text-white" style="font-family: monospace;">diagnosticos con total mayor que 500</div>
+          </div>
+
+        </div>
+
+      </div>
+
+      <div class="modal-footer d-flex justify-content-end gap-2 py-2 px-3" style="border-top: 1px solid var(--border-color, #334155);">
+        <button type="button" class="btn btn-sm btn-secondary" onclick="window.cerrarModalReglasExcel()">Cancelar</button>
+        <button type="button" class="btn btn-sm btn-success fw-bold px-3" onclick="window.aplicarReglaCondicionalExcel()">
+          <i class="bi bi-check-lg me-1"></i> Aceptar / Aplicar Regla
+        </button>
       </div>
 
     </div>
@@ -1445,6 +1626,126 @@
     if (input) {
       input.value = texto;
       window.handleAiSubmit();
+    }
+  };
+
+  // ── Controlador de Modal de Formato Condicional Estilo Excel ──
+  let selectedExcelRuleType = 'celdas';
+
+  window.abrirModalReglasExcel = function() {
+    const modalEl = document.getElementById('aiExcelRulesModal');
+    if (modalEl) {
+      if (typeof window.jQuery !== 'undefined' && typeof jQuery.fn.modal === 'function') {
+        jQuery(modalEl).modal('show');
+      } else if (window.bootstrap && typeof window.bootstrap.Modal === 'function') {
+        const inst = window.bootstrap.Modal.getInstance ? window.bootstrap.Modal.getInstance(modalEl) : null;
+        (inst || new window.bootstrap.Modal(modalEl, { backdrop: 'static' })).show();
+      } else {
+        modalEl.classList.add('show');
+        modalEl.style.display = 'block';
+        modalEl.setAttribute('aria-modal', 'true');
+        modalEl.removeAttribute('aria-hidden');
+      }
+      window.actualizarVistaPreviaExcel();
+    }
+  };
+
+  window.cerrarModalReglasExcel = function() {
+    const modalEl = document.getElementById('aiExcelRulesModal');
+    if (modalEl) {
+      if (typeof window.jQuery !== 'undefined' && typeof jQuery.fn.modal === 'function') {
+        jQuery(modalEl).modal('hide');
+      } else if (window.bootstrap && typeof window.bootstrap.Modal === 'function') {
+        const inst = window.bootstrap.Modal.getInstance ? window.bootstrap.Modal.getInstance(modalEl) : null;
+        if (inst) inst.hide();
+      } else {
+        modalEl.classList.remove('show');
+        modalEl.style.display = 'none';
+        modalEl.setAttribute('aria-hidden', 'true');
+      }
+    }
+  };
+
+  window.seleccionarTipoReglaExcel = function(tipo) {
+    selectedExcelRuleType = tipo;
+    document.querySelectorAll('.excel-rule-item').forEach(el => el.classList.remove('active'));
+    const activeItem = document.getElementById('ruleType_' + tipo);
+    if (activeItem) activeItem.classList.add('active');
+
+    document.querySelectorAll('.rule-controls-section').forEach(el => el.classList.add('d-none'));
+    const activeSection = document.getElementById('ruleControls_' + tipo);
+    if (activeSection) activeSection.classList.remove('d-none');
+
+    window.actualizarVistaPreviaExcel();
+  };
+
+  window.cambiarCondicionExcel = function() {
+    const cond = document.getElementById('excelConditionSelect')?.value || 'mayor que';
+    const colVal2 = document.getElementById('colExcelVal2');
+    const lblVal1 = document.getElementById('lblExcelVal1');
+    if (cond === 'entre') {
+      if (colVal2) colVal2.classList.remove('d-none');
+      if (lblVal1) lblVal1.textContent = 'Desde Valor:';
+    } else {
+      if (colVal2) colVal2.classList.add('d-none');
+      if (lblVal1) lblVal1.textContent = 'Valor:';
+    }
+    window.actualizarVistaPreviaExcel();
+  };
+
+  window.actualizarVistaPreviaExcel = function() {
+    const previewEl = document.getElementById('excelRulePromptPreview');
+    if (!previewEl) return;
+
+    let prompt = '';
+    const field = document.getElementById('excelFieldSelect')?.value || 'total';
+    const format = document.getElementById('excelOutputFormat')?.value || 'tabla';
+    const period = document.getElementById('excelPeriodSelect')?.value || '';
+
+    if (selectedExcelRuleType === 'celdas') {
+      const cond = document.getElementById('excelConditionSelect')?.value || 'mayor que';
+      const v1 = document.getElementById('excelVal1')?.value || '500';
+      const v2 = document.getElementById('excelVal2')?.value || '2000';
+      if (cond === 'entre') {
+        prompt = `diagnosticos con ${field} entre ${v1} y ${v2} casos`;
+      } else {
+        prompt = `diagnosticos con ${field} ${cond} ${v1} casos`;
+      }
+    } else if (selectedExcelRuleType === 'rango') {
+      const dir = document.getElementById('excelTopBottomSelect')?.value || 'primeros';
+      const n = document.getElementById('excelTopN')?.value || '10';
+      if (dir === 'primeros') {
+        prompt = `primeros ${n} causas de morbilidad mas frecuentes`;
+      } else {
+        prompt = `${n} diagnosticos menos frecuentes`;
+      }
+    } else if (selectedExcelRuleType === 'promedio') {
+      const avgCrit = document.getElementById('excelAvgSelect')?.value || 'por encima del promedio';
+      prompt = `diagnosticos ${avgCrit}`;
+    } else if (selectedExcelRuleType === 'texto') {
+      const txt = document.getElementById('excelTextFilter')?.value || 'infeccion';
+      prompt = `diagnosticos que contengan '${txt}'`;
+    }
+
+    if (period) {
+      prompt += ` ${period}`;
+    }
+
+    if (format === 'grafico') {
+      prompt += ` en grafico`;
+    } else if (format === 'excel') {
+      prompt += ` en excel`;
+    }
+
+    previewEl.textContent = prompt;
+  };
+
+  window.aplicarReglaCondicionalExcel = function() {
+    window.actualizarVistaPreviaExcel();
+    const prompt = document.getElementById('excelRulePromptPreview')?.textContent;
+    window.cerrarModalReglasExcel();
+    if (prompt && window.enviarSugerenciaIA) {
+      window.enviarSugerenciaIA(prompt);
     }
   };
 

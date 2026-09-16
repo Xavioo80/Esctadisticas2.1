@@ -31,6 +31,13 @@ class SkillResolver
                 'missing_entities' => (!$entities->has('diagnostico') && !$entities->has('diagnosticos')) ? ['diagnostico'] : []
             ],
 
+            IntentType::CONSULTAR_TOP_DIAGNOSTICOS => [
+                'skill' => 'EpidemiologySkill',
+                'tool' => 'semantic_top_diagnosticos',
+                'required_entities' => [],
+                'missing_entities' => []
+            ],
+
             IntentType::CONSULTAR_RENDIMIENTO => [
                 'skill' => 'PerformanceSkill',
                 'tool' => 'consultar_rendimiento_medico',

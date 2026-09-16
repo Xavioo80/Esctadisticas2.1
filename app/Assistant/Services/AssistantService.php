@@ -145,6 +145,13 @@ class AssistantService
         $sq->sexo = $entities->getValue('sexo');
         $sq->sexos = (array)($entities->getValue('sexos') ?: ($sq->sexo ? [$sq->sexo] : []));
         $sq->condicion = $entities->getValue('condicion');
+        $sq->limite = (int)$entities->getValue('limite', 10);
+        $sq->regla_tipo = $entities->getValue('regla_tipo');
+        $sq->regla_valor_1 = $entities->getValue('regla_valor_1');
+        $sq->regla_valor_2 = $entities->getValue('regla_valor_2');
+        $sq->regla_campo = $entities->getValue('regla_campo', 'total');
+        $sq->regla_texto = $entities->getValue('regla_texto');
+        $sq->orden = $entities->getValue('orden', 'desc');
         $formatoPresentacion = $entities->getValue('formato_presentacion', 'tabla');
         $sq->formato = $formatoPresentacion;
         $sq->solicita_grafico = ($formatoPresentacion === 'grafico' || (bool)$entities->getValue('solicita_grafico', false));
@@ -170,7 +177,7 @@ class AssistantService
         if ($routing->intent === IntentType::SALUDO) {
             return [
                 'success' => true,
-                'content' => "¡Hola! 👋 Soy tu **Asistente de Estadísticas 1.7**.\n\n¿En qué te puedo colaborar hoy? Puedes consultarme sobre **patologías y diagnósticos (Diarreas, Dengue, etc.)**, **rendimiento médico**, **horas sin consulta (HSC)** o solicitar **reportes en Excel**.",
+                'content' => "¡Hola! 👋 Soy tu **Asistente de Estadísticas 1.7**.\n\n¿En qué te puedo colaborar hoy? Puedes consultarme sobre **patologías y diagnósticos (Diarreas, Dengue, etc.)**, **top causas de morbilidad**, **rendimiento médico**, **horas sin consulta (HSC)** o solicitar **reportes en Excel**.",
                 'provider' => 'Conversation Engine',
                 'model' => 'Assistant Core',
                 'tools_used' => [],
@@ -181,7 +188,7 @@ class AssistantService
         if ($routing->intent === IntentType::AYUDA) {
             return [
                 'success' => true,
-                'content' => "👋 **¿Qué área de datos o reporte clínico deseas consultar?**\n\n- **Morbilidad y Patologías:** *'Diarreas en menores de 5 años'*, *'Casos de dengue por mes'*\n- **Registros Individuales AT-1:** *'Registros individuales de diarreas julio'*\n- **Rendimiento Médico:** *'Rendimiento de la Dra. Ivins en mayo'*\n- **Horas Sin Consulta:** *'Horas sin consulta de los doctores'*",
+                'content' => "👋 **¿Qué área de datos o reporte clínico deseas consultar?**\n\n- **Morbilidad y Patologías:** *'Top 10 causas de morbilidad'*, *'Diarreas en menores de 5 años'*, *'Casos de dengue por mes'*\n- **Registros Individuales AT-1:** *'Registros individuales de diarreas julio'*\n- **Rendimiento Médico:** *'Rendimiento de la Dra. Ivins en mayo'*\n- **Horas Sin Consulta:** *'Horas sin consulta de los doctores'*",
                 'provider' => 'Conversation Engine',
                 'model' => 'Assistant Core',
                 'tools_used' => [],
@@ -201,6 +208,13 @@ class AssistantService
                 'tools_used' => ['render_training_studio'],
                 'latency_ms' => round((microtime(true) - $t0) * 1000)
             ];
+        }
+
+        // B.2 Caso: Top Causas de Morbilidad / Ranking Diagnósticos Más Frecuentes
+        if ($routing->intent === IntentType::CONSULTAR_TOP_DIAGNOSTICOS) {
+            $sq = $this->buildSemanticQuery($routing, $entities);
+            $sq->intencion = 'top_diagnosticos';
+            return $this->semanticExecutor->execute($sq);
         }
 
         // C. Caso: Morbilidad / Epidemiología / Informes AT-1
