@@ -179,7 +179,7 @@ class Dashboard2Controller extends Controller
 
         return Cache::remember($cacheKey, 3600, function () use ($selectedAnoArr, $selectedMes, $selectedCond) {
             $queries = [];
-            for ($i = 1; $i <= 7; $i++) {
+            for ($i = 1; $i <= 20; $i++) {
                 $q = DB::table('registros_globales')
                     ->select("diagnostico_{$i} as d")
                     ->whereNotNull("diagnostico_{$i}")
@@ -252,7 +252,7 @@ class Dashboard2Controller extends Controller
 
         if ($selectedCode !== 'all' && $selectedCode !== '') {
             $query->where(function ($q) use ($selectedCode, $selectedCond) {
-                for ($i = 1; $i <= 7; $i++) {
+                for ($i = 1; $i <= 20; $i++) {
                     $q->orWhere(function ($sub) use ($i, $selectedCode, $selectedCond) {
                         $sub->where('diagnostico_' . $i, $selectedCode);
                         if (!empty($selectedCond)) {
@@ -263,7 +263,7 @@ class Dashboard2Controller extends Controller
             });
         } elseif (!empty($selectedCond)) {
             $query->where(function ($q) use ($selectedCond) {
-                for ($i = 1; $i <= 7; $i++) {
+                for ($i = 1; $i <= 20; $i++) {
                     $q->orWhere('cond_' . $i, $selectedCond);
                 }
             });

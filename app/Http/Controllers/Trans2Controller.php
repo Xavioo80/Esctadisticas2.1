@@ -49,20 +49,18 @@ class Trans2Controller extends Controller
         $settings = Setting::pluck('value', 'key');
         $sections = $this->getSectionsDefinition();
 
+        $colsSelect = ['fecha', 'se', 'edad', 'tipo', 'sexo', 'cond'];
+        for ($k = 1; $k <= 20; $k++) {
+            $colsSelect[] = "diagnostico_{$k}";
+            $colsSelect[] = "cod_{$k}";
+            $colsSelect[] = "cond_{$k}";
+        }
+
         // Consulta de datos directamente desde RegistroGlobal (Casos Nuevos)
         $rgRecords = RegistroGlobal::query()
             ->where('ano', $anoDefault)
             ->where('mes', $mesDefault)
-            ->get([
-                'fecha', 'se', 'edad', 'tipo', 'sexo', 'cond',
-                'diagnostico_1', 'cod_1', 'cond_1',
-                'diagnostico_2', 'cod_2', 'cond_2',
-                'diagnostico_3', 'cod_3', 'cond_3',
-                'diagnostico_4', 'cod_4', 'cond_4',
-                'diagnostico_5', 'cod_5', 'cond_5',
-                'diagnostico_6', 'cod_6', 'cond_6',
-                'diagnostico_7', 'cod_7', 'cond_7',
-            ]);
+            ->get($colsSelect);
 
         $unrolled = [];
         foreach ($rgRecords as $rg) {
@@ -75,7 +73,7 @@ class Trans2Controller extends Controller
             // Ajustar semana para consolidar días compartidos en el mes
             $seMapped = $this->mapearSemanaMes((int)$se, $semanasMes);
 
-            for ($i = 1; $i <= 7; $i++) {
+            for ($i = 1; $i <= 20; $i++) {
                 $diag = trim($rg->{"diagnostico_$i"} ?? '');
                 if ($diag === '') continue;
 
@@ -378,16 +376,14 @@ class Trans2Controller extends Controller
             $query->where('mes', $mes);
         }
 
-        $rgRecords = $query->get([
-            'id', 'fecha', 'se', 'edad', 'tipo', 'sexo', 'cond', 'exp', 'medico', 'prof',
-            'diagnostico_1', 'cod_1', 'cond_1',
-            'diagnostico_2', 'cod_2', 'cond_2',
-            'diagnostico_3', 'cod_3', 'cond_3',
-            'diagnostico_4', 'cod_4', 'cond_4',
-            'diagnostico_5', 'cod_5', 'cond_5',
-            'diagnostico_6', 'cod_6', 'cond_6',
-            'diagnostico_7', 'cod_7', 'cond_7',
-        ]);
+        $colsDetails = ['id', 'fecha', 'se', 'edad', 'tipo', 'sexo', 'cond', 'exp', 'medico', 'prof'];
+        for ($k = 1; $k <= 20; $k++) {
+            $colsDetails[] = "diagnostico_{$k}";
+            $colsDetails[] = "cod_{$k}";
+            $colsDetails[] = "cond_{$k}";
+        }
+
+        $rgRecords = $query->get($colsDetails);
 
         $details = [];
         $summaryByDay = [];
@@ -405,7 +401,7 @@ class Trans2Controller extends Controller
                 continue;
             }
 
-            for ($i = 1; $i <= 7; $i++) {
+            for ($i = 1; $i <= 20; $i++) {
                 $diag = trim($rg->{"diagnostico_$i"} ?? '');
                 if ($diag === '') {
                     continue;

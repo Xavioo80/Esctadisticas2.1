@@ -617,13 +617,45 @@
         }
       });
 
-      // Initialize Excel Table Engine for Informes AT1 with Actions Column
+      // Initialize Excel Table Engine for Informes AT1 with Actions Column and Custom Cell Renderer
       window.informesExcel = new SingExcelTable('excelInformesAt1Table', {
         dataScriptId: 'informesDataJson',
         storagePrefix: 'sing_informesat1',
         exportSheetName: 'Informes AT1',
         exportFileName: 'informes_at1_diagnosticos',
         chunkSize: 200,
+        cellRenderer: function(colIndex, val, item, visualRowIndex) {
+          const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+          
+          // Columna 17: N° DIAG (D1 a D20)
+          if (colIndex === 17) {
+            const num = parseInt(String(val).replace(/[^0-9]/g, ''), 10) || 1;
+            if (num > 7) {
+              return `<span class="badge" style="background: rgba(14, 165, 233, 0.2); color: #38bdf8; border: 1px solid rgba(14, 165, 233, 0.45); font-weight: 700; border-radius: 4px; padding: 0.15rem 0.45rem; font-size: 0.72rem; display: inline-flex; align-items: center; gap: 3px;"><i class="bi bi-file-earmark-medical-fill" style="font-size:0.65rem;"></i>${esc(val)} <small style="font-size: 0.65rem; opacity: 0.9;">(Extra)</small></span>`;
+            }
+            return `<span class="badge-diag-indicator">${esc(val)}</span>`;
+          }
+
+          // Columna 18: CÓDIGO CIE-10
+          if (colIndex === 18) {
+            return `<span style="font-family: monospace; font-weight: 700; color: #38bdf8;">${esc(val)}</span>`;
+          }
+
+          // Columna 19: DIAGNÓSTICO
+          if (colIndex === 19) {
+            return `<span class="col-diag-desc font-weight-600" title="${esc(val)}">${esc(val)}</span>`;
+          }
+
+          // Columna 20: CONDICIÓN
+          if (colIndex === 20) {
+            const c = String(val).toUpperCase().trim();
+            if (c === 'N') return '<span class="badge badge-subtle-primary font-weight-bold" style="font-size:0.75rem;">N</span>';
+            if (c === 'S') return '<span class="badge badge-subtle-secondary font-weight-bold" style="font-size:0.75rem;">S</span>';
+            return esc(val);
+          }
+
+          return null; // Usar renderer por defecto
+        },
         actionsRenderer: function (item, visualRowIndex) {
           const regId = item.cells[28] || '';
           const diagNumStr = item.cells[17] || 'D1';

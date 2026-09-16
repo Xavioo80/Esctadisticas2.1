@@ -66,6 +66,7 @@
       this.dataScriptId = options.dataScriptId || 'registrosDataJson';
       this.CHUNK_SIZE = options.chunkSize || 200;
       this.actionsRenderer = options.actionsRenderer || null;
+      this.cellRenderer = options.cellRenderer || null;
 
       this.tbody = this.table.querySelector('tbody');
       this.scrollContainer = this.table.closest('.excel-table-scroll');
@@ -648,7 +649,14 @@
           const val = item.cells[i];
           const isNumeric = val !== '' && !isNaN(val) && !val.startsWith('0');
           const alignStyle = isNumeric ? 'text-align: right;' : '';
-          rowHtml += `<td tabindex="0" style="${alignStyle}">${escHtml(val)}</td>`;
+          let cellInner = escHtml(val);
+          if (typeof this.cellRenderer === 'function') {
+            const custom = this.cellRenderer(i, val, item, visualRowIndex);
+            if (custom !== undefined && custom !== null) {
+              cellInner = custom;
+            }
+          }
+          rowHtml += `<td tabindex="0" style="${alignStyle}">${cellInner}</td>`;
         }
         if (typeof this.actionsRenderer === 'function') {
           rowHtml += `<td class="col-actions text-center" style="white-space: nowrap; width: 80px;">${this.actionsRenderer(item, visualRowIndex)}</td>`;

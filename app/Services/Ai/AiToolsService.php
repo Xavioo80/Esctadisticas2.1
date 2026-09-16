@@ -1042,7 +1042,7 @@ class AiToolsService
 
         if ($diag) {
             $query->where(function ($q) use ($diag, $condDiag) {
-                for ($i = 1; $i <= 7; $i++) {
+                for ($i = 1; $i <= 20; $i++) {
                     $q->orWhere(function ($sq) use ($i, $diag, $condDiag) {
                         $sq->where(function ($dq) use ($i, $diag) {
                             $dq->where("cod_{$i}", 'LIKE', "%{$diag}%")
@@ -1091,7 +1091,7 @@ class AiToolsService
         $desgloseCondDiag = null;
         if ($diag) {
             $diagNuevos = (clone $query)->where(function ($q) use ($diag) {
-                for ($i = 1; $i <= 7; $i++) {
+                for ($i = 1; $i <= 20; $i++) {
                     $q->orWhere(function ($sq) use ($i, $diag) {
                         $sq->where(function ($dq) use ($i, $diag) {
                             $dq->where("cod_{$i}", 'LIKE', "%{$diag}%")
@@ -1102,7 +1102,7 @@ class AiToolsService
             })->count();
 
             $diagSubs = (clone $query)->where(function ($q) use ($diag) {
-                for ($i = 1; $i <= 7; $i++) {
+                for ($i = 1; $i <= 20; $i++) {
                     $q->orWhere(function ($sq) use ($i, $diag) {
                         $sq->where(function ($dq) use ($i, $diag) {
                             $dq->where("cod_{$i}", 'LIKE', "%{$diag}%")
@@ -1465,7 +1465,7 @@ class AiToolsService
         $primerRegistro = $atenciones->first();
         $historial = $atenciones->map(function ($r) {
             $diagnosticos = [];
-            for ($i = 1; $i <= 7; $i++) {
+            for ($i = 1; $i <= 20; $i++) {
                 $d = $r->{"diagnostico_$i"};
                 $c = $r->{"cod_$i"};
                 $condD = $r->{"cond_$i"};
@@ -1541,7 +1541,7 @@ class AiToolsService
 
             // Búsqueda en los 7 diagnósticos
             $records = $query->where(function ($q) use ($patologia) {
-                for ($i = 1; $i <= 7; $i++) {
+                for ($i = 1; $i <= 20; $i++) {
                     $q->orWhere("diagnostico_{$i}", 'LIKE', "%{$patologia}%")
                       ->orWhere("cod_{$i}", 'LIKE', "%{$patologia}%");
                 }
@@ -1576,7 +1576,7 @@ class AiToolsService
                 if (in_array(strtoupper($r->sexo ?? ''), ['M', 'MUJER', 'FEMENINO'])) $femenino++;
                 elseif (in_array(strtoupper($r->sexo ?? ''), ['H', 'HOMBRE', 'MASCULINO'])) $masculino++;
 
-                for ($i = 1; $i <= 7; $i++) {
+                for ($i = 1; $i <= 20; $i++) {
                     $diag = trim($r->{"diagnostico_$i"} ?? '');
                     $cod = trim($r->{"cod_$i"} ?? '');
                     if (empty($diag) && empty($cod)) continue;
@@ -1687,7 +1687,7 @@ class AiToolsService
 
             if (!empty($patologiasKeywords)) {
                 $query->where(function ($q) use ($patologiasKeywords) {
-                    for ($i = 1; $i <= 7; $i++) {
+                    for ($i = 1; $i <= 20; $i++) {
                         foreach ($patologiasKeywords as $kw) {
                             $q->orWhere("diagnostico_{$i}", 'LIKE', "%{$kw}%")
                               ->orWhere("cod_{$i}", 'LIKE', "%{$kw}%");
@@ -1930,7 +1930,7 @@ class AiToolsService
         }
 
         $records = $query->where(function ($q) use ($patologia) {
-            for ($i = 1; $i <= 7; $i++) {
+            for ($i = 1; $i <= 20; $i++) {
                 $q->orWhere("diagnostico_{$i}", 'LIKE', "%{$patologia}%")
                   ->orWhere("cod_{$i}", 'LIKE', "%{$patologia}%");
             }
@@ -1948,7 +1948,7 @@ class AiToolsService
             $esDiag1 = false;
             $esSecundario = false;
 
-            for ($i = 1; $i <= 7; $i++) {
+            for ($i = 1; $i <= 20; $i++) {
                 $diag = trim($r->{"diagnostico_$i"} ?? '');
                 $cod = trim($r->{"cod_$i"} ?? '');
                 if (stripos($diag, $patologia) !== false || stripos($cod, $patologia) !== false) {

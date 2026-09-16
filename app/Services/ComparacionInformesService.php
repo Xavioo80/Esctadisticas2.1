@@ -38,22 +38,21 @@ class ComparacionInformesService
         if ($jornada !== 'TODAS') {
             $rgQuery->where('jornada', $jornada);
         }
-        $registrosGlobales = $rgQuery->get([
+        $columns = [
             'id', 'ano', 'mes', 'se', 'jornada', 'edad', 'sexo', 'tipo', 'cond', 'medico', 'prof',
-            'diagnostico_1', 'cod_1', 'cond_1',
-            'diagnostico_2', 'cod_2', 'cond_2',
-            'diagnostico_3', 'cod_3', 'cond_3',
-            'diagnostico_4', 'cod_4', 'cond_4',
-            'diagnostico_5', 'cod_5', 'cond_5',
-            'diagnostico_6', 'cod_6', 'cond_6',
-            'diagnostico_7', 'cod_7', 'cond_7',
             'nombre_paciente', 'identidad', 'fecha'
-        ]);
+        ];
+        for ($i = 1; $i <= 20; $i++) {
+            $columns[] = "diagnostico_{$i}";
+            $columns[] = "cod_{$i}";
+            $columns[] = "cond_{$i}";
+        }
+        $registrosGlobales = $rgQuery->get($columns);
 
-        // 2. Desplegar los 7 diagnósticos en memoria para Morbilidad, TRANS-2 e ITS
+        // 2. Desplegar los diagnósticos (hasta 20) en memoria para Morbilidad, TRANS-2 e ITS
         $unrolledInformes = [];
         foreach ($registrosGlobales as $rg) {
-            for ($i = 1; $i <= 7; $i++) {
+            for ($i = 1; $i <= 20; $i++) {
                 $diag = trim($rg->{"diagnostico_$i"} ?? '');
                 if ($diag === '') continue;
 

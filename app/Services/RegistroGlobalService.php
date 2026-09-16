@@ -53,7 +53,7 @@ class RegistroGlobalService
         
         foreach ($registros as $registro) {
             $attrs = $registro->getAttributes();
-            for ($i = 1; $i <= 7; $i++) {
+            for ($i = 1; $i <= 20; $i++) {
                 $cod = $attrs["cod_$i"] ?? null;
                 $diag = $attrs["diagnostico_$i"] ?? null;
                 

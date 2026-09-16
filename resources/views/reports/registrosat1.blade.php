@@ -1412,7 +1412,7 @@
                 <div class="col-md-2 col-3">Condición</div>
               </div>
               <div class="d-flex flex-column gap-2" id="editDiagsRowsContainer">
-                @for($i = 1; $i <= 7; $i++)
+                @for($i = 1; $i <= 20; $i++)
                   <div class="row g-2 align-items-center p-1.5 rounded" style="background: var(--bg-surface-hover); border: 1px solid var(--border-color); transition: border-color 0.15s ease;">
                     <div class="col-auto" style="width: 38px; text-align: center;">
                       <span class="badge badge-subtle-primary font-weight-bold" style="width: 28px;">D{{ $i }}</span>
@@ -1706,11 +1706,31 @@
           String(r.id ?? '') // 49: ID
         ];
 
+        let totalDiags = 0;
+        let extraDiagsCount = 0;
+        let allDiagsWords = [];
+
+        for (let i = 1; i <= 20; i++) {
+          const diag = (r['diagnostico_' + i] || (i === 1 ? r.diagnostico : '') || '').trim();
+          const cod = (r['cod_' + i] || (i === 1 ? r.cod : '') || '').trim();
+          const cond = (r['cond_' + i] || (i === 1 ? r.cond : '') || '').trim();
+
+          if (diag !== '' || cod !== '') {
+            totalDiags++;
+            if (i > 7) {
+              extraDiagsCount++;
+            }
+            allDiagsWords.push(`d${i} ${cod} ${diag} ${cond}`);
+          }
+        }
+
         return {
           raw: r,
           cells: cells,
-          searchText: cells.slice(1).join(' ').toLowerCase(),
-          originalIndex: displayIndex
+          searchText: (cells.slice(1).join(' ') + ' ' + allDiagsWords.join(' ')).toLowerCase(),
+          originalIndex: displayIndex,
+          totalDiags: totalDiags,
+          extraDiagsCount: extraDiagsCount
         };
       }
 
@@ -1745,10 +1765,30 @@
 
       buildRowHtml(item, displayIndex) {
         const c = item.cells;
-        const regId = String(c[49]);
+        const regId = String(item.raw?.id || c[49]);
         const isChecked = this.selectedRecordIds.has(regId) ? 'checked' : '';
         const chkDisplay = this.isMultiSelectActive ? 'inline-block' : 'none';
         const rowSelectedClass = this.selectedRecordIds.has(regId) ? ' row-selected' : '';
+
+        // Formato distintivo para la columna Nº con indicador interactivo de diagnósticos
+        let numeroHtml = '';
+        if (item.extraDiagsCount > 0) {
+          numeroHtml = `<div class="d-inline-flex align-items-center justify-content-center gap-1">
+            <span class="font-weight-bold" style="color: var(--color-primary); font-size: 0.82rem;">${escHtml(c[1])}</span>
+            <span class="badge btn-quick-view-diags" data-id="${regId}" title="Este registro tiene ${item.totalDiags} diagnósticos (${item.extraDiagsCount} adicionales). Clic para ver todos los diagnósticos." style="font-size: 0.67rem; padding: 0.12rem 0.38rem; border-radius: 9999px; background: rgba(14, 165, 233, 0.2); color: #38bdf8; border: 1px solid rgba(14, 165, 233, 0.45); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 2px;">
+              <i class="bi bi-file-earmark-medical-fill" style="font-size: 0.65rem;"></i>+${item.extraDiagsCount}
+            </span>
+          </div>`;
+        } else if (item.totalDiags > 1) {
+          numeroHtml = `<div class="d-inline-flex align-items-center justify-content-center gap-1">
+            <span>${escHtml(c[1])}</span>
+            <span class="badge btn-quick-view-diags" data-id="${regId}" title="Tiene ${item.totalDiags} diagnósticos registrados. Clic para ver detalle." style="font-size: 0.65rem; padding: 0.1rem 0.32rem; border-radius: 4px; background: rgba(var(--color-primary-rgb, 77, 124, 254), 0.12); color: var(--color-primary); border: 1px solid rgba(var(--color-primary-rgb, 77, 124, 254), 0.3); font-weight: 600; cursor: pointer;">
+              ${item.totalDiags} dx
+            </span>
+          </div>`;
+        } else {
+          numeroHtml = escHtml(c[1]);
+        }
 
         return `<tr class="${rowSelectedClass}" data-reg-id="${regId}">` +
           `<td class="excel-row-num text-center">` +
@@ -1757,7 +1797,7 @@
               `<span class="row-num-val">${displayIndex}</span>` +
             `</div>` +
           `</td>` +
-          `<td>${escHtml(c[1])}</td>` +
+          `<td class="text-center" style="white-space: nowrap;">${numeroHtml}</td>` +
           `<td>${escHtml(c[2])}</td>` +
           `<td class="col-medico" title="${escHtml(c[3])}">${escHtml(c[3])}</td>` +
           `<td class="col-prof" title="${escHtml(c[4])}">${escHtml(c[4])}</td>` +
@@ -1856,7 +1896,7 @@
       updateRecordInStore(updatedRaw) {
         if (!updatedRaw || !updatedRaw.id) return;
         const idStr = String(updatedRaw.id);
-        const idx = this.allRecords.findIndex(r => String(r.cells[49]) === idStr);
+        const idx = this.allRecords.findIndex(r => String(r.raw?.id || r.cells[49]) === idStr);
         if (idx !== -1) {
           const formatted = this.formatRecordItem(updatedRaw, this.allRecords[idx].originalIndex);
           this.allRecords[idx] = formatted;
@@ -1868,7 +1908,7 @@
 
       removeRecordFromStore(id) {
         const idStr = String(id);
-        this.allRecords = this.allRecords.filter(r => String(r.cells[49]) !== idStr);
+        this.allRecords = this.allRecords.filter(r => String(r.raw?.id || r.cells[49]) !== idStr);
         this.selectedRecordIds.delete(idStr);
         this.applyFilters();
         this.updateSelectedCount();
@@ -1876,7 +1916,7 @@
 
       removeMultipleRecordsFromStore(idsArray) {
         const idsSet = new Set(idsArray.map(id => String(id)));
-        this.allRecords = this.allRecords.filter(r => !idsSet.has(String(r.cells[49])));
+        this.allRecords = this.allRecords.filter(r => !idsSet.has(String(r.raw?.id || r.cells[49])));
         idsArray.forEach(id => this.selectedRecordIds.delete(String(id)));
         this.applyFilters();
         this.updateSelectedCount();
@@ -2126,6 +2166,14 @@
           if (targetModal.length) cerrarModalId('#' + targetModal.attr('id'));
         });
 
+        // Delegación de Evento: Clic en badge de diagnósticos rápidos de la columna Nº
+        $(document).on('click', '.btn-quick-view-diags', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          const id = $(this).data('id');
+          $(`.btn-view-reg[data-id="${id}"]`).first().trigger('click');
+        });
+
         // 1. BOTÓN VER DETALLE MÉDICO
         let activeViewRecordId = null;
         $(document).on('click', '.btn-view-reg', function(e) {
@@ -2159,29 +2207,41 @@
               $('#ver_referencia').text(`${d.referido_a ? 'A: ' + d.referido_a : ''} ${d.referido_de ? 'De: ' + d.referido_de : '-'}`);
 
               let diagsHtml = '';
-              let hasDiags = false;
-              for (let i = 1; i <= 7; i++) {
-                const diag = d['diagnostico_' + i] || (i === 1 ? d.diagnostico : '');
-                const cod = d['cod_' + i] || (i === 1 ? d.cod : '');
-                const cond = d['cond_' + i] || (i === 1 ? d.cond : '');
+              let hasDiagsCount = 0;
+              let extraCount = 0;
+              for (let i = 1; i <= 20; i++) {
+                const diag = (d['diagnostico_' + i] || (i === 1 ? d.diagnostico : '') || '').trim();
+                const cod = (d['cod_' + i] || (i === 1 ? d.cod : '') || '').trim();
+                const cond = (d['cond_' + i] || (i === 1 ? d.cond : '') || '').trim();
 
-                if (diag || cod) {
-                  hasDiags = true;
-                  const condBadge = cond === 'N' ? '<span class="badge badge-subtle-primary font-weight-bold">N</span>' : (cond === 'S' ? '<span class="badge badge-subtle-secondary font-weight-bold">S</span>' : '-');
+                if (diag !== '' || cod !== '') {
+                  hasDiagsCount++;
+                  const isExtra = i > 7;
+                  if (isExtra) extraCount++;
+
+                  const badgeDx = isExtra 
+                    ? `<span class="badge font-weight-bold" style="background: rgba(14, 165, 233, 0.2); color: #38bdf8; border: 1px solid rgba(14, 165, 233, 0.45); font-size: 0.72rem; padding: 0.15rem 0.45rem;">D${i} <small style="font-size: 0.65rem;">(Extra)</small></span>` 
+                    : `<span class="badge badge-subtle-primary font-weight-bold">D${i}</span>`;
+
+                  const condBadge = cond === 'N' 
+                    ? '<span class="badge badge-subtle-primary font-weight-bold">N - Nuevo</span>' 
+                    : (cond === 'S' ? '<span class="badge badge-subtle-secondary font-weight-bold">S - Subsiguiente</span>' : (cond ? `<span class="badge badge-subtle-secondary font-weight-bold">${cond}</span>` : '-'));
+
                   diagsHtml += `
-                    <tr>
-                      <td class="text-center font-weight-bold text-primary">D${i}</td>
-                      <td style="font-family: monospace; font-weight: 700; color: #38bdf8;">${cod || '-'}</td>
-                      <td class="font-weight-600">${diag || '-'}</td>
+                    <tr style="${isExtra ? 'background: rgba(14, 165, 233, 0.05);' : ''}">
+                      <td class="text-center">${badgeDx}</td>
+                      <td style="font-family: monospace; font-weight: 700; color: #38bdf8;">${escHtml(cod) || '-'}</td>
+                      <td class="font-weight-600">${escHtml(diag) || '-'}</td>
                       <td class="text-center">${condBadge}</td>
                     </tr>
                   `;
                 }
               }
-              if (!hasDiags) {
-                diagsHtml = '<tr><td colspan="4" class="text-center py-2 text-muted">Sin diagnósticos registrados.</td></tr>';
+              if (hasDiagsCount === 0) {
+                diagsHtml = '<tr><td colspan="4" class="text-center py-3 text-muted">Sin diagnósticos registrados.</td></tr>';
               }
               $('#verDiagnosticosTableBody').html(diagsHtml);
+              $('#verModalSubTitle').text(`Información clínica y registro de consulta (${hasDiagsCount} diagnósticos registrados${extraCount > 0 ? ', ' + extraCount + ' adicionales' : ''})`);
 
               abrirModalId('#modalVerRegistro');
             })
@@ -2235,8 +2295,8 @@
               $('#edit_reg_referido_de').val(d.referido_de || '');
               $('#edit_reg_pg_emb').val(d.pg_emb || '');
 
-              // Llenar diagnósticos 1 al 7
-              for (let i = 1; i <= 7; i++) {
+              // Llenar diagnósticos 1 al 20
+              for (let i = 1; i <= 20; i++) {
                 const cod = d['cod_' + i] || (i === 1 ? d.cod : '') || '';
                 const diag = d['diagnostico_' + i] || (i === 1 ? d.diagnostico : '') || '';
                 const cond = d['cond_' + i] || (i === 1 ? d.cond : '') || '';

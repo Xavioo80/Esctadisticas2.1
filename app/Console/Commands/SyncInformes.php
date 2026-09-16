@@ -72,8 +72,8 @@ class SyncInformes extends Command
                 $anoVal = $anoVal ?: 2026;
                 $mesVal = $mesVal ?: 'ENERO';
 
-                // Iterar diagnósticos 1 a 7
-                for ($i = 1; $i <= 7; $i++) {
+                // Iterar diagnósticos 1 a 20
+                for ($i = 1; $i <= 20; $i++) {
                     $diagVal = $registro->{"diagnostico_$i"};
                     $codVal = $registro->{"cod_$i"};
                     

@@ -89,22 +89,20 @@ class AlertaSemanalController extends Controller
         // Definición de filas del Telegrama Semanal
         $rowsDef = $this->getRowsDefinition();
 
+        $colsSelect = ['fecha', 'se', 'edad', 'tipo', 'sexo', 'cond'];
+        for ($k = 1; $k <= 20; $k++) {
+            $colsSelect[] = "diagnostico_{$k}";
+            $colsSelect[] = "cod_{$k}";
+            $colsSelect[] = "cond_{$k}";
+        }
+
         // Consulta de datos directamente desde RegistroGlobal
         $rgRecords = RegistroGlobal::query()
             ->where('ano', $anoDefault)
             ->where(function($q) use ($seDefault) {
                 $q->where('se', $seDefault);
             })
-            ->get([
-                'fecha', 'se', 'edad', 'tipo', 'sexo', 'cond',
-                'diagnostico_1', 'cod_1', 'cond_1',
-                'diagnostico_2', 'cod_2', 'cond_2',
-                'diagnostico_3', 'cod_3', 'cond_3',
-                'diagnostico_4', 'cod_4', 'cond_4',
-                'diagnostico_5', 'cod_5', 'cond_5',
-                'diagnostico_6', 'cod_6', 'cond_6',
-                'diagnostico_7', 'cod_7', 'cond_7',
-            ]);
+            ->get($colsSelect);
 
         $unrolled = [];
         foreach ($rgRecords as $rg) {
@@ -114,7 +112,7 @@ class AlertaSemanalController extends Controller
             }
             if ((int)$se !== (int)$seDefault) continue;
 
-            for ($i = 1; $i <= 7; $i++) {
+            for ($i = 1; $i <= 20; $i++) {
                 $diag = trim($rg->{"diagnostico_$i"} ?? '');
                 if ($diag === '') continue;
 

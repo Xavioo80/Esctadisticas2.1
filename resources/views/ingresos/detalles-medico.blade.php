@@ -313,8 +313,8 @@
                                             {{ str_replace('_', ' ', $col) }}
                                         </th>
                                     @endforeach
-                                    <th class="text-center" style="width: 38px; min-width: 38px; max-width: 38px;" title="Acciones">
-                                        <i class="bi bi-trash3 text-muted" style="font-size: 0.78rem;"></i>
+                                    <th class="text-center" style="width: 72px; min-width: 72px; max-width: 72px;" title="Acciones">
+                                        <i class="bi bi-gear text-muted" style="font-size: 0.78rem;"></i>
                                     </th>
                                 </tr>
                             </thead>
@@ -333,9 +333,22 @@
                                         <td editable-td row="@{{$index}}" field="{{ $col }}" class="{{ $cellAlign }}"></td>
                                     @endforeach
                                     <td class="text-center align-middle p-0">
-                                        <button type="button" class="btn-eliminar-fila" ng-click="eliminarRegistro($index, item.id)" title="Eliminar fila">
-                                            <i class="bi bi-trash3-fill"></i>
-                                        </button>
+                                        <div class="d-inline-flex align-items-center justify-content-center gap-1">
+                                            <button type="button" class="btn btn-xs btn-subtle-primary"
+                                                ng-click="abrirModalDiagnosticosExtra(item, $index)"
+                                                title="Gestionar diagnósticos adicionales (8 a 20)"
+                                                style="width: 26px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; position: relative;">
+                                                <i class="fas fa-stethoscope" style="font-size: 0.72rem;"></i>
+                                                <span class="badge badge-danger font-weight-bold"
+                                                    ng-if="contarDiagnosticosExtra(item) > 0"
+                                                    style="position: absolute; top: -5px; right: -5px; font-size: 0.52rem; padding: 1px 3px; border-radius: 6px;">
+                                                    @{{ contarDiagnosticosExtra(item) }}
+                                                </span>
+                                            </button>
+                                            <button type="button" class="btn-eliminar-fila" ng-click="eliminarRegistro($index, item.id)" title="Eliminar fila">
+                                                <i class="bi bi-trash3-fill"></i>
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             </tbody>
@@ -350,6 +363,127 @@
                     </div>
                     <div class="d-flex align-items-center" style="gap: 8px;">
                         <span class="text-muted" style="font-size: 0.72rem;">Filas: <strong>@{{lista.length}}</strong></span>
+                    </div>
+                </div>
+            </div>
+            <!-- Modal Diagnósticos Adicionales (8 a 20) -->
+            <div class="modal fade shadow-lg" id="modalDiagnosticosExtra" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true" style="z-index: 2150;">
+                <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+                    <div class="modal-content border-0 rounded-xl overflow-hidden shadow-2xl" style="background-color: var(--bg-surface); color: var(--text-primary);">
+                        <div class="modal-header bg-gradient-to-r from-teal-700 to-cyan-600 text-white p-3 border-0">
+                            <h5 class="modal-title font-weight-bold d-flex align-items-center" style="font-size: 1.05rem;">
+                                <i class="fas fa-stethoscope mr-2 text-warning"></i>
+                                Diagnósticos Adicionales (Posiciones 8 a 20)
+                            </h5>
+                            <button type="button" class="close text-white opacity-80" data-dismiss="modal" aria-label="Close">
+                                <span aria-hidden="true">&times;</span>
+                            </button>
+                        </div>
+                        <div class="modal-body p-3" style="background-color: var(--bg-body); max-height: 70vh; overflow-y: auto;">
+                            <!-- Info Paciente y Fila -->
+                            <div class="d-flex justify-content-between align-items-center p-2 mb-3 rounded" style="background-color: var(--bg-subtle); border: 1px solid var(--border-color);">
+                                <div class="small">
+                                    <span class="font-weight-bold" style="color: var(--color-primary, #4d7cfe);">
+                                        <i class="fas fa-user mr-1"></i> Fila #@{{ filaIndexDiagnosticosExtra + 1 }}:
+                                    </span>
+                                    <span class="font-weight-bold text-uppercase" style="color: var(--text-primary);">
+                                        @{{ filaActualDiagnosticosExtra.nombre_paciente || 'PACIENTE SIN NOMBRE' }}
+                                    </span>
+                                    <span class="ml-2 badge badge-secondary" ng-if="filaActualDiagnosticosExtra.identidad">
+                                        @{{ filaActualDiagnosticosExtra.identidad }}
+                                    </span>
+                                </div>
+                                <div>
+                                    <span class="badge badge-info p-1 px-2 font-weight-bold">
+                                        <i class="fas fa-notes-medical mr-1"></i>
+                                        @{{ contarSlotsActivos() }} de 13 slots usados
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Tabla de Slots Diagnósticos 8 a 20 -->
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered mb-2" style="background-color: var(--bg-surface); border-color: var(--border-color);">
+                                    <thead>
+                                        <tr style="background-color: var(--bg-subtle); color: var(--text-primary); font-size: 0.75rem;">
+                                            <th class="text-center" style="width: 50px;">#</th>
+                                            <th style="width: 140px;">CÓDIGO CIE-10</th>
+                                            <th>DIAGNÓSTICO / PATOLOGÍA</th>
+                                            <th class="text-center" style="width: 80px;">COND.</th>
+                                            <th class="text-center" style="width: 45px;">✕</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr ng-repeat="slot in diagnosticosExtraSlots" ng-show="slot.visible" style="border-color: var(--border-color);">
+                                            <td class="text-center align-middle font-weight-bold" style="font-size: 0.8rem; background-color: var(--bg-subtle); color: var(--text-primary);">
+                                                <span class="badge badge-dark">#@{{ slot.num }}</span>
+                                            </td>
+                                            <td class="align-middle p-1">
+                                                <div class="input-group input-group-sm">
+                                                    <input type="text" class="form-control form-control-sm text-uppercase font-weight-bold"
+                                                        ng-model="slot.cod"
+                                                        ng-change="onCodigoExtraChange(slot)"
+                                                        placeholder="COD @{{ slot.num }}"
+                                                        style="height: 28px; font-size: 0.8rem; background-color: var(--input-bg); color: var(--text-primary); border-color: var(--border-color);">
+                                                    <div class="input-group-append">
+                                                        <button type="button" class="btn btn-outline-secondary btn-sm px-2"
+                                                            ng-click="abrirBuscadorParaSlotExtra(slot)"
+                                                            title="Buscar CIE-10"
+                                                            style="height: 28px; border-color: var(--border-color);">
+                                                            <i class="fas fa-search" style="font-size: 0.7rem;"></i>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td class="align-middle p-1">
+                                                <input type="text" class="form-control form-control-sm text-uppercase"
+                                                    ng-model="slot.diagnostico"
+                                                    placeholder="Descripción diagnóstico @{{ slot.num }}..."
+                                                    style="height: 28px; font-size: 0.8rem; background-color: var(--input-bg); color: var(--text-primary); border-color: var(--border-color);">
+                                            </td>
+                                            <td class="align-middle text-center p-1">
+                                                <select class="form-control form-control-sm text-center font-weight-bold"
+                                                    ng-model="slot.cond"
+                                                    style="height: 28px; font-size: 0.8rem; background-color: var(--input-bg); color: var(--text-primary); border-color: var(--border-color);">
+                                                    <option value="">-</option>
+                                                    <option value="N">N</option>
+                                                    <option value="S">S</option>
+                                                </select>
+                                            </td>
+                                            <td class="align-middle text-center p-1">
+                                                <button type="button" class="btn btn-xs btn-outline-danger"
+                                                    ng-click="limpiarSlotExtra(slot)"
+                                                    title="Limpiar este slot"
+                                                    style="width: 22px; height: 22px; font-size: 0.65rem;">
+                                                    <i class="fas fa-eraser"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="d-flex justify-content-between align-items-center mt-2">
+                                <button type="button" class="btn btn-sm btn-outline-primary"
+                                    ng-click="mostrarSiguienteSlotExtra()"
+                                    ng-disabled="todosSlotsVisibles()">
+                                    <i class="fas fa-plus mr-1"></i> Agregar Otro Diagnóstico (hasta 20)
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-danger"
+                                    ng-click="limpiarTodosSlotsExtra()">
+                                    <i class="fas fa-trash-alt mr-1"></i> Limpiar Todo
+                                </button>
+                            </div>
+                        </div>
+                        <div class="modal-footer p-2" style="background-color: var(--bg-subtle); border-top: 1px solid var(--border-color);">
+                            <button type="button" class="btn btn-sm btn-secondary px-3" data-dismiss="modal">
+                                Cancelar
+                            </button>
+                            <button type="button" class="btn btn-sm btn-success px-4 font-weight-bold"
+                                ng-click="guardarDiagnosticosExtraModal()">
+                                <i class="fas fa-check mr-1"></i> Guardar y Aplicar
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -572,7 +706,178 @@
             function getCategoriaRango5(e) { if (e < 5) return 0; if (e < 15) return 1; return 2 }
             $scope.calcularRangos = function (obj) { if (!obj || !obj.edad || !obj.tipo) return; var edad = parseFloat(obj.edad); var tipo = obj.tipo.toUpperCase(); if (isNaN(edad)) return; var edadEnAnios = edad; if (tipo === 'M') edadEnAnios = edad / 12; else if (tipo === 'D') edadEnAnios = edad / 365; obj.rango = rango1Categorias[getCategoriaRango1(edadEnAnios)]; obj.rango_2 = rango2Categorias[getCategoriaRango2(edadEnAnios)]; obj.rango_3 = rango3Categorias[getCategoriaRango3(edadEnAnios)]; obj.rango_4 = rango4Categorias[getCategoriaRango4(edadEnAnios)]; obj.rango_5 = rango5Categorias[getCategoriaRango5(edadEnAnios)]; };
             $scope.calcularConversion = function (obj) { if (!obj || !obj.edad || !obj.tipo) return; var edad = parseInt(obj.edad, 10); var tipo = (obj.tipo || '').toUpperCase(); if (isNaN(edad)) return; var changed = true; while (changed) { changed = false; if (tipo === 'D' && edad > 30) { edad = Math.floor(edad / 30); tipo = 'M'; changed = true; } else if (tipo === 'M' && edad > 11) { edad = Math.floor(edad / 12); tipo = 'A'; changed = true; } } obj.edad = edad.toString(); obj.tipo = tipo; };
-            $scope.calcularPgEmbYSm = function (obj) { if (!obj) return; var tieneEmbarazo = false; var categoriaSM = ''; var palabrasEmbarazo = ['PRENATAL', 'GESTACION', 'GESTACIONAL']; for (var i = 1; i <= 7; i++) { var codigo = obj['cod_' + i]; var textodiag = (obj['diagnostico_' + i] || '').toUpperCase(); if (codigo) { var diagEncontrado = ($scope.diagnosticosList || []).find(d => d.codigo == codigo); if (diagEncontrado) { if (diagEncontrado.requiere_embarazo) tieneEmbarazo = true; if ((diagEncontrado.categoria || '').toString().trim().toUpperCase().indexOf('SM') !== -1) categoriaSM = 'SM'; if (!tieneEmbarazo) { var pat = (diagEncontrado.patologia || '').toUpperCase(); if (palabrasEmbarazo.some(p => pat.indexOf(p) !== -1)) tieneEmbarazo = true; } } } if (!tieneEmbarazo && textodiag && palabrasEmbarazo.some(p => textodiag.indexOf(p) !== -1)) tieneEmbarazo = true; } obj.pg_emb = tieneEmbarazo ? 'EMBARAZADA' : 'POBLACION GENERAL'; obj.sm = categoriaSM; };
+            $scope.calcularPgEmbYSm = function (obj) {
+                if (!obj) return;
+                var tieneEmbarazo = false;
+                var categoriaSM = '';
+                var palabrasEmbarazo = ['PRENATAL', 'GESTACION', 'GESTACIONAL'];
+                for (var i = 1; i <= 20; i++) {
+                    var codigo = obj['cod_' + i];
+                    var textodiag = (obj['diagnostico_' + i] || '').toUpperCase();
+                    if (codigo) {
+                        var diagEncontrado = ($scope.diagnosticosList || []).find(d => d.codigo == codigo);
+                        if (diagEncontrado) {
+                            if (diagEncontrado.requiere_embarazo) tieneEmbarazo = true;
+                            if ((diagEncontrado.categoria || '').toString().trim().toUpperCase().indexOf('SM') !== -1) categoriaSM = 'SM';
+                            if (!tieneEmbarazo) {
+                                var pat = (diagEncontrado.patologia || '').toUpperCase();
+                                if (palabrasEmbarazo.some(p => pat.indexOf(p) !== -1)) tieneEmbarazo = true;
+                            }
+                        }
+                    }
+                    if (!tieneEmbarazo && textodiag && palabrasEmbarazo.some(p => textodiag.indexOf(p) !== -1)) tieneEmbarazo = true;
+                }
+                obj.pg_emb = tieneEmbarazo ? 'EMBARAZADA' : 'POBLACION GENERAL';
+                obj.sm = categoriaSM;
+            };
+
+            // Diagnósticos Adicionales (Slots 8 a 20)
+            function initDiagnosticosExtraSlots() {
+                var slots = [];
+                for (var i = 8; i <= 20; i++) {
+                    slots.push({
+                        num: i,
+                        cod: '',
+                        diagnostico: '',
+                        cond: 'N',
+                        visible: false
+                    });
+                }
+                return slots;
+            }
+
+            $scope.diagnosticosExtraSlots = initDiagnosticosExtraSlots();
+            $scope.filaActualDiagnosticosExtra = null;
+            $scope.filaIndexDiagnosticosExtra = -1;
+
+            $scope.contarDiagnosticosExtra = function (item) {
+                if (!item) return 0;
+                var count = 0;
+                for (var i = 8; i <= 20; i++) {
+                    var cod = (item['cod_' + i] || '').toString().trim();
+                    var diag = (item['diagnostico_' + i] || '').toString().trim();
+                    if (cod !== '' || diag !== '') {
+                        count++;
+                    }
+                }
+                return count;
+            };
+
+            $scope.abrirModalDiagnosticosExtra = function (row, index) {
+                if (!row) return;
+                $scope.filaIndexDiagnosticosExtra = index;
+                $scope.filaActualDiagnosticosExtra = row;
+
+                $scope.diagnosticosExtraSlots = initDiagnosticosExtraSlots();
+                var tieneAlguno = false;
+
+                for (var i = 8; i <= 20; i++) {
+                    var slot = $scope.diagnosticosExtraSlots[i - 8];
+                    var cod = (row['cod_' + i] || '').toString().trim();
+                    var diag = (row['diagnostico_' + i] || '').toString().trim();
+                    var cond = (row['cond_' + i] || 'N').toString().trim().toUpperCase();
+                    if (!cond) cond = 'N';
+
+                    slot.cod = cod;
+                    slot.diagnostico = diag;
+                    slot.cond = cond;
+
+                    if (cod !== '' || diag !== '') {
+                        slot.visible = true;
+                        tieneAlguno = true;
+                    }
+                }
+
+                if (!tieneAlguno) {
+                    $scope.diagnosticosExtraSlots[0].visible = true;
+                }
+
+                $('#modalDiagnosticosExtra').modal('show');
+            };
+
+            $scope.mostrarSiguienteSlotExtra = function () {
+                for (var i = 0; i < $scope.diagnosticosExtraSlots.length; i++) {
+                    if (!$scope.diagnosticosExtraSlots[i].visible) {
+                        $scope.diagnosticosExtraSlots[i].visible = true;
+                        break;
+                    }
+                }
+            };
+
+            $scope.todosSlotsVisibles = function () {
+                return $scope.diagnosticosExtraSlots.every(function (s) { return s.visible; });
+            };
+
+            $scope.contarSlotsActivos = function () {
+                return $scope.diagnosticosExtraSlots.filter(function (s) {
+                    return (s.cod && s.cod.trim() !== '') || (s.diagnostico && s.diagnostico.trim() !== '');
+                }).length;
+            };
+
+            $scope.limpiarSlotExtra = function (slot) {
+                slot.cod = '';
+                slot.diagnostico = '';
+                slot.cond = 'N';
+                var activeAfter = false;
+                for (var i = slot.num - 7; i < $scope.diagnosticosExtraSlots.length; i++) {
+                    if ($scope.diagnosticosExtraSlots[i].cod || $scope.diagnosticosExtraSlots[i].diagnostico) {
+                        activeAfter = true;
+                        break;
+                    }
+                }
+                if (!activeAfter && slot.num > 8) {
+                    slot.visible = false;
+                }
+            };
+
+            $scope.limpiarTodosSlotsExtra = function () {
+                $scope.diagnosticosExtraSlots.forEach(function (s, idx) {
+                    s.cod = '';
+                    s.diagnostico = '';
+                    s.cond = 'N';
+                    s.visible = (idx === 0);
+                });
+            };
+
+            $scope.onCodigoExtraChange = function (slot) {
+                if (slot.cod) {
+                    slot.cod = slot.cod.toUpperCase();
+                    var match = ($scope.diagnosticosList || []).find(d => (d.codigo || '').toUpperCase() === slot.cod);
+                    if (match && match.patologia) {
+                        slot.diagnostico = match.patologia;
+                    }
+                    if (!slot.cond) slot.cond = 'N';
+                }
+            };
+
+            $scope.abrirBuscadorParaSlotExtra = function (slot) {
+                $scope.currentFieldForModal = {
+                    item: slot,
+                    field: 'cod_' + slot.num,
+                    numero: slot.num,
+                    isExtraSlot: true
+                };
+                $('#modalBuscadorDiagnosticos').modal('show');
+            };
+
+            $scope.guardarDiagnosticosExtraModal = function () {
+                if ($scope.filaIndexDiagnosticosExtra >= 0 && $scope.filaIndexDiagnosticosExtra < $scope.lista.length) {
+                    var row = $scope.lista[$scope.filaIndexDiagnosticosExtra];
+
+                    $scope.diagnosticosExtraSlots.forEach(function (slot) {
+                        var k = slot.num;
+                        row['cod_' + k] = (slot.cod || '').trim().toUpperCase();
+                        row['diagnostico_' + k] = (slot.diagnostico || '').trim().toUpperCase();
+                        row['cond_' + k] = (row['cod_' + k] || row['diagnostico_' + k]) ? (slot.cond || 'N').toUpperCase() : '';
+                    });
+
+                    // Recalcular PG_EMB y SM para la fila
+                    $scope.calcularPgEmbYSm(row);
+                    $scope.marcarModificado();
+                }
+
+                $('#modalDiagnosticosExtra').modal('hide');
+            };
 
             $scope.searchMedicoText = ''; $scope.searchDiagnosticoText = ''; $scope.searchColoniaText = ''; $scope.currentFieldForModal = null;
             $scope.abrirBuscadorMedicos = function (field) {
@@ -672,7 +977,7 @@
                         else if (fila.tipo === 'A') edadDias = valor * 365;
                     }
 
-                    for (var k = 1; k <= 7; k++) {
+                    for (var k = 1; k <= 20; k++) {
                         var codigo = fila['cod_' + k];
                         var condicion = fila['cond_' + k];
 

@@ -46,16 +46,13 @@ class RegistrosAt1Export implements FromQuery, WithHeadings, WithMapping, WithCh
             $searchableColumns = [
                 'id', 'ano', 'mes', 'numero', 'cm', 'medico', 'prof', 'fecha', 'se', 'exp',
                 'sexo', 'edad', 'tipo', 'rango', 'rango_2', 'rango_3', 'rango_4', 'rango_5', 'cond',
-                'cod_col', 'colonia',
-                'cod_1', 'diagnostico_1', 'cond_1', 'sg',
-                'cod_2', 'diagnostico_2', 'cond_2',
-                'cod_3', 'diagnostico_3', 'cond_3',
-                'cod_4', 'diagnostico_4', 'cond_4',
-                'cod_5', 'diagnostico_5', 'cond_5',
-                'cod_6', 'diagnostico_6', 'cond_6',
-                'cod_7', 'diagnostico_7', 'cond_7',
-                'referido_a', 'referido_de', 'pg_emb', 'jornada', 'sm', 'sg2'
+                'cod_col', 'colonia', 'sg', 'referido_a', 'referido_de', 'pg_emb', 'jornada', 'sm', 'sg2'
             ];
+            for ($k = 1; $k <= 20; $k++) {
+                $searchableColumns[] = "cod_{$k}";
+                $searchableColumns[] = "diagnostico_{$k}";
+                $searchableColumns[] = "cond_{$k}";
+            }
 
             $query->where(function ($q) use ($search, $searchableColumns) {
                 foreach ($searchableColumns as $column) {
@@ -70,11 +67,13 @@ class RegistrosAt1Export implements FromQuery, WithHeadings, WithMapping, WithCh
             $allowedColumns = [
                 'id', 'ano', 'mes', 'numero', 'cm', 'medico', 'prof', 'fecha', 'se', 'exp',
                 'sexo', 'edad', 'tipo', 'rango', 'rango_2', 'rango_3', 'rango_4', 'rango_5', 'cond',
-                'cod_col', 'colonia', 'cod_1', 'diagnostico_1', 'cond_1', 'sg', 'cod_2', 'diagnostico_2',
-                'cond_2', 'cod_3', 'diagnostico_3', 'cond_3', 'cod_4', 'diagnostico_4', 'cond_4',
-                'cod_5', 'diagnostico_5', 'cond_5', 'cod_6', 'diagnostico_6', 'cond_6', 'cod_7',
-                'diagnostico_7', 'cond_7', 'referido_a', 'referido_de', 'pg_emb', 'jornada', 'sm', 'sg2'
+                'cod_col', 'colonia', 'sg', 'referido_a', 'referido_de', 'pg_emb', 'jornada', 'sm', 'sg2'
             ];
+            for ($k = 1; $k <= 20; $k++) {
+                $allowedColumns[] = "cod_{$k}";
+                $allowedColumns[] = "diagnostico_{$k}";
+                $allowedColumns[] = "cond_{$k}";
+            }
 
             foreach ($this->filters as $column => $value) {
                 if (!empty($value) && in_array($column, $allowedColumns)) {
@@ -93,7 +92,7 @@ class RegistrosAt1Export implements FromQuery, WithHeadings, WithMapping, WithCh
 
     public function headings(): array
     {
-        return [
+        $h = [
             'ID',
             'AÑO',
             'MES',
@@ -119,35 +118,26 @@ class RegistrosAt1Export implements FromQuery, WithHeadings, WithMapping, WithCh
             'DIAGNÓSTICO 1',
             'COND. 1',
             'SG',
-            'CÓDIGO 2',
-            'DIAGNÓSTICO 2',
-            'COND. 2',
-            'CÓDIGO 3',
-            'DIAGNÓSTICO 3',
-            'COND. 3',
-            'CÓDIGO 4',
-            'DIAGNÓSTICO 4',
-            'COND. 4',
-            'CÓDIGO 5',
-            'DIAGNÓSTICO 5',
-            'COND. 5',
-            'CÓDIGO 6',
-            'DIAGNÓSTICO 6',
-            'COND. 6',
-            'CÓDIGO 7',
-            'DIAGNÓSTICO 7',
-            'COND. 7',
-            'REFERIDO A',
-            'REFERIDO DE',
-            'PG EMB',
-            'JORNADA',
-            'SM',
         ];
+
+        for ($k = 2; $k <= 20; $k++) {
+            $h[] = "CÓDIGO {$k}";
+            $h[] = "DIAGNÓSTICO {$k}";
+            $h[] = "COND. {$k}";
+        }
+
+        $h[] = 'REFERIDO A';
+        $h[] = 'REFERIDO DE';
+        $h[] = 'PG EMB';
+        $h[] = 'JORNADA';
+        $h[] = 'SM';
+
+        return $h;
     }
 
     public function map($registro): array
     {
-        return [
+        $m = [
             $registro->id,
             $registro->ano,
             $registro->mes,
@@ -173,30 +163,21 @@ class RegistrosAt1Export implements FromQuery, WithHeadings, WithMapping, WithCh
             $registro->diagnostico_1,
             $registro->cond_1,
             $registro->sg,
-            $registro->cod_2,
-            $registro->diagnostico_2,
-            $registro->cond_2,
-            $registro->cod_3,
-            $registro->diagnostico_3,
-            $registro->cond_3,
-            $registro->cod_4,
-            $registro->diagnostico_4,
-            $registro->cond_4,
-            $registro->cod_5,
-            $registro->diagnostico_5,
-            $registro->cond_5,
-            $registro->cod_6,
-            $registro->diagnostico_6,
-            $registro->cond_6,
-            $registro->cod_7,
-            $registro->diagnostico_7,
-            $registro->cond_7,
-            $registro->referido_a,
-            $registro->referido_de,
-            $registro->pg_emb,
-            $registro->jornada,
-            $registro->sm,
         ];
+
+        for ($k = 2; $k <= 20; $k++) {
+            $m[] = $registro->{"cod_{$k}"};
+            $m[] = $registro->{"diagnostico_{$k}"};
+            $m[] = $registro->{"cond_{$k}"};
+        }
+
+        $m[] = $registro->referido_a;
+        $m[] = $registro->referido_de;
+        $m[] = $registro->pg_emb;
+        $m[] = $registro->jornada;
+        $m[] = $registro->sm;
+
+        return $m;
     }
 
     /**

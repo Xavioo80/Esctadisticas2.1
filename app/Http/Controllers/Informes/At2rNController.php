@@ -168,7 +168,7 @@ class At2rNController extends Controller
             $defaultCond = strtoupper(trim((string)($reg->cond ?? '')));
             if ($defaultCond !== 'N' && $defaultCond !== 'S') $defaultCond = 'N';
 
-            for ($i = 1; $i <= 7; $i++) {
+            for ($i = 1; $i <= 20; $i++) {
                 $cod = $reg->{"cod_{$i}"};
                 $diag = $reg->{"diagnostico_{$i}"};
                 if ((($cod === null || trim((string) $cod) === '')) && (($diag === null || trim((string) $diag) === '')))
@@ -812,7 +812,7 @@ class At2rNController extends Controller
 
         $diagnosticosRaw = collect();
         foreach ($registrosRaw as $reg) {
-            for ($i = 1; $i <= 7; $i++) {
+            for ($i = 1; $i <= 20; $i++) {
                 $cod = $reg->{"cod_{$i}"} ?? null;
                 $diag = $reg->{"diagnostico_{$i}"} ?? '';
                 if ((($cod === null || trim((string) $cod) === '')) && trim((string) $diag) === '')
@@ -1165,7 +1165,7 @@ class At2rNController extends Controller
                 $col = $this->resolveColumnaProfesion($r->prof, $r->medico ?? '', false);
 
                 $matchedDiags = [];
-                for ($i = 1; $i <= 7; $i++) {
+                for ($i = 1; $i <= 20; $i++) {
                     $diag = $this->cleanDiag($r->{"diagnostico_$i"} ?? '');
                     $cond = strtoupper(trim($r->{"cond_$i"} ?? ($r->cond ?? '')));
                     $cod = strtoupper(trim($r->{"cod_$i"} ?? ''));
@@ -1260,7 +1260,7 @@ class At2rNController extends Controller
                     }
                 }
 
-                for ($i = 1; $i <= 7; $i++) {
+                for ($i = 1; $i <= 20; $i++) {
                     $diagRaw = $r->{"diagnostico_$i"} ?? '';
                     if (trim($diagRaw) === '') continue;
 
@@ -1528,7 +1528,7 @@ class At2rNController extends Controller
             $edad = (int)($r->edad ?? 0);
             $isMenor5 = ($tipo === 'D' || $tipo === 'M' || ($tipo === 'A' && $edad <= 4));
 
-            for ($i = 1; $i <= 7; $i++) {
+            for ($i = 1; $i <= 20; $i++) {
                 $diagRaw = $r->{"diagnostico_$i"} ?? '';
                 if (trim($diagRaw) === '') continue;
 
@@ -1591,7 +1591,7 @@ class At2rNController extends Controller
 
     private function isPrenatalNuevaRecord($r): bool
     {
-        for ($i = 1; $i <= 7; $i++) {
+        for ($i = 1; $i <= 20; $i++) {
             $diagProp = "diagnostico_{$i}";
             $condProp = "cond_{$i}";
             $diag = strtoupper(trim($r->{$diagProp} ?? ''));

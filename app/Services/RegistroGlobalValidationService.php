@@ -101,7 +101,7 @@ class RegistroGlobalValidationService
      */
     private function getValidationRules(): array
     {
-        return [
+        $rules = [
             'ano' => 'nullable|integer|min:1900|max:2100',
             'mes' => 'nullable|string|max:20',
             'numero' => 'nullable|string|max:50',
@@ -122,28 +122,7 @@ class RegistroGlobalValidationService
             'cond' => 'nullable|in:A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z',
             'cod_col' => 'nullable|integer',
             'colonia' => 'nullable|string|max:255',
-            'cod_1' => 'nullable|string|max:20',
-            'diagnostico_1' => 'nullable|string|max:255',
-            'cond_1' => 'nullable|in:A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z',
             'sg' => 'nullable|string|max:50',
-            'cod_2' => 'nullable|string|max:20',
-            'diagnostico_2' => 'nullable|string|max:255',
-            'cond_2' => 'nullable|in:A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z',
-            'cod_3' => 'nullable|string|max:20',
-            'diagnostico_3' => 'nullable|string|max:255',
-            'cond_3' => 'nullable|in:A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z',
-            'cod_4' => 'nullable|string|max:20',
-            'diagnostico_4' => 'nullable|string|max:255',
-            'cond_4' => 'nullable|in:A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z',
-            'cod_5' => 'nullable|string|max:20',
-            'diagnostico_5' => 'nullable|string|max:255',
-            'cond_5' => 'nullable|in:A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z',
-            'cod_6' => 'nullable|string|max:20',
-            'diagnostico_6' => 'nullable|string|max:255',
-            'cond_6' => 'nullable|in:A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z',
-            'cod_7' => 'nullable|string|max:20',
-            'diagnostico_7' => 'nullable|string|max:255',
-            'cond_7' => 'nullable|in:A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z',
             'referido_a' => 'nullable|string|max:255',
             'referido_de' => 'nullable|string|max:255',
             'pg_emb' => 'nullable|string|max:50',
@@ -151,6 +130,14 @@ class RegistroGlobalValidationService
             'sm' => 'nullable|string|max:50',
             'sg2' => 'nullable|string|max:50',
         ];
+
+        for ($i = 1; $i <= 20; $i++) {
+            $rules["cod_{$i}"] = 'nullable|string|max:30';
+            $rules["diagnostico_{$i}"] = 'nullable|string|max:500';
+            $rules["cond_{$i}"] = 'nullable|string|max:10';
+        }
+
+        return $rules;
     }
     
     /**
@@ -158,7 +145,7 @@ class RegistroGlobalValidationService
      */
     private function getUpdateRules(): array
     {
-        return [
+        $rules = [
             'ano' => 'sometimes|integer|min:1900|max:2100',
             'mes' => 'sometimes|string|max:20',
             'numero' => 'sometimes|string|max:50',
@@ -179,28 +166,7 @@ class RegistroGlobalValidationService
             'cond' => 'sometimes|in:A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z',
             'cod_col' => 'sometimes|integer',
             'colonia' => 'sometimes|string|max:255',
-            'cod_1' => 'sometimes|string|max:20',
-            'diagnostico_1' => 'sometimes|string|max:255',
-            'cond_1' => 'sometimes|in:A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z',
             'sg' => 'sometimes|string|max:50',
-            'cod_2' => 'sometimes|string|max:20',
-            'diagnostico_2' => 'sometimes|string|max:255',
-            'cond_2' => 'sometimes|in:A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z',
-            'cod_3' => 'sometimes|string|max:20',
-            'diagnostico_3' => 'sometimes|string|max:255',
-            'cond_3' => 'sometimes|in:A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z',
-            'cod_4' => 'sometimes|string|max:20',
-            'diagnostico_4' => 'sometimes|string|max:255',
-            'cond_4' => 'sometimes|in:A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z',
-            'cod_5' => 'sometimes|string|max:20',
-            'diagnostico_5' => 'sometimes|string|max:255',
-            'cond_5' => 'sometimes|in:A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z',
-            'cod_6' => 'sometimes|string|max:20',
-            'diagnostico_6' => 'sometimes|string|max:255',
-            'cond_6' => 'sometimes|in:A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z',
-            'cod_7' => 'sometimes|string|max:20',
-            'diagnostico_7' => 'sometimes|string|max:255',
-            'cond_7' => 'sometimes|in:A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z',
             'referido_a' => 'sometimes|string|max:255',
             'referido_de' => 'sometimes|string|max:255',
             'pg_emb' => 'sometimes|string|max:50',
@@ -208,6 +174,14 @@ class RegistroGlobalValidationService
             'sm' => 'sometimes|string|max:50',
             'sg2' => 'sometimes|string|max:50',
         ];
+
+        for ($i = 1; $i <= 20; $i++) {
+            $rules["cod_{$i}"] = 'sometimes|nullable|string|max:30';
+            $rules["diagnostico_{$i}"] = 'sometimes|nullable|string|max:500';
+            $rules["cond_{$i}"] = 'sometimes|nullable|string|max:10';
+        }
+
+        return $rules;
     }
     
     /**
@@ -243,32 +217,15 @@ class RegistroGlobalValidationService
                 continue;
             }
             
-            switch ($key) {
-                case 'fecha':
-                    $processed[$key] = Carbon::parse($value)->format('Y-m-d');
-                    break;
-                    
-                case 'ano':
-                case 'edad':
-                case 'se':
-                case 'cod_col':
-                    $processed[$key] = (int)$value;
-                    break;
-                    
-                case 'cod_1':
-                case 'cod_2':
-                case 'cod_3':
-                case 'cod_4':
-                case 'cod_5':
-                case 'cod_6':
-                case 'cod_7':
-                    $processed[$key] = $this->getNumericValue($value);
-                    break;
-                    
-                default:
-                    // Convertir a mayúsculas para campos de texto
-                    $processed[$key] = mb_strtoupper((string)$value, 'UTF-8');
-                    break;
+            if ($key === 'fecha') {
+                $processed[$key] = Carbon::parse($value)->format('Y-m-d');
+            } elseif (in_array($key, ['ano', 'edad', 'se', 'cod_col'], true)) {
+                $processed[$key] = (int)$value;
+            } elseif (preg_match('/^cod_([1-9]|1[0-9]|20)$/', $key)) {
+                $processed[$key] = $this->getNumericValue($value);
+            } else {
+                // Convertir a mayúsculas para campos de texto
+                $processed[$key] = mb_strtoupper((string)$value, 'UTF-8');
             }
         }
         

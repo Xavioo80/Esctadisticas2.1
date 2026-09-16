@@ -260,7 +260,7 @@
                                                     {{ $title }}
                                                 </th>
                                             @endforeach
-                                            <th class="text-center" style="width: 32px; min-width: 32px; max-width: 32px;">✕</th>
+                                            <th class="text-center" style="width: 58px; min-width: 58px; max-width: 58px;">Acc.</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -273,40 +273,54 @@
                                                     $align = 'text-left';
                                                     switch ($col) {
                                                         case 'numero':
-                                                        case 'ano':
-                                                        case 'mes':
-                                                        case 'cm':
-                                                        case 'fecha':
-                                                        case 'se':
-                                                        case 'exp':
-                                                        case 'identidad':
-                                                        case 'fecha_nacimiento':
-                                                        case 'sexo':
-                                                        case 'edad':
-                                                        case 'tipo':
-                                                        case 'cond':
-                                                        case 'cod_col':
-                                                        case 'sg':
-                                                        case 'pg_emb':
-                                                        case 'jornada':
-                                                        case 'sm':
-                                                            $align = 'text-center';
-                                                            break;
-                                                        default:
-                                                            if (strpos($col, 'cod_') === 0 && $col !== 'cod_col') $align = 'text-center';
-                                                            else if (strpos($col, 'cond_') === 0) $align = 'text-center';
-                                                    }
-                                                @endphp
-                                                 <td editable-td row="@{{$index}}" field="{{ $col }}" class="{{ $align }}"></td>
-                                            @endforeach
-                                            <td class="text-center p-0" style="vertical-align: middle;">
-                                                <button class="btn btn-xs btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center" ng-click="eliminar($index)"
-                                                    title="Eliminar fila"
-                                                    style="width: 18px; height: 18px; font-size: 0.60rem;">
-                                                    <i class="fas fa-trash-alt"></i>
-                                                </button>
-                                            </td>
-                                        </tr>
+                                                         case 'ano':
+                                                         case 'mes':
+                                                         case 'cm':
+                                                         case 'fecha':
+                                                         case 'se':
+                                                         case 'exp':
+                                                         case 'identidad':
+                                                         case 'fecha_nacimiento':
+                                                         case 'sexo':
+                                                         case 'edad':
+                                                         case 'tipo':
+                                                         case 'cond':
+                                                         case 'cod_col':
+                                                         case 'sg':
+                                                         case 'pg_emb':
+                                                         case 'jornada':
+                                                         case 'sm':
+                                                             $align = 'text-center';
+                                                             break;
+                                                         default:
+                                                             if (strpos($col, 'cod_') === 0 && $col !== 'cod_col') $align = 'text-center';
+                                                             else if (strpos($col, 'cond_') === 0) $align = 'text-center';
+                                                     }
+                                                 @endphp
+                                                  <td editable-td row="@{{$index}}" field="{{ $col }}" class="{{ $align }}"></td>
+                                             @endforeach
+                                             <td class="text-center p-0" style="vertical-align: middle; white-space: nowrap;">
+                                                 <div class="d-inline-flex align-items-center justify-content-center" style="gap: 3px;">
+                                                     <button type="button" class="btn btn-xs p-0 d-inline-flex align-items-center justify-content-center position-relative" 
+                                                         ng-class="contarDiagnosticosExtra(item) > 0 ? 'btn-info' : 'btn-outline-info'"
+                                                         ng-click="abrirModalDiagnosticosExtra($index)"
+                                                         title="Diagnósticos adicionales (8 a 20)"
+                                                         style="width: 20px; height: 20px; font-size: 0.65rem;">
+                                                         <i class="fas fa-stethoscope"></i>
+                                                         <span ng-if="contarDiagnosticosExtra(item) > 0" 
+                                                             class="badge badge-pill badge-warning position-absolute" 
+                                                             style="top: -6px; right: -7px; font-size: 0.50rem; padding: 1px 3px;"
+                                                             ng-bind="contarDiagnosticosExtra(item)"></span>
+                                                     </button>
+                                                     <button type="button" class="btn btn-xs btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center" 
+                                                         ng-click="eliminar($index)"
+                                                         title="Eliminar fila"
+                                                         style="width: 20px; height: 20px; font-size: 0.60rem;">
+                                                         <i class="fas fa-trash-alt"></i>
+                                                     </button>
+                                                 </div>
+                                             </td>
+                                         </tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -546,6 +560,128 @@
                                 </button>
                                 <button type="button" class="btn btn-sm btn-success" ng-click="ingresarMasivo()">
                                     Ingresar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Modal Diagnósticos Adicionales (8 a 20) -->
+                <div class="modal fade shadow-lg" id="modalDiagnosticosExtra" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true" style="z-index: 2150;">
+                    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+                        <div class="modal-content border-0 rounded-xl overflow-hidden shadow-2xl" style="background-color: var(--bg-surface); color: var(--text-primary);">
+                            <div class="modal-header bg-gradient-to-r from-teal-700 to-cyan-600 text-white p-3 border-0">
+                                <h5 class="modal-title font-weight-bold d-flex align-items-center" style="font-size: 1.05rem;">
+                                    <i class="fas fa-stethoscope mr-2 text-warning"></i>
+                                    Diagnósticos Adicionales (Posiciones 8 a 20)
+                                </h5>
+                                <button type="button" class="close text-white opacity-80" data-dismiss="modal" aria-label="Close">
+                                    <span aria-hidden="true">&times;</span>
+                                </button>
+                            </div>
+                            <div class="modal-body p-3" style="background-color: var(--bg-body); max-height: 70vh; overflow-y: auto;">
+                                <!-- Info Paciente y Fila -->
+                                <div class="d-flex justify-content-between align-items-center p-2 mb-3 rounded" style="background-color: var(--bg-subtle); border: 1px solid var(--border-color);">
+                                    <div class="small">
+                                        <span class="font-weight-bold" style="color: var(--color-primary, #4d7cfe);">
+                                            <i class="fas fa-user mr-1"></i> Fila #@{{ filaIndexDiagnosticosExtra + 1 }}:
+                                        </span>
+                                        <span class="font-weight-bold text-uppercase" style="color: var(--text-primary);">
+                                            @{{ filaActualDiagnosticosExtra.nombre_paciente || 'PACIENTE SIN NOMBRE' }}
+                                        </span>
+                                        <span class="ml-2 badge badge-secondary" ng-if="filaActualDiagnosticosExtra.identidad">
+                                            @{{ filaActualDiagnosticosExtra.identidad }}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span class="badge badge-info p-1 px-2 font-weight-bold">
+                                            <i class="fas fa-notes-medical mr-1"></i>
+                                            @{{ contarSlotsActivos() }} de 13 slots usados
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Tabla de Slots Diagnósticos 8 a 20 -->
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered mb-2" style="background-color: var(--bg-surface); border-color: var(--border-color);">
+                                        <thead>
+                                            <tr style="background-color: var(--bg-subtle); color: var(--text-primary); font-size: 0.75rem;">
+                                                <th class="text-center" style="width: 50px;">#</th>
+                                                <th style="width: 140px;">CÓDIGO CIE-10</th>
+                                                <th>DIAGNÓSTICO / PATOLOGÍA</th>
+                                                <th class="text-center" style="width: 80px;">COND.</th>
+                                                <th class="text-center" style="width: 45px;">✕</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr ng-repeat="slot in diagnosticosExtraSlots" ng-show="slot.visible" style="border-color: var(--border-color);">
+                                                <td class="text-center align-middle font-weight-bold" style="font-size: 0.8rem; background-color: var(--bg-subtle); color: var(--text-primary);">
+                                                    <span class="badge badge-dark">#@{{ slot.num }}</span>
+                                                </td>
+                                                <td class="align-middle p-1">
+                                                    <div class="input-group input-group-sm">
+                                                        <input type="text" class="form-control form-control-sm text-uppercase font-weight-bold"
+                                                            ng-model="slot.cod"
+                                                            ng-change="onCodigoExtraChange(slot)"
+                                                            placeholder="COD @{{ slot.num }}"
+                                                            style="height: 28px; font-size: 0.8rem; background-color: var(--input-bg); color: var(--text-primary); border-color: var(--border-color);">
+                                                        <div class="input-group-append">
+                                                            <button type="button" class="btn btn-outline-secondary btn-sm px-2"
+                                                                ng-click="abrirBuscadorParaSlotExtra(slot)"
+                                                                title="Buscar CIE-10"
+                                                                style="height: 28px; border-color: var(--border-color);">
+                                                                <i class="fas fa-search" style="font-size: 0.7rem;"></i>
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="align-middle p-1">
+                                                    <input type="text" class="form-control form-control-sm text-uppercase"
+                                                        ng-model="slot.diagnostico"
+                                                        placeholder="Descripción diagnóstico @{{ slot.num }}..."
+                                                        style="height: 28px; font-size: 0.8rem; background-color: var(--input-bg); color: var(--text-primary); border-color: var(--border-color);">
+                                                </td>
+                                                <td class="align-middle text-center p-1">
+                                                    <select class="form-control form-control-sm text-center font-weight-bold"
+                                                        ng-model="slot.cond"
+                                                        style="height: 28px; font-size: 0.8rem; background-color: var(--input-bg); color: var(--text-primary); border-color: var(--border-color);">
+                                                        <option value="">-</option>
+                                                        <option value="N">N</option>
+                                                        <option value="S">S</option>
+                                                    </select>
+                                                </td>
+                                                <td class="align-middle text-center p-1">
+                                                    <button type="button" class="btn btn-xs btn-outline-danger"
+                                                        ng-click="limpiarSlotExtra(slot)"
+                                                        title="Limpiar este slot"
+                                                        style="width: 22px; height: 22px; font-size: 0.65rem;">
+                                                        <i class="fas fa-eraser"></i>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div class="d-flex justify-content-between align-items-center mt-2">
+                                    <button type="button" class="btn btn-sm btn-outline-primary"
+                                        ng-click="mostrarSiguienteSlotExtra()"
+                                        ng-disabled="todosSlotsVisibles()">
+                                        <i class="fas fa-plus mr-1"></i> Agregar Otro Diagnóstico (hasta 20)
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger"
+                                        ng-click="limpiarTodosSlotsExtra()">
+                                        <i class="fas fa-trash-alt mr-1"></i> Limpiar Todo
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="modal-footer p-2" style="background-color: var(--bg-subtle); border-top: 1px solid var(--border-color);">
+                                <button type="button" class="btn btn-sm btn-secondary px-3" data-dismiss="modal">
+                                    Cancelar
+                                </button>
+                                <button type="button" class="btn btn-sm btn-success px-4 font-weight-bold"
+                                    ng-click="guardarDiagnosticosExtraModal()">
+                                    <i class="fas fa-check mr-1"></i> Guardar y Aplicar
                                 </button>
                             </div>
                         </div>
@@ -2124,8 +2260,8 @@
 
                 ];
 
-                // Revisar todos los diagnósticos (cod_1 a cod_7)
-                for (var i = 1; i <= 7; i++) {
+                // Revisar todos los diagnósticos (cod_1 a cod_20)
+                for (var i = 1; i <= 20; i++) {
                     var codKey = 'cod_' + i;
                     var diagKey = 'diagnostico_' + i;
                     var codigo = obj[codKey];
@@ -2182,12 +2318,167 @@
 
                 // Actualizar SM
                 obj.sm = categoriaSM;
+            };
 
-                // Log para debugging
-                console.log('📊 PG_EMB y SM calculados:', {
-                    pg_emb: obj.pg_emb,
-                    sm: obj.sm,
-                    codigos_revisados: [obj.cod_1, obj.cod_2, obj.cod_3, obj.cod_4, obj.cod_5, obj.cod_6, obj.cod_7].filter(Boolean)
+            // --- GESTIÓN DE DIAGNÓSTICOS EXTRA (POSICIONES 8 A 20) ---
+            $scope.filaIndexDiagnosticosExtra = -1;
+            $scope.filaActualDiagnosticosExtra = null;
+            $scope.diagnosticosExtraSlots = [];
+
+            // Inicializar 13 slots (8 a 20)
+            function initDiagnosticosExtraSlots() {
+                var slots = [];
+                for (var i = 8; i <= 20; i++) {
+                    slots.push({
+                        num: i,
+                        cod: '',
+                        diagnostico: '',
+                        cond: 'N',
+                        visible: (i === 8) // Slot 8 visible por defecto
+                    });
+                }
+                return slots;
+            }
+            $scope.diagnosticosExtraSlots = initDiagnosticosExtraSlots();
+
+            $scope.contarDiagnosticosExtra = function (item) {
+                if (!item) return 0;
+                var count = 0;
+                for (var i = 8; i <= 20; i++) {
+                    var cod = item['cod_' + i];
+                    var diag = item['diagnostico_' + i];
+                    if ((cod && cod.toString().trim() !== '') || (diag && diag.toString().trim() !== '')) {
+                        count++;
+                    }
+                }
+                return count;
+            };
+
+            $scope.abrirModalDiagnosticosExtra = function (index) {
+                $scope.filaIndexDiagnosticosExtra = index;
+                var row = $scope.lista[index];
+                $scope.filaActualDiagnosticosExtra = row;
+
+                $scope.diagnosticosExtraSlots = initDiagnosticosExtraSlots();
+                var tieneAlguno = false;
+
+                for (var i = 8; i <= 20; i++) {
+                    var slot = $scope.diagnosticosExtraSlots[i - 8];
+                    var cod = (row['cod_' + i] || '').toString().trim();
+                    var diag = (row['diagnostico_' + i] || '').toString().trim();
+                    var cond = (row['cond_' + i] || 'N').toString().trim().toUpperCase();
+                    if (!cond) cond = 'N';
+
+                    slot.cod = cod;
+                    slot.diagnostico = diag;
+                    slot.cond = cond;
+
+                    if (cod !== '' || diag !== '') {
+                        slot.visible = true;
+                        tieneAlguno = true;
+                    }
+                }
+
+                if (!tieneAlguno) {
+                    $scope.diagnosticosExtraSlots[0].visible = true;
+                }
+
+                $('#modalDiagnosticosExtra').modal('show');
+            };
+
+            $scope.mostrarSiguienteSlotExtra = function () {
+                for (var i = 0; i < $scope.diagnosticosExtraSlots.length; i++) {
+                    if (!$scope.diagnosticosExtraSlots[i].visible) {
+                        $scope.diagnosticosExtraSlots[i].visible = true;
+                        break;
+                    }
+                }
+            };
+
+            $scope.todosSlotsVisibles = function () {
+                return $scope.diagnosticosExtraSlots.every(function (s) { return s.visible; });
+            };
+
+            $scope.contarSlotsActivos = function () {
+                return $scope.diagnosticosExtraSlots.filter(function (s) {
+                    return (s.cod && s.cod.trim() !== '') || (s.diagnostico && s.diagnostico.trim() !== '');
+                }).length;
+            };
+
+            $scope.limpiarSlotExtra = function (slot) {
+                slot.cod = '';
+                slot.diagnostico = '';
+                slot.cond = 'N';
+                var activeAfter = false;
+                for (var i = slot.num - 7; i < $scope.diagnosticosExtraSlots.length; i++) {
+                    if ($scope.diagnosticosExtraSlots[i].cod || $scope.diagnosticosExtraSlots[i].diagnostico) {
+                        activeAfter = true;
+                        break;
+                    }
+                }
+                if (!activeAfter && slot.num > 8) {
+                    slot.visible = false;
+                }
+            };
+
+            $scope.limpiarTodosSlotsExtra = function () {
+                $scope.diagnosticosExtraSlots.forEach(function (s, idx) {
+                    s.cod = '';
+                    s.diagnostico = '';
+                    s.cond = 'N';
+                    s.visible = (idx === 0);
+                });
+            };
+
+            $scope.onCodigoExtraChange = function (slot) {
+                if (slot.cod) {
+                    slot.cod = slot.cod.toUpperCase();
+                    var texto = $scope.resolverTextoDiagnostico(slot.cod);
+                    if (texto) {
+                        slot.diagnostico = texto;
+                    }
+                    if (!slot.cond) slot.cond = 'N';
+                }
+            };
+
+            $scope.abrirBuscadorParaSlotExtra = function (slot) {
+                window.onDiagnosticoSeleccionadoCallback = function (diag) {
+                    $scope.$apply(function () {
+                        slot.cod = diag.codigo;
+                        slot.diagnostico = diag.patologia;
+                        if (!slot.cond) slot.cond = 'N';
+                    });
+                };
+                $('#modalBuscadorDiagnosticos').modal('show');
+            };
+
+            $scope.guardarDiagnosticosExtraModal = function () {
+                if ($scope.filaIndexDiagnosticosExtra >= 0 && $scope.filaIndexDiagnosticosExtra < $scope.lista.length) {
+                    var row = $scope.lista[$scope.filaIndexDiagnosticosExtra];
+
+                    $scope.diagnosticosExtraSlots.forEach(function (slot) {
+                        var k = slot.num;
+                        row['cod_' + k] = (slot.cod || '').trim().toUpperCase();
+                        row['diagnostico_' + k] = (slot.diagnostico || '').trim().toUpperCase();
+                        row['cond_' + k] = (row['cod_' + k] || row['diagnostico_' + k]) ? (slot.cond || 'N').toUpperCase() : '';
+                    });
+
+                    // Recalcular PG_EMB y SM para la fila
+                    $scope.calcularPgEmbYSm(row);
+                    $scope.marcarModificado();
+                }
+
+                $('#modalDiagnosticosExtra').modal('hide');
+
+                const Toast = Swal.mixin({
+                    toast: true,
+                    position: 'top-end',
+                    showConfirmButton: false,
+                    timer: 2000
+                });
+                Toast.fire({
+                    icon: 'success',
+                    title: 'Diagnósticos adicionales aplicados'
                 });
             };
 
@@ -2243,15 +2534,18 @@
             function createRow(data = {}) {
                 var row = {};
                 columns.forEach(function (col) { row[col] = ''; });
+                for (var k = 8; k <= 20; k++) {
+                    row['cod_' + k] = '';
+                    row['diagnostico_' + k] = '';
+                    row['cond_' + k] = '';
+                }
 
                 row['etnia'] = 'MESTIZO';
 
                 // Si viene data del modal, sobreescribir
                 if (data) {
                     for (var key in data) {
-                        if (row.hasOwnProperty(key)) {
-                            row[key] = data[key];
-                        }
+                        row[key] = data[key];
                     }
                 }
 
@@ -2260,8 +2554,6 @@
                 }
 
                 // Asignar número consecutivo automáticamente
-                // Si la llamamos desde ingresarMasivo, el cálculo se ajustará después con el watcher
-                // Pero un valor inicial útil es length + 1
                 row['numero'] = ($scope.lista ? $scope.lista.length : 0) + 1;
 
                 return row;
@@ -3333,8 +3625,8 @@
                         else if (fila.tipo === 'A') edadDias = valor * 365;
                     }
 
-                    // 2. Validar Diagnósticos
-                    for (var k = 1; k <= 7; k++) {
+                    // 2. Validar Diagnósticos (1 a 20)
+                    for (var k = 1; k <= 20; k++) {
                         var codigo = fila['cod_' + k];
                         var condicion = fila['cond_' + k];
 

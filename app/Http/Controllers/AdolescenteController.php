@@ -518,7 +518,7 @@ class AdolescenteController extends Controller
                     }
 
                     $diagnosticos = [];
-                    for ($i = 1; $i <= 7; $i++) {
+                    for ($i = 1; $i <= 20; $i++) {
                         if (!empty($row['diagnostico_' . $i]))
                             $diagnosticos[] = $row['diagnostico_' . $i];
                     }

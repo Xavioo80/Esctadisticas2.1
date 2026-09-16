@@ -91,7 +91,7 @@ class RegistroGlobalObserver
                     'sg2' => $registro->sg2,
                 ];
 
-                for ($i = 1; $i <= 7; $i++) {
+                for ($i = 1; $i <= 20; $i++) {
                     $diag = $registro->{"diagnostico_$i"};
                     $cod = $registro->{"cod_$i"};
                     $cond = $registro->{"cond_$i"};

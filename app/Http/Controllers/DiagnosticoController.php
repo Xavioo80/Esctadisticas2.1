@@ -490,8 +490,8 @@ class DiagnosticoController extends Controller
                     $updates = [];
                     $filaCambio = false;
 
-                    // A. Normalizar campos de diagnóstico (1 a 7)
-                    for ($i = 1; $i <= 7; $i++) {
+                    // A. Normalizar campos de diagnóstico (1 a 20)
+                    for ($i = 1; $i <= 20; $i++) {
                         $codKey = "cod_{$i}";
                         $diagKey = "diagnostico_{$i}";
 

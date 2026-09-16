@@ -161,7 +161,7 @@ class At2Controller extends Controller
                 } elseif (isset($def['match']) || isset($def['diag']) || isset($def['code'])) {
                     if (isset($countedInRow[$absIdx][$r->id])) continue;
 
-                    for ($i = 1; $i <= 7; $i++) {
+                    for ($i = 1; $i <= 20; $i++) {
                         $cod = trim((string)($r->{"cod_{$i}"} ?? ''));
                         $diag = trim((string)($r->{"diagnostico_{$i}"} ?? ''));
                         $cond = trim((string)($r->{"cond_{$i}"} ?? ''));
@@ -309,13 +309,24 @@ class At2Controller extends Controller
 
     private function isPrenatalNuevaRecord($r): bool
     {
-        for ($i = 1; $i <= 7; $i++) {
+        for ($i = 1; $i <= 20; $i++) {
             $diagProp = "diagnostico_{$i}";
             $condProp = "cond_{$i}";
             $diag = strtoupper(trim($r->{$diagProp} ?? ''));
             $cond = strtoupper(trim($r->{$condProp} ?? ''));
             $diagClean = $this->cleanDiag($diag);
             if ((str_contains($diagClean, 'PRENATAL') || str_contains($diagClean, 'EMBARAZ')) && $cond === 'N') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function hasDiagnosticoPattern($r, $patologia): bool
+    {
+        $pat = strtoupper($patologia);
+        for ($i = 1; $i <= 20; $i++) {
+            if (strtoupper(trim($r->{"diagnostico_{$i}"} ?? '')) === $pat) {
                 return true;
             }
         }
@@ -329,14 +340,16 @@ class At2Controller extends Controller
             ['label' => 'menores de 1 mes subsiguiente', 'match' => fn($r) => (strtoupper(trim($r->tipo ?? '')) === 'D' || (strtoupper(trim($r->tipo ?? '')) === 'M' && (int)$r->edad === 0)) && $this->getCondRecord($r) === 'S'],
             ['label' => '1 mes a un año primera vez', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'M' && (int)$r->edad >= 1 && $this->getCondRecord($r) === 'N'],
             ['label' => '1 mes a un año subsiguiente', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'M' && (int)$r->edad >= 1 && $this->getCondRecord($r) === 'S'],
-            ['label' => '1-4 años primera vez', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad <= 4 && $this->getCondRecord($r) === 'N'],
-            ['label' => '1-4 años subsiguiente', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad <= 4 && $this->getCondRecord($r) === 'S'],
-            ['label' => '5-9 años primera vez', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 5 && (int)$r->edad <= 9 && $this->getCondRecord($r) === 'N'],
-            ['label' => '5-9 años subsiguiente', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 5 && (int)$r->edad <= 9 && $this->getCondRecord($r) === 'S'],
-            ['label' => '10-14 años primera vez', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 10 && (int)$r->edad <= 14 && $this->getCondRecord($r) === 'N'],
-            ['label' => '10-14 años subsiguiente', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 10 && (int)$r->edad <= 14 && $this->getCondRecord($r) === 'S'],
-            ['label' => '15-19 años primera vez', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 15 && (int)$r->edad <= 19 && $this->getCondRecord($r) === 'N'],
-            ['label' => '15-19 años sub siguiente', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 15 && (int)$r->edad <= 19 && $this->getCondRecord($r) === 'S'],
+            ['label' => '1 año primera vez', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad === 1 && $this->getCondRecord($r) === 'N'],
+            ['label' => '1 año subsiguiente', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad === 1 && $this->getCondRecord($r) === 'S'],
+            ['label' => '2 a 4 años primera vez', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 2 && (int)$r->edad <= 4 && $this->getCondRecord($r) === 'N'],
+            ['label' => '2 a 4 años subsiguiente', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 2 && (int)$r->edad <= 4 && $this->getCondRecord($r) === 'S'],
+            ['label' => '5 a 9 años primera vez', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 5 && (int)$r->edad <= 9 && $this->getCondRecord($r) === 'N'],
+            ['label' => '5 a 9 años subsiguiente', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 5 && (int)$r->edad <= 9 && $this->getCondRecord($r) === 'S'],
+            ['label' => '10 a 14 años primera vez', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 10 && (int)$r->edad <= 14 && $this->getCondRecord($r) === 'N'],
+            ['label' => '10 a 14 años subsiguiente', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 10 && (int)$r->edad <= 14 && $this->getCondRecord($r) === 'S'],
+            ['label' => '15 a 19 años primera vez', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 15 && (int)$r->edad <= 19 && $this->getCondRecord($r) === 'N'],
+            ['label' => '15 a 19 años subsiguiente', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 15 && (int)$r->edad <= 19 && $this->getCondRecord($r) === 'S'],
             ['label' => '20-49 años primera vez', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 20 && (int)$r->edad <= 49 && $this->getCondRecord($r) === 'N'],
             ['label' => '20-49 años subsiguiente', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 20 && (int)$r->edad <= 49 && $this->getCondRecord($r) === 'S'],
             ['label' => '50-59 años primera vez', 'match' => fn($r) => strtoupper(trim($r->tipo ?? '')) === 'A' && (int)$r->edad >= 50 && (int)$r->edad <= 59 && $this->getCondRecord($r) === 'N'],
@@ -348,15 +361,7 @@ class At2Controller extends Controller
             ['label' => 'No. Atenciones de hombres', 'match' => fn($r) => strtoupper(trim($r->sexo ?? '')) === 'H'],
             ['label' => 'Total atenciones a mujeres y hombres', 'sum' => [19, 20], 'color' => 'bg-info-soft'],
             ['label' => 'No. Consultas espontaneas', 'diff' => [24, 23]],
-            ['label' => 'No. Consultas referidas', 'match' => fn($r) => trim($r->referido_de ?? '') !== '' || (
-                (strtoupper($r->diagnostico_1 ?? '') == 'REFERENCIAS RECIBIDAS' ||
-                 strtoupper($r->diagnostico_2 ?? '') == 'REFERENCIAS RECIBIDAS' ||
-                 strtoupper($r->diagnostico_3 ?? '') == 'REFERENCIAS RECIBIDAS' ||
-                 strtoupper($r->diagnostico_4 ?? '') == 'REFERENCIAS RECIBIDAS' ||
-                 strtoupper($r->diagnostico_5 ?? '') == 'REFERENCIAS RECIBIDAS' ||
-                 strtoupper($r->diagnostico_6 ?? '') == 'REFERENCIAS RECIBIDAS' ||
-                 strtoupper($r->diagnostico_7 ?? '') == 'REFERENCIAS RECIBIDAS')
-            )],
+            ['label' => 'No. Consultas referidas', 'match' => fn($r) => trim($r->referido_de ?? '') !== '' || $this->hasDiagnosticoPattern($r, 'REFERENCIAS RECIBIDAS')],
             ['label' => 'TOTAL DE CONSULTAS', 'sum' => [18], 'color' => 'bg-info-soft'],
             ['label' => 'H: N < 5', 'sum' => [0, 2, 4], 'hidden' => true],
             ['label' => 'H: S < 5', 'sum' => [1, 3, 5], 'hidden' => true],

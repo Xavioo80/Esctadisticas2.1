@@ -267,15 +267,14 @@ class RegistroGlobalController extends Controller
         $totalDiagnosticos = 0;
 
         foreach ($registrosRaw as $r) {
-            $diags = [
-                1 => ['cod' => $r->cod_1, 'diag' => $r->diagnostico_1, 'cond' => $r->cond_1 ?: $r->cond],
-                2 => ['cod' => $r->cod_2, 'diag' => $r->diagnostico_2, 'cond' => $r->cond_2],
-                3 => ['cod' => $r->cod_3, 'diag' => $r->diagnostico_3, 'cond' => $r->cond_3],
-                4 => ['cod' => $r->cod_4, 'diag' => $r->diagnostico_4, 'cond' => $r->cond_4],
-                5 => ['cod' => $r->cod_5, 'diag' => $r->diagnostico_5, 'cond' => $r->cond_5],
-                6 => ['cod' => $r->cod_6, 'diag' => $r->diagnostico_6, 'cond' => $r->cond_6],
-                7 => ['cod' => $r->cod_7, 'diag' => $r->diagnostico_7, 'cond' => $r->cond_7],
-            ];
+            $diags = [];
+            for ($k = 1; $k <= 20; $k++) {
+                $diags[$k] = [
+                    'cod' => $r->{"cod_{$k}"},
+                    'diag' => $r->{"diagnostico_{$k}"},
+                    'cond' => ($k === 1 ? ($r->cond_1 ?: $r->cond) : $r->{"cond_{$k}"})
+                ];
+            }
 
             $emittedCount = 0;
             foreach ($diags as $diagNum => $d) {
@@ -671,19 +670,18 @@ class RegistroGlobalController extends Controller
         try {
             $registro = RegistroGlobal::findOrFail($id);
             
-            $data = $request->only([
+            $onlyFields = [
                 'fecha', 'medico', 'prof', 'se', 'exp', 'sexo', 'edad', 'tipo', 
                 'rango', 'rango_2', 'rango_3', 'rango_4', 'rango_5', 'cond',
-                'cod_col', 'colonia', 'paciente',
-                'cod_1', 'diagnostico_1', 'cond_1', 'sg',
-                'cod_2', 'diagnostico_2', 'cond_2', 
-                'cod_3', 'diagnostico_3', 'cond_3',
-                'cod_4', 'diagnostico_4', 'cond_4', 
-                'cod_5', 'diagnostico_5', 'cond_5',
-                'cod_6', 'diagnostico_6', 'cond_6', 
-                'cod_7', 'diagnostico_7', 'cond_7',
-                'referido_a', 'referido_de', 'pg_emb', 'jornada', 'sm', 'sg2'
-            ]);
+                'cod_col', 'colonia', 'paciente', 'sg', 'referido_a', 'referido_de',
+                'pg_emb', 'jornada', 'sm', 'sg2'
+            ];
+            for ($k = 1; $k <= 20; $k++) {
+                $onlyFields[] = "cod_{$k}";
+                $onlyFields[] = "diagnostico_{$k}";
+                $onlyFields[] = "cond_{$k}";
+            }
+            $data = $request->only($onlyFields);
             
             foreach ($data as $key => $value) {
                 if ($value === '' || $value === 'null') {
@@ -751,7 +749,7 @@ class RegistroGlobalController extends Controller
         try {
             $request->validate([
                 'registro_id' => 'required|integer',
-                'diag_index' => 'required|integer|min:1|max:7',
+                'diag_index' => 'required|integer|min:1|max:20',
                 'diagnostico' => 'nullable|string',
                 'cod' => 'nullable|string',
                 'cond' => 'nullable|string',
@@ -798,7 +796,7 @@ class RegistroGlobalController extends Controller
         try {
             $request->validate([
                 'registro_id' => 'required|integer',
-                'diag_index' => 'required|integer|min:1|max:7'
+                'diag_index' => 'required|integer|min:1|max:20'
             ]);
 
             $registro = RegistroGlobal::findOrFail($request->registro_id);
@@ -806,7 +804,7 @@ class RegistroGlobalController extends Controller
 
             // Contar diagnósticos activos en este registro
             $activeCount = 0;
-            for ($i = 1; $i <= 7; $i++) {
+            for ($i = 1; $i <= 20; $i++) {
                 $d = trim((string)($registro->{"diagnostico_{$i}"} ?? ''));
                 $c = trim((string)($registro->{"cod_{$i}"} ?? ''));
                 if ($d !== '' || $c !== '') {

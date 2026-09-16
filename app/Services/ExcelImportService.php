@@ -857,7 +857,7 @@ class ExcelImportService
                 $tieneEmbarazo = false;
                 $categoriaSM = '';
 
-                for ($i = 1; $i <= 7; $i++) {
+                for ($i = 1; $i <= 20; $i++) {
                     $dx = $dxList[$i - 1] ?? null;
                     $dxData["cod_{$i}"] = $dx['codigo'] ?? null;
                     $dxData["diagnostico_{$i}"] = $dx['diagnostico'] ?? null;
@@ -906,7 +906,7 @@ class ExcelImportService
                     'sm' => $categoriaSM,
                 ];
 
-                for ($j = 1; $j <= 7; $j++) {
+                for ($j = 1; $j <= 20; $j++) {
                     $filaObj["cod_{$j}"] = (string)($dxData["cod_{$j}"] ?? '');
                     $filaObj["diagnostico_{$j}"] = (string)($dxData["diagnostico_{$j}"] ?? '');
                     $filaObj["cond_{$j}"] = (string)($dxData["cond_{$j}"] ?? '');
@@ -1019,7 +1019,7 @@ class ExcelImportService
                 $tieneEmbarazo = false;
                 $categoriaSM = '';
 
-                for ($i = 1; $i <= 7; $i++) {
+                for ($i = 1; $i <= 20; $i++) {
                     $dx = $dxList[$i - 1] ?? null;
                     $dxData["cod_{$i}"] = $dx['codigo'] ?? null;
                     $dxData["diagnostico_{$i}"] = $dx['diagnostico'] ?? null;
@@ -1040,7 +1040,7 @@ class ExcelImportService
                 $pacienteId = $pacientesMap[$dniLimpio] ?? null;
                 $consecutivo = $totalImportados + 1;
 
-                $regGlobalId = DB::table('registros_globales')->insertGetId([
+                $insertRow = [
                     'ano' => $ano,
                     'mes' => $mes,
                     'numero' => (string)$consecutivo,
@@ -1066,27 +1066,6 @@ class ExcelImportService
                     'cond' => $dxData['cond_1'] ?? 'N',
                     'cod_col' => $reg->cod_col,
                     'colonia' => $reg->colonia_normalizada,
-                    'cod_1' => $dxData['cod_1'],
-                    'diagnostico_1' => $dxData['diagnostico_1'],
-                    'cond_1' => $dxData['cond_1'],
-                    'cod_2' => $dxData['cod_2'],
-                    'diagnostico_2' => $dxData['diagnostico_2'],
-                    'cond_2' => $dxData['cond_2'],
-                    'cod_3' => $dxData['cod_3'],
-                    'diagnostico_3' => $dxData['diagnostico_3'],
-                    'cond_3' => $dxData['cond_3'],
-                    'cod_4' => $dxData['cod_4'],
-                    'diagnostico_4' => $dxData['diagnostico_4'],
-                    'cond_4' => $dxData['cond_4'],
-                    'cod_5' => $dxData['cod_5'],
-                    'diagnostico_5' => $dxData['diagnostico_5'],
-                    'cond_5' => $dxData['cond_5'],
-                    'cod_6' => $dxData['cod_6'],
-                    'diagnostico_6' => $dxData['diagnostico_6'],
-                    'cond_6' => $dxData['cond_6'],
-                    'cod_7' => $dxData['cod_7'],
-                    'diagnostico_7' => $dxData['diagnostico_7'],
-                    'cond_7' => $dxData['cond_7'],
                     'sg' => null,
                     'sg2' => null,
                     'referido_a' => null,
@@ -1096,7 +1075,15 @@ class ExcelImportService
                     'sm' => $categoriaSM,
                     'user_id' => $importacion->usuario_id,
                     'created_at' => $now,
-                ]);
+                ];
+
+                for ($k = 1; $k <= 20; $k++) {
+                    $insertRow["cod_{$k}"] = $dxData["cod_{$k}"];
+                    $insertRow["diagnostico_{$k}"] = $dxData["diagnostico_{$k}"];
+                    $insertRow["cond_{$k}"] = $dxData["cond_{$k}"];
+                }
+
+                $regGlobalId = DB::table('registros_globales')->insertGetId($insertRow);
 
                 // Actualizar registro en importacion_registros a IMPORTADO
                 /** @var \App\Models\ImportacionRegistro $reg */

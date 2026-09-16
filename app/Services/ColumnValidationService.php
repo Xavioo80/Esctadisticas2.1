@@ -51,6 +51,19 @@ class ColumnValidationService
         'cod_7',
         'diagnostico_7',
         'cond_7',
+        'cod_8', 'diagnostico_8', 'cond_8',
+        'cod_9', 'diagnostico_9', 'cond_9',
+        'cod_10', 'diagnostico_10', 'cond_10',
+        'cod_11', 'diagnostico_11', 'cond_11',
+        'cod_12', 'diagnostico_12', 'cond_12',
+        'cod_13', 'diagnostico_13', 'cond_13',
+        'cod_14', 'diagnostico_14', 'cond_14',
+        'cod_15', 'diagnostico_15', 'cond_15',
+        'cod_16', 'diagnostico_16', 'cond_16',
+        'cod_17', 'diagnostico_17', 'cond_17',
+        'cod_18', 'diagnostico_18', 'cond_18',
+        'cod_19', 'diagnostico_19', 'cond_19',
+        'cod_20', 'diagnostico_20', 'cond_20',
         'referido_a',
         'referido_de',
         'pg_emb',
@@ -72,7 +85,7 @@ class ColumnValidationService
      */
     public static function isDiagnosticField(string $column): bool
     {
-        return preg_match('/^(cod|diagnostico|cond)_([1-7])$/', $column) === 1;
+        return preg_match('/^(cod|diagnostico|cond)_([1-9]|1[0-9]|20)$/', $column) === 1;
     }
 
     /**

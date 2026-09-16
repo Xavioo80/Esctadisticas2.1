@@ -303,9 +303,14 @@ class DashboardEpiController extends Controller
 
     private function buildGroupsData($ano, $mes, $se, $seActual, $mesesNumericos): array
     {
+        $diagCols = [];
+        for ($k = 1; $k <= 20; $k++) {
+            $diagCols[] = "diagnostico_{$k}";
+        }
+
         // 1. Obtener datos filtrados (Dataset A)
         $qFiltered = DB::table('registros_globales')
-            ->select('diagnostico_1', 'diagnostico_2', 'diagnostico_3', 'diagnostico_4', 'diagnostico_5', 'diagnostico_6', 'diagnostico_7', 'cond', 'se', 'ano', 'mes');
+            ->select(array_merge($diagCols, ['cond', 'se', 'ano', 'mes']));
 
         if ($ano)
             $qFiltered->where('ano', $ano);
@@ -316,9 +321,9 @@ class DashboardEpiController extends Controller
 
         $filteredRecords = $qFiltered->get()->map(function ($r) {
             $r->diags = [];
-            for ($i = 1; $i <= 7; $i++) {
+            for ($i = 1; $i <= 20; $i++) {
                 $f = "diagnostico_$i";
-                if ($r->$f)
+                if (!empty($r->$f))
                     $r->diags[] = strtoupper(trim($r->$f));
             }
             $r->cond_u = strtoupper(trim($r->cond ?? ''));
@@ -328,14 +333,14 @@ class DashboardEpiController extends Controller
         // 2. Obtener datos de Semana Actual (Dataset B)
         // Solo si la semana actual no está ya incluida en los filtros o para asegurar precisión inter-anual
         $seActualRecords = DB::table('registros_globales')
-            ->select('diagnostico_1', 'diagnostico_2', 'diagnostico_3', 'diagnostico_4', 'diagnostico_5', 'diagnostico_6', 'diagnostico_7', 'se')
+            ->select(array_merge($diagCols, ['se']))
             ->where('ano', date('Y'))
             ->where('se', $seActual)
             ->get()->map(function ($r) {
                 $r->diags = [];
-                for ($i = 1; $i <= 7; $i++) {
+                for ($i = 1; $i <= 20; $i++) {
                     $f = "diagnostico_$i";
-                    if ($r->$f)
+                    if (!empty($r->$f))
                         $r->diags[] = strtoupper(trim($r->$f));
                 }
                 return $r;

@@ -73,10 +73,11 @@ class IngresoController extends Controller
             $camposNecesarios = [
                 'rg.id', 'rg.fecha', 'rg.medico', 'rg.jornada',
                 'rg.user_id', 'rg.edad', 'rg.created_at',
-                'rg.cod_1', 'rg.cod_2', 'rg.cod_3', 'rg.cod_4',
-                'rg.cod_5', 'rg.cod_6', 'rg.cod_7',
                 'u.name as user_name',
             ];
+            for ($k = 1; $k <= 20; $k++) {
+                $camposNecesarios[] = "rg.cod_{$k}";
+            }
 
             $bulkQuery = DB::table('registros_globales as rg')
                 ->leftJoin('users as u', 'rg.user_id', '=', 'u.id')
@@ -120,7 +121,8 @@ class IngresoController extends Controller
                         // Contar diagnósticos válidos en SQL sería mejor, pero aquí ya tenemos los datos
                         $totalDiag = $subItems->sum(function ($r) {
                             $count = 0;
-                            foreach (['cod_1','cod_2','cod_3','cod_4','cod_5','cod_6','cod_7'] as $col) {
+                            for ($k = 1; $k <= 20; $k++) {
+                                $col = "cod_{$k}";
                                 $v = $r->$col ?? null;
                                 if ($v !== null && $v !== '' && $v !== 'N') $count++;
                             }
@@ -709,12 +711,18 @@ class IngresoController extends Controller
                 $allowedFields = [
                     'numero', 'mes', 'cod_med', 'nom_med', 'prof', 'fecha', 'sem_epi', 'ano_epi',
                     'nombre_paciente', 'identidad', 'telefono', 'fecha_nacimiento', 'etnia',
-                    'sexo', 'edad', 'tipo', 'rango1', 'rango2', 'rango3', 'rango4', 'rango5', 'condp',
-                    'cod_col', 'colonia', 'cod1', 'diagnostico1', 'cond1', 'sg_num', 'cod2', 'diagnostico2',
-                    'cond2', 'cod3', 'diagnostico3', 'cond3', 'cod4', 'diagnostico4', 'cond4', 'cod5',
-                    'diagnostico5', 'cond5', 'cod6', 'diagnostico6', 'cond6', 'cod7', 'diagnostico7',
-                    'cond7', 'referido_a', 'referido_de', 'Informe', 'jornada', 'pg_emb'
+                    'sexo', 'edad', 'tipo', 'rango', 'rango_2', 'rango_3', 'rango_4', 'rango_5',
+                    'rango1', 'rango2', 'rango3', 'rango4', 'rango5', 'cond', 'condp',
+                    'cod_col', 'colonia', 'sg', 'sg_num', 'sg2', 'referido_a', 'referido_de', 'Informe', 'jornada', 'pg_emb'
                 ];
+                for ($k = 1; $k <= 20; $k++) {
+                    $allowedFields[] = "cod_{$k}";
+                    $allowedFields[] = "cod{$k}";
+                    $allowedFields[] = "diagnostico_{$k}";
+                    $allowedFields[] = "diagnostico{$k}";
+                    $allowedFields[] = "cond_{$k}";
+                    $allowedFields[] = "cond{$k}";
+                }
 
                 if (!in_array($field, $allowedFields)) {
                     return response()->json(['success' => false, 'message' => "Campo '$field' no válido"], 422);
@@ -734,13 +742,18 @@ class IngresoController extends Controller
                 $allowedFields = [
                     'numero', 'mes', 'cod_med', 'nom_med', 'prof', 'fecha', 'sem_epi', 'ano_epi',
                     'nombre_paciente', 'identidad', 'telefono', 'fecha_nacimiento', 'etnia',
-                    'sexo', 'edad', 'tipo', 'rango1', 'rango2', 'rango3', 'rango4', 'rango5', 'condp',
-                    'cod_col', 'colonia', 'sg_num', 'referido_a', 'referido_de', 'Informe', 'jornada', 'pg_emb',
-                    'cod1', 'diagnostico1', 'cond1', 'cod2', 'diagnostico2', 'cond2',
-                    'cod3', 'diagnostico3', 'cond3', 'cod4', 'diagnostico4', 'cond4',
-                    'cod5', 'diagnostico5', 'cond5', 'cod6', 'diagnostico6', 'cond6',
-                    'cod7', 'diagnostico7', 'cond7'
+                    'sexo', 'edad', 'tipo', 'rango', 'rango_2', 'rango_3', 'rango_4', 'rango_5',
+                    'rango1', 'rango2', 'rango3', 'rango4', 'rango5', 'cond', 'condp',
+                    'cod_col', 'colonia', 'sg', 'sg_num', 'sg2', 'referido_a', 'referido_de', 'Informe', 'jornada', 'pg_emb'
                 ];
+                for ($k = 1; $k <= 20; $k++) {
+                    $allowedFields[] = "cod_{$k}";
+                    $allowedFields[] = "cod{$k}";
+                    $allowedFields[] = "diagnostico_{$k}";
+                    $allowedFields[] = "diagnostico{$k}";
+                    $allowedFields[] = "cond_{$k}";
+                    $allowedFields[] = "cond{$k}";
+                }
 
                 // Actualizar solo campos permitidos
                 foreach ($allowedFields as $field) {
@@ -1046,12 +1059,14 @@ class IngresoController extends Controller
                         'ano', 'mes', 'numero', 'cm', 'medico', 'prof', 'fecha', 'se', 'exp',
                         'identidad', 'nombre_paciente', 'telefono', 'fecha_nacimiento', 'etnia',
                         'sexo', 'edad', 'tipo', 'rango', 'rango_2', 'rango_3', 'rango_4', 'rango_5',
-                        'cond', 'cod_col', 'colonia', 'cod_1', 'diagnostico_1', 'cond_1', 'sg',
-                        'cod_2', 'diagnostico_2', 'cond_2', 'cod_3', 'diagnostico_3', 'cond_3',
-                        'cod_4', 'diagnostico_4', 'cond_4', 'cod_5', 'diagnostico_5', 'cond_5',
-                        'cod_6', 'diagnostico_6', 'cond_6', 'cod_7', 'diagnostico_7', 'cond_7',
-                        'referido_a', 'referido_de', 'pg_emb', 'jornada', 'sm', 'sg2'
+                        'cond', 'cod_col', 'colonia', 'sg', 'sg2',
+                        'referido_a', 'referido_de', 'pg_emb', 'jornada', 'sm'
                     ];
+                    for ($k = 1; $k <= 20; $k++) {
+                        $camposPermitidos[] = "cod_{$k}";
+                        $camposPermitidos[] = "diagnostico_{$k}";
+                        $camposPermitidos[] = "cond_{$k}";
+                    }
 
                     $datosActualizacion = [];
 
