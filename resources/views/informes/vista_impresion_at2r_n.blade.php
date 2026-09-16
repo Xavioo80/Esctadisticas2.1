@@ -260,48 +260,48 @@
 
         /* Página 1: Filas 1 a 19 (Grupos Etarios y Totales) */
         .table-page-1 thead th {
-            padding: 3.5px 2px !important;
-            font-size: 0.82rem !important;
+            padding: 3.8px 2px !important;
+            font-size: 0.84rem !important;
             line-height: 1.15 !important;
         }
         .table-page-1 td {
-            padding: 3.0px 4px !important;
-            font-size: 0.85rem !important;
-            line-height: 1.22 !important;
+            padding: 3.2px 4px !important;
+            font-size: 0.86rem !important;
+            line-height: 1.25 !important;
         }
         .table-page-1 td.col-num {
-            font-size: 0.86rem !important;
+            font-size: 0.87rem !important;
             font-weight: 800 !important;
         }
         .table-page-1 td.col-label {
-            font-size: 0.84rem !important;
+            font-size: 0.85rem !important;
             font-weight: 600 !important;
             padding-left: 5px !important;
         }
         .table-page-1 td.col-val,
         .table-page-1 td.col-tot {
-            font-size: 0.87rem !important;
+            font-size: 0.88rem !important;
             font-weight: 700 !important;
         }
 
-        /* Página 1: Filas 20 a 40 (Reducidas 0.5 para que las descripciones largas no desborden) */
+        /* Página 1: Filas 20 a 40 (Calibradas al punto exacto para llenar el alto sin desbordar) */
         .table-page-1 tr.row-range-20-40 td {
-            padding: 1.8px 4px !important;
-            font-size: 0.73rem !important;
-            line-height: 1.12 !important;
+            padding: 2.4px 4px !important;
+            font-size: 0.80rem !important;
+            line-height: 1.18 !important;
         }
         .table-page-1 tr.row-range-20-40 td.col-num {
-            font-size: 0.74rem !important;
+            font-size: 0.81rem !important;
             font-weight: 800 !important;
         }
         .table-page-1 tr.row-range-20-40 td.col-label {
-            font-size: 0.72rem !important;
+            font-size: 0.79rem !important;
             font-weight: 600 !important;
             padding-left: 5px !important;
         }
         .table-page-1 tr.row-range-20-40 td.col-val,
         .table-page-1 tr.row-range-20-40 td.col-tot {
-            font-size: 0.75rem !important;
+            font-size: 0.82rem !important;
             font-weight: 700 !important;
         }
 
