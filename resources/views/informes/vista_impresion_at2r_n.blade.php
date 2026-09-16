@@ -49,7 +49,7 @@
         }
 
         .btn-ctrl {
-            font-size: 0.80rem;
+            font-size: 0.82rem;
             font-weight: 700;
             padding: 6px 14px;
             border-radius: 6px;
@@ -80,7 +80,7 @@
 
         .info-pill-print {
             color: #93c5fd;
-            font-size: 0.72rem;
+            font-size: 0.74rem;
             font-weight: 600;
             display: flex;
             align-items: center;
@@ -131,18 +131,18 @@
         /* ─── Encabezado Institucional ─── */
         .header-grid {
             display: grid;
-            grid-template-columns: 80px 1fr 80px;
+            grid-template-columns: 85px 1fr 85px;
             align-items: center;
-            margin-bottom: 2px;
+            margin-bottom: 3px;
         }
 
         .header-title-box {
             text-align: center;
-            line-height: 1.15;
+            line-height: 1.18;
         }
 
         .header-title-box .inst-1 {
-            font-size: 0.76rem;
+            font-size: 0.86rem;
             font-weight: 800;
             color: #0f172a;
             letter-spacing: 0.3px;
@@ -150,21 +150,21 @@
         }
 
         .header-title-box .inst-2 {
-            font-size: 0.68rem;
+            font-size: 0.78rem;
             font-weight: 700;
             color: #334155;
             text-transform: uppercase;
         }
 
         .header-title-box .inst-3 {
-            font-size: 0.60rem;
+            font-size: 0.70rem;
             font-weight: 600;
             color: #64748b;
             text-transform: uppercase;
         }
 
         .header-title-box .inst-report {
-            font-size: 0.86rem;
+            font-size: 1.00rem;
             font-weight: 900;
             color: #1e3a8a;
             letter-spacing: 0.4px;
@@ -176,12 +176,12 @@
             display: grid;
             grid-template-columns: 2fr 1.1fr 1fr 0.8fr;
             background-color: #f1f5f9;
-            border: 1px solid #000000;
-            padding: 2px 6px;
-            font-size: 0.66rem;
+            border: 1.2px solid #000000;
+            padding: 3px 8px;
+            font-size: 0.78rem;
             font-weight: 700;
-            margin-bottom: 2px;
-            line-height: 1.15;
+            margin-bottom: 3px;
+            line-height: 1.2;
         }
 
         .header-info-bar span.val {
@@ -193,10 +193,10 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            border-bottom: 1.2px solid #000000;
+            border-bottom: 1.5px solid #000000;
             padding-bottom: 2px;
-            margin-bottom: 2px;
-            font-size: 0.66rem;
+            margin-bottom: 3px;
+            font-size: 0.76rem;
             font-weight: 800;
             color: #0f172a;
         }
@@ -258,61 +258,55 @@
             color: #000000 !important;
         }
 
-        /* Página 1: 40 filas exactas (Hasta Total Menores de 5 Años) */
+        /* Página 1: 40 filas con fuentes más grandes y legibles */
         .table-page-1 thead th {
-            padding: 3px 2px !important;
-            font-size: 0.74rem !important;
-            line-height: 1.1 !important;
-        }
-        .table-page-1 tbody tr {
-            min-height: 6.2mm;
+            padding: 4px 2px !important;
+            font-size: 0.82rem !important;
+            line-height: 1.15 !important;
         }
         .table-page-1 td {
-            padding: 2.8px 4px !important;
-            font-size: 0.77rem !important;
-            line-height: 1.25 !important;
+            padding: 3.2px 4px !important;
+            font-size: 0.84rem !important;
+            line-height: 1.28 !important;
         }
         .table-page-1 td.col-num {
-            font-size: 0.78rem !important;
+            font-size: 0.85rem !important;
             font-weight: 800 !important;
         }
         .table-page-1 td.col-label {
-            font-size: 0.76rem !important;
+            font-size: 0.83rem !important;
             font-weight: 600 !important;
             padding-left: 5px !important;
         }
         .table-page-1 td.col-val,
         .table-page-1 td.col-tot {
-            font-size: 0.79rem !important;
+            font-size: 0.86rem !important;
             font-weight: 700 !important;
         }
 
-        /* Página 2: ~48 filas + Firmas */
+        /* Página 2: ~48 filas con fuentes aumentadas y balanceadas */
         .table-page-2 thead th {
-            padding: 2.2px 2px !important;
-            font-size: 0.68rem !important;
-            line-height: 1.08 !important;
-        }
-        .table-page-2 tbody tr {
-            min-height: 5.2mm;
+            padding: 2.8px 2px !important;
+            font-size: 0.74rem !important;
+            line-height: 1.1 !important;
         }
         .table-page-2 td {
-            padding: 1.8px 3px !important;
-            font-size: 0.70rem !important;
-            line-height: 1.15 !important;
+            padding: 2.4px 3.5px !important;
+            font-size: 0.76rem !important;
+            line-height: 1.18 !important;
         }
         .table-page-2 td.col-num {
-            font-size: 0.71rem !important;
+            font-size: 0.76rem !important;
             font-weight: 800 !important;
         }
         .table-page-2 td.col-label {
-            font-size: 0.69rem !important;
+            font-size: 0.74rem !important;
             font-weight: 600 !important;
             padding-left: 4px !important;
         }
         .table-page-2 td.col-val,
         .table-page-2 td.col-tot {
-            font-size: 0.72rem !important;
+            font-size: 0.77rem !important;
             font-weight: 700 !important;
         }
 
@@ -328,10 +322,10 @@
             background-color: #0f172a !important;
             color: #ffffff !important;
             font-weight: 900 !important;
-            font-size: 0.70rem !important;
+            font-size: 0.76rem !important;
             text-align: center !important;
             letter-spacing: 1.5px;
-            padding: 2.5px !important;
+            padding: 3px !important;
             border: 1px solid #000000 !important;
         }
 
@@ -344,21 +338,21 @@
             display: grid;
             grid-template-columns: 1fr 1fr 1fr;
             gap: 10px;
-            margin-top: 4px;
-            padding-top: 3px;
+            margin-top: 5px;
+            padding-top: 4px;
             border-top: 1.2px solid #000000;
         }
 
         .signature-box {
             text-align: center;
-            font-size: 0.62rem;
+            font-size: 0.68rem;
             color: #000000;
-            line-height: 1.18;
+            line-height: 1.2;
         }
 
         .signature-line {
             border-top: 1.1px solid #000000;
-            margin: 22px auto 2px auto;
+            margin: 24px auto 3px auto;
             width: 85%;
         }
 
@@ -366,13 +360,13 @@
             font-weight: 800;
             text-transform: uppercase;
             letter-spacing: 0.3px;
-            font-size: 0.64rem;
+            font-size: 0.70rem;
         }
 
         .signature-subtitle {
             font-weight: 600;
             color: #334155;
-            font-size: 0.56rem;
+            font-size: 0.62rem;
         }
 
         /* ─── Pie de Página de Hoja ─── */
@@ -381,7 +375,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 0.58rem;
+            font-size: 0.64rem;
             font-weight: 700;
             color: #475569;
             border-top: 0.8px solid #94a3b8;
@@ -483,7 +477,7 @@
                 <!-- Encabezado Institucional Hoja 1 -->
                 <div class="header-grid">
                     <div style="text-align: left;">
-                        <img src="{{ asset('img/logos/logo_sesal.png') }}" alt="SESAL" style="max-height: 38px; max-width: 80px; object-fit: contain;">
+                        <img src="{{ asset('img/logos/logo_sesal.png') }}" alt="SESAL" style="max-height: 42px; max-width: 85px; object-fit: contain;">
                     </div>
                     <div class="header-title-box">
                         <div class="inst-1">SECRETARÍA DE SALUD DE HONDURAS</div>
@@ -492,7 +486,7 @@
                         <div class="inst-report">INFORME MENSUAL DE ATENCIONES Y CONSULTAS (AT-2R N)</div>
                     </div>
                     <div style="text-align: right;">
-                        <img src="{{ asset('img/logos/logo_izquierdo.png') }}" alt="Logo" style="max-height: 38px; max-width: 80px; object-fit: contain;">
+                        <img src="{{ asset('img/logos/logo_izquierdo.png') }}" alt="Logo" style="max-height: 42px; max-width: 85px; object-fit: contain;">
                     </div>
                 </div>
 
