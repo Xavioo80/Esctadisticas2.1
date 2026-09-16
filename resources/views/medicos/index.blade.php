@@ -287,12 +287,12 @@
         margin: 0 !important;
     }
     .directory-table thead th {
-        font-size: 0.74rem !important;
+        font-size: 0.82rem !important;
         font-weight: 700 !important;
         text-transform: uppercase !important;
-        letter-spacing: 0.3px !important;
+        letter-spacing: 0.4px !important;
         color: var(--text-muted) !important;
-        padding: 6px 6px !important;
+        padding: 8px 10px !important;
         vertical-align: middle !important;
         background-color: var(--bg-subtle) !important;
         border-bottom: 2px solid var(--border-color) !important;
@@ -302,9 +302,9 @@
         border-right: none !important;
     }
     .directory-table tbody td {
-        font-size: 0.78rem !important;
-        line-height: 1.3 !important;
-        padding: 5px 6px !important;
+        font-size: 0.86rem !important;
+        line-height: 1.35 !important;
+        padding: 7px 10px !important;
         vertical-align: middle !important;
         border-bottom: 1px solid var(--border-color) !important;
         border-right: 1px solid var(--border-color) !important;
@@ -316,40 +316,44 @@
     }
     .directory-table tbody td span,
     .directory-table tbody td div {
-        font-size: inherit !important;
+        font-size: inherit;
     }
     .directory-table tbody td.cell-name {
         color: var(--text-primary) !important;
-        font-weight: 600 !important;
-        font-size: 0.78rem !important;
+        font-weight: 700 !important;
+        font-size: 0.88rem !important;
     }
     .directory-table tbody td.cell-muted {
         color: var(--text-muted) !important;
         font-family: monospace;
-        font-size: 0.78rem !important;
+        font-size: 0.84rem !important;
+        font-weight: 600;
     }
     .directory-table tbody td.cell-obs {
         color: var(--text-secondary) !important;
         font-weight: 400 !important;
-        font-size: 0.68rem !important;
-        line-height: 1.25 !important;
+        font-size: 0.80rem !important;
+        line-height: 1.3 !important;
         white-space: normal !important;
         word-break: break-word !important;
     }
     .directory-table .badge {
-        font-size: 0.65rem !important;
+        font-size: 0.74rem !important;
         font-weight: 700 !important;
-        padding: 2px 5px !important;
-        line-height: 1 !important;
+        padding: 3px 7px !important;
+        line-height: 1.1 !important;
     }
     .directory-table .btn-icon {
-        width: 22px !important;
-        height: 22px !important;
+        width: 28px !important;
+        height: 28px !important;
         padding: 0 !important;
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
-        border-radius: 4px !important;
+        border-radius: 6px !important;
+    }
+    .directory-table .btn-icon i {
+        font-size: 0.82rem !important;
     }
 </style>
 @endpush
@@ -911,11 +915,11 @@ function render() {
             const rowNum = start + i + 1;
             const obs = m.observaciones || '—';
             const estadoBadge = m.estado === 'activo'
-                ? '<span class="badge badge-subtle-success font-weight-bold" style="font-size: 0.64rem; padding: 2px 5px;">ACTIVO</span>'
-                : '<span class="badge badge-subtle-danger font-weight-bold" style="font-size: 0.64rem; padding: 2px 5px;">INACTIVO</span>';
+                ? '<span class="badge badge-subtle-success font-weight-bold" style="font-size: 0.74rem; padding: 3px 7px;">ACTIVO</span>'
+                : '<span class="badge badge-subtle-danger font-weight-bold" style="font-size: 0.74rem; padding: 3px 7px;">INACTIVO</span>';
 
             const directorBadge = m.es_director
-                ? '<span class="badge badge-subtle-warning ml-1 font-weight-bold" style="font-size: 0.62rem; padding: 2px 4px;"><i class="bi bi-star-fill mr-0.5"></i>DIR</span>'
+                ? '<span class="badge badge-subtle-warning ml-1 font-weight-bold" style="font-size: 0.72rem; padding: 3px 6px;"><i class="bi bi-star-fill mr-0.5"></i>DIR</span>'
                 : '';
 
             const safeNom = (m.NOM_MED || '').replace(/'/g, "\\'");
@@ -923,8 +927,8 @@ function render() {
             return `<tr>
                 <td class="text-center cell-muted">${rowNum}</td>
                 <td class="text-left" style="white-space: nowrap; text-align: left !important;">
-                    <div class="d-inline-flex align-items-center gap-1 justify-content-start" style="text-align: left !important;">
-                        <span class="badge badge-subtle-primary font-monospace font-weight-bold">#${m.COD_MED || '—'}</span>
+                    <div class="d-inline-flex align-items-center gap-1.5 justify-content-start" style="text-align: left !important;">
+                        <span class="badge badge-subtle-primary font-monospace font-weight-bold" style="font-size: 0.76rem; padding: 3px 7px;">#${m.COD_MED || '—'}</span>
                         <span class="cell-name">${m.NOM_MED || ''}</span>
                         ${directorBadge}
                     </div>
@@ -937,13 +941,13 @@ function render() {
                 <td class="text-center" style="white-space: nowrap;">
                     <div class="d-inline-flex align-items-center justify-content-center gap-1">
                         <button onclick="openShowModal('${m.COD_MED}')" class="btn btn-icon btn-sm btn-subtle-primary" title="Ver Detalles">
-                            <i class="bi bi-eye-fill" style="font-size: 0.72rem;"></i>
+                            <i class="bi bi-eye-fill"></i>
                         </button>
                         <button onclick="openEditModalByCod('${m.COD_MED}')" class="btn btn-icon btn-sm btn-subtle-warning" title="Editar">
-                            <i class="bi bi-pencil-square" style="font-size: 0.72rem;"></i>
+                            <i class="bi bi-pencil-square"></i>
                         </button>
                         <button onclick="confirmDelete('${m.COD_MED}', '${safeNom}')" class="btn btn-icon btn-sm btn-subtle-danger" title="Eliminar">
-                            <i class="bi bi-trash3-fill" style="font-size: 0.72rem;"></i>
+                            <i class="bi bi-trash3-fill"></i>
                         </button>
                     </div>
                 </td>
