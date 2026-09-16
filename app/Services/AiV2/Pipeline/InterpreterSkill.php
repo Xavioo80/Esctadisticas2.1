@@ -79,7 +79,19 @@ class InterpreterSkill
             $query->codigo_cie10 = $patologiaDetectada['codigo'];
         }
 
-        // 3b. Extraer Semana Epidemiológica (ej: "semana 10", "se 10", "de la semana 10")
+        // 3b. Extraer Grupo de Edad / Población
+        if (preg_match('/(?:menores?\s+de\s+5(?:\s*a[ñn]os)?|< ?5|ni[ñn]os?\s+menores?|pedi[aá]tric)/iu', $clean)) {
+            $query->grupo_edad = 'menores_de_5';
+            $query->edad_max = 4;
+        } elseif (preg_match('/(?:menores?\s+de\s+(?:1|un)(?:\s*a[ñn]o)?|lactantes?|< ?1)/iu', $clean)) {
+            $query->grupo_edad = 'menores_de_1';
+            $query->edad_max = 0;
+        } elseif (preg_match('/(?:adultos?\s+mayores?|ancianos?|tercera\s+edad|mayores?\s+de\s+60|>= ?60)/iu', $clean)) {
+            $query->grupo_edad = 'adulto_mayor';
+            $query->edad_min = 60;
+        }
+
+        // 3c. Extraer Semana Epidemiológica (ej: "semana 10", "se 10", "de la semana 10")
         if (preg_match('/\b(?:semana|se)\s*(\d+)\b/iu', $clean, $mSe)) {
             $query->semana = (int)$mSe[1];
         }
@@ -98,15 +110,20 @@ class InterpreterSkill
             $query->intencion = 'hsc';
         } elseif ($esHoraMedico) {
             $query->intencion = 'hora_medico';
+        } elseif ($patologiaDetectada) {
+            // Es una consulta clínica / patológica. NO debe marcarse como rendimiento o HSC.
+            $query->intencion = 'desconocido'; // Se delega a SemanticQueryExecutor o Pipeline Clínico
         }
 
-        // 5. Continuidad de Hilo: Si faltan datos (intención, mes, año), heredar de la conversación previa
-        if ($memory) {
-            $recent = $memory->getContextWindow(6);
+        // 5. Continuidad de Hilo: SOLO si es una continuación explícita y NO hay cambio de tema
+        $esContinuacionExplicita = preg_match('/^(?:y\s+(?:en|para|el|la|del|de)|ahora\s+(?:en|para)|pero\s+en|qu[eé]\s+tal|cu[aá]ntas?\s+horas?|y\s+su\s+rendimiento)/iu', $clean);
+
+        if ($memory && $esContinuacionExplicita && !$patologiaDetectada) {
+            $recent = $memory->getContextWindow(4);
             foreach ($recent as $msg) {
                 $c = mb_strtolower($msg['content'] ?? '');
 
-                // Heredar intención si aún no se detectó
+                // Heredar intención solo si la continuación es explícita
                 if ($query->intencion === 'desconocido') {
                     if (str_contains($c, 'rendimiento')) $query->intencion = 'rendimiento';
                     elseif (str_contains($c, 'hora médico') || str_contains($c, 'hora medico')) $query->intencion = 'hora_medico';
@@ -190,16 +207,16 @@ class InterpreterSkill
     protected function resolveFuzzyPathology(string $clean): ?array
     {
         $catalogo = [
-            'NEUMONIA' => ['codigo' => 'J18', 'triggers' => ['neumon', 'neumnia', 'pulmon', 'bronconeum', 'neumo']],
-            'RESFRIADO COMUN' => ['codigo' => '52', 'triggers' => ['resfri', 'resfrio', 'gripe', 'catarro', 'resfriado', 'rinofarin']],
-            'DENGUE' => ['codigo' => '330-332', 'triggers' => ['dengue', 'dengu', 'quebrantahueso', 'signos de alarma', 'dengue grave']],
-            'DIARREA Y GASTROENTERITIS' => ['codigo' => '009', 'triggers' => ['diarrea', 'diarrea', 'gastroent', 'estomago', 'infeccion estomacal']],
-            'HIPERTENSION ARTERIAL' => ['codigo' => 'I10', 'triggers' => ['hipertens', 'presion alta', 'presion', 'hta', 'presion arterial']],
-            'DIABETES MELLITUS' => ['codigo' => 'E14', 'triggers' => ['diabet', 'asucar', 'azucar', 'glucosa', 'azucar en sangre']],
-            'ASMA' => ['codigo' => 'J45', 'triggers' => ['asma', 'asmat', 'broncoespasmo']],
+            'NEUMONIAS' => ['codigo' => '47', 'triggers' => ['neumon', 'neumnia', 'pulmon', 'bronconeum', 'neumo']],
+            'RESFRIO COMUN' => ['codigo' => '52', 'triggers' => ['resfri', 'resfrio', 'gripe', 'catarro', 'resfriado', 'rinofarin']],
+            'DENGUE' => ['codigo' => '330', 'triggers' => ['dengue', 'dengu', 'quebrantahueso', 'signos de alarma', 'dengue grave']],
+            'DIARREAS' => ['codigo' => '4', 'triggers' => ['diarrea', 'diarreas', 'gastroent', 'estomago', 'infeccion estomacal']],
+            'HIPERTENSION ARTERIAL' => ['codigo' => '55', 'triggers' => ['hipertens', 'presion alta', 'presion', 'hta', 'presion arterial']],
+            'DIABETES' => ['codigo' => '30', 'triggers' => ['diabet', 'asucar', 'azucar', 'glucosa', 'azucar en sangre']],
+            'ASMA BRONQUIAL' => ['codigo' => '49', 'triggers' => ['asma', 'asmat', 'broncoespasmo']],
             'PARASITOSIS INTESTINAL' => ['codigo' => '127', 'triggers' => ['parasit', 'lombric', 'amiba', 'parasito']],
-            'FARINGITIS AGUDA' => ['codigo' => '462', 'triggers' => ['faringit', 'garganta', 'dolor de garganta']],
-            'AMIGDALITIS AGUDA' => ['codigo' => '463', 'triggers' => ['amigdalit', 'anginas', 'placas']]
+            'FARINGITIS' => ['codigo' => '51', 'triggers' => ['faringit', 'garganta', 'dolor de garganta']],
+            'FARINGOAMIGDALITIS' => ['codigo' => '48', 'triggers' => ['amigdalit', 'anginas', 'placas']]
         ];
 
         // 1. Coincidencia directa por prefijo / trigger

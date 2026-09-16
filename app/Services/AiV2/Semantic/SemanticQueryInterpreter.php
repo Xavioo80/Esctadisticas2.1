@@ -34,10 +34,10 @@ class SemanticQueryInterpreter
     /**
      * Traduce la consulta del usuario a un SemanticQuery estructurado.
      */
-    public function interpret(string $prompt, ?ConversationMemory $memory = null): SemanticQuery
+    public function interpret(string $prompt, ?ConversationMemory $memory = null, ?array $customContext = null): SemanticQuery
     {
         $clean = mb_strtolower(trim($prompt));
-        $context = $memory ? $memory->getContextWindow(4) : [];
+        $context = $memory ? $memory->getContextWindow(4) : ($customContext ?? []);
 
         // 1. Detección Rápida Local (0ms) para términos y patrones comunes conocidos
         $local = $this->fastLocalInterpretation($clean, $context);
@@ -68,8 +68,36 @@ class SemanticQueryInterpreter
     {
         $query = new SemanticQuery();
 
+        // 0. Detección de Continuación de Formato Específico (Gráficos / Excel del turno anterior)
+        $esPeticionGrafico = (bool)preg_match('/^[¿¡]?(?:(?:por\s+favor\s+)?(?:mostrar?|mu[eé]strame|ver|ver\s+en|generar?|dame|dibuja(?:r|me)?|hacer?)\s*(?:en\s+|un\s+|los\s+|las\s+)?gr[aá]fic[ao]s?|gr[aá]fic[ao]s?|en\s+gr[aá]fic[ao]s?)[\s\.,?!¿¡]*$/iu', $clean);
+        $esPeticionExcel = (bool)preg_match('/^[¿¡]?(?:(?:por\s+favor\s+)?(?:descarga(?:r|me)?|b[aá]ja(?:r|me)?|exporta(?:r|me)?|dame)\s*(?:en\s+|el\s+|la\s+tabla\s+en\s+)?(?:excel|xlsx)|descargar\s+(?:en\s+)?excel|excel|en\s+excel)[\s\.,?!¿¡]*$/iu', $clean);
+
+        if ($esPeticionGrafico || $esPeticionExcel) {
+            $prevSq = null;
+            if (isset($context['last_semantic_query']) && is_array($context['last_semantic_query'])) {
+                $prevSq = SemanticQuery::fromArray($context['last_semantic_query']);
+            }
+            if ($prevSq && !empty($prevSq->intencion)) {
+                $inherited = clone $prevSq;
+                $inherited->es_continuacion_hilo = true;
+                if ($esPeticionGrafico) {
+                    $inherited->solicita_grafico = true;
+                    $inherited->formato = 'grafico';
+                    $inherited->explicacion = "Generación de gráficos estadísticos para la consulta previa de {$inherited->patologia}";
+                }
+                if ($esPeticionExcel) {
+                    $inherited->solicita_excel = true;
+                    $inherited->formato = 'excel';
+                    $inherited->explicacion = "Descarga de archivo Excel para la consulta previa de {$inherited->patologia}";
+                }
+                $inherited->confianza = 1.0;
+                return $inherited;
+            }
+        }
+
         // Extraer contexto del hilo previo
         $prevPathology = null;
+        $prevCie = null;
         $prevTopic = null;
         $prevYear = 2026;
         $prevMonth = null;
@@ -77,11 +105,16 @@ class SemanticQueryInterpreter
 
         foreach ($context as $msg) {
             $c = mb_strtolower($msg['content'] ?? '');
-            if (str_contains($c, 'dengue')) $prevPathology = 'DENGUE';
-            elseif (str_contains($c, 'resfri') || str_contains($c, 'gripe')) $prevPathology = 'RESFRIADO COMUN';
-            elseif (str_contains($c, 'diarrea')) $prevPathology = 'DIARREA';
-            elseif (str_contains($c, 'hipertens')) $prevPathology = 'HIPERTENSION ARTERIAL';
-            elseif (str_contains($c, 'diabet')) $prevPathology = 'DIABETES';
+            if (str_contains($c, 'dengue')) { $prevPathology = 'DENGUE'; $prevCie = '330'; }
+            elseif (str_contains($c, 'resfri') || str_contains($c, 'gripe')) { $prevPathology = 'RESFRIO COMUN'; $prevCie = '52'; }
+            elseif (str_contains($c, 'diarrea') || str_contains($c, 'gastroent')) { $prevPathology = 'DIARREAS'; $prevCie = '4'; }
+            elseif (str_contains($c, 'hipertens')) { $prevPathology = 'HIPERTENSION ARTERIAL'; $prevCie = '55'; }
+            elseif (str_contains($c, 'diabet') || str_contains($c, 'azucar') || str_contains($c, 'asucar')) { $prevPathology = 'DIABETES'; $prevCie = '30'; }
+            elseif (str_contains($c, 'neumon')) { $prevPathology = 'NEUMONIAS'; $prevCie = '47'; }
+            elseif (str_contains($c, 'asma')) { $prevPathology = 'ASMA BRONQUIAL'; $prevCie = '49'; }
+            elseif (str_contains($c, 'parasit')) { $prevPathology = 'PARASITOSIS INTESTINAL'; $prevCie = '127'; }
+            elseif (str_contains($c, 'faringit')) { $prevPathology = 'FARINGITIS'; $prevCie = '51'; }
+            elseif (str_contains($c, 'amigdalit')) { $prevPathology = 'FARINGOAMIGDALITIS'; $prevCie = '48'; }
 
             if (str_contains($c, 'hora médico') || str_contains($c, 'hora medico')) $prevTopic = 'hora_medico';
             elseif (str_contains($c, 'rendimiento')) $prevTopic = 'rendimientos';
@@ -95,10 +128,111 @@ class SemanticQueryInterpreter
                     $prevMonth = strtoupper($mNom);
                 }
             }
+
+            if (preg_match('/\b(?:dr\.?|dra\.?|doctora?|m[eé]dico)\s+([a-záéíóúñ\s]+)/iu', $c, $mMed)) {
+                $rawMed = trim(preg_split('/(?:\s+en\s+|\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)|[,\.\|])/iu', $mMed[1])[0] ?? '');
+                if (mb_strlen($rawMed) >= 3) {
+                    $prevDoctor = $rawMed;
+                }
+            }
         }
 
-        // A. Detección de Continuación de Hilo Temporal ("ahora en junio", "y en julio", "en mayo")
-        if (preg_match('/^(?:ahora\s+(?:en|para)|y\s+(?:en|para)|en|para|qu[eé]\s+tal\s+(?:en|para)|y|pero\s+en)?\s*(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)(?:\s+(?:del?\s+)?(202[0-9]))?[\s\.,?!]*$/iu', $clean, $mMonth)) {
+        // A.0 Detección de Continuación con Rango de Meses ("de enero a mayo", "enero hasta mayo", "desde enero a mayo", "entre enero y mayo")
+        $mesesCanonicos = [
+            1 => 'ENERO', 2 => 'FEBRERO', 3 => 'MARZO', 4 => 'ABRIL',
+            5 => 'MAYO', 6 => 'JUNIO', 7 => 'JULIO', 8 => 'AGOSTO',
+            9 => 'SEPTIEMBRE', 10 => 'OCTUBRE', 11 => 'NOVIEMBRE', 12 => 'DICIEMBRE'
+        ];
+        $mesesAliases = [
+            'enero' => 1, 'febrero' => 2, 'marzo' => 3, 'abril' => 4,
+            'mayo' => 5, 'junio' => 6, 'julio' => 7, 'agosto' => 8,
+            'septiembre' => 9, 'setiembre' => 9, 'octubre' => 10, 'noviembre' => 11, 'diciembre' => 12
+        ];
+        $mesesPattern = 'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre';
+        $rangoSeguimientoPattern = '/^[¿¡]?(?:ahora\s+(?:en|para)|y\s+(?:en|para)|en|para|qu[eé]\s+tal\s+(?:en|para)|y|pero\s+en|solo\s+(?:el\s+)?(?:mes\s+de\s+)?|[uú]nicamente\s+(?:el\s+)?(?:mes\s+de\s+)?|del\s+mes\s+de\s+)?\s*(?:(?:(?:(?:en\s+el\s+)?(?:periodo|rango)(?:\s+de\s+meses|\s+de)?|desde|del?|de|entre|meses\s+de)\s+)?(?:(?:el\s+|los\s+)?mes(?:es)?\s+de\s+)?(' . $mesesPattern . ')\s*(?:hasta|al?|a|y|-|\/)\s*(?:(?:el\s+|los\s+)?mes(?:es)?\s+de\s+)?(' . $mesesPattern . '))\b(?:\s+(?:del?\s+)?(202[0-9]))?[\s\.,?!¿¡]*$/iu';
+
+        if (preg_match($rangoSeguimientoPattern, $clean, $mRange)) {
+            $m1Nom = strtolower(trim($mRange[1]));
+            $m2Nom = strtolower(trim($mRange[2]));
+            if (isset($mesesAliases[$m1Nom], $mesesAliases[$m2Nom])) {
+                $numInicio = $mesesAliases[$m1Nom];
+                $numFin = $mesesAliases[$m2Nom];
+                $expandedMonths = [];
+                if ($numInicio <= $numFin) {
+                    for ($i = $numInicio; $i <= $numFin; $i++) $expandedMonths[] = $mesesCanonicos[$i];
+                } else {
+                    for ($i = $numInicio; $i <= 12; $i++) $expandedMonths[] = $mesesCanonicos[$i];
+                    for ($i = 1; $i <= $numFin; $i++) $expandedMonths[] = $mesesCanonicos[$i];
+                }
+
+                $query->es_continuacion_hilo = true;
+                $query->meses = $expandedMonths;
+                $query->mes = $expandedMonths[0];
+                $query->ano = !empty($mRange[3]) ? (int)$mRange[3] : $prevYear;
+
+                $rangoLabel = ucfirst(strtolower($m1Nom)) . " a " . ucfirst(strtolower($m2Nom));
+
+                if ($prevPathology === 'DENGUE') {
+                    $query->intencion = 'dengue_desglose_clinico';
+                    $query->patologia = 'DENGUE';
+                    $query->explicacion = "Desglose clínico de dengue en rango {$rangoLabel} {$query->ano}";
+                    $query->confianza = 1.0;
+                    return $query;
+                } elseif ($prevPathology) {
+                    $query->intencion = 'patologia_por_mes';
+                    $query->patologia = $prevPathology;
+                    $query->codigo_cie10 = $prevCie;
+                    $query->explicacion = "Casos de {$prevPathology} en rango {$rangoLabel} {$query->ano}";
+                    $query->confianza = 1.0;
+                    return $query;
+                } else {
+                    $query->intencion = 'atenciones_por_mes';
+                    $query->explicacion = "Atenciones médicas en rango {$rangoLabel} {$query->ano}";
+                    $query->confianza = 0.95;
+                    return $query;
+                }
+            }
+        }
+
+        // A.0.1 Detección de Continuación Todo el Año ("todo el año", "ver atenciones de todo el año", "anual", "de todo el año")
+        $esTodoElAno = (bool)preg_match('/\b(?:(?:ver\s+)?(?:atenciones|consultas|casos|rendimiento|informes?)?\s*(?:de\s+|en\s+|para\s+)?(?:todo\s+el\s+a[ñn]o|a[ñn]o\s+completo|todos\s+los\s+meses|por\s+cada\s+mes\s+del\s+a[ñn]o|durante\s+el\s+a[ñn]o|a\s+lo\s+largo\s+del\s+a[ñn]o)|todo\s+el\s+a[ñn]o|a[ñn]o\s+completo|anual(?:es)?|todos\s+los\s+meses|por\s+cada\s+mes\s+del\s+a[ñn]o)\b/iu', $clean);
+        if ($esTodoElAno) {
+            $query->es_continuacion_hilo = true;
+            $query->meses = array_values($mesesCanonicos);
+            $query->mes = null;
+            $query->ano = $prevYear ?: (int)date('Y');
+            if ($prevDoctor) {
+                $query->medico = $prevDoctor;
+            }
+
+            if ($prevPathology === 'DENGUE') {
+                $query->intencion = 'dengue_desglose_clinico';
+                $query->patologia = 'DENGUE';
+                $query->explicacion = "Desglose clínico de dengue de todo el año {$query->ano}";
+                $query->confianza = 1.0;
+                return $query;
+            } elseif ($prevPathology) {
+                $query->intencion = 'patologia_por_mes';
+                $query->patologia = $prevPathology;
+                $query->codigo_cie10 = $prevCie;
+                $query->explicacion = "Casos de {$prevPathology} de todo el año {$query->ano}";
+                $query->confianza = 1.0;
+                return $query;
+            } elseif ($prevTopic === 'rendimientos') {
+                $query->intencion = 'informe_rendimiento_medico';
+                $query->explicacion = "Rendimiento médico de todo el año {$query->ano}";
+                $query->confianza = 1.0;
+                return $query;
+            } else {
+                $query->intencion = 'atenciones_por_mes';
+                $query->explicacion = "Total de atenciones médicas de todo el año {$query->ano}" . (!empty($query->medico) ? " para {$query->medico}" : "");
+                $query->confianza = 1.0;
+                return $query;
+            }
+        }
+
+        // A. Detección de Continuación de Hilo Temporal ("ahora en junio", "y en julio", "en mayo", "solo el mes de julio")
+        if (preg_match('/^(?:ahora\s+(?:en|para)|y\s+(?:en|para)|en|para|qu[eé]\s+tal\s+(?:en|para)|y|pero\s+en|solo\s+(?:el\s+)?(?:mes\s+de\s+)?|[uú]nicamente\s+(?:el\s+)?(?:mes\s+de\s+)?|del\s+mes\s+de\s+)?\s*(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)(?:\s+(?:del?\s+)?(202[0-9]))?[\s\.,?!]*$/iu', $clean, $mMonth)) {
             $query->es_continuacion_hilo = true;
             $query->mes = strtoupper($mMonth[1]);
             $query->ano = !empty($mMonth[2]) ? (int)$mMonth[2] : $prevYear;
@@ -125,46 +259,77 @@ class SemanticQueryInterpreter
                 $query->confianza = 1.0;
                 return $query;
             } elseif ($prevPathology) {
-                $query->intencion = 'patologia_por_mes';
+                $query->intencion = 'patologia_en_mes';
                 $query->patologia = $prevPathology;
+                $query->codigo_cie10 = $prevCie;
                 $query->explicacion = "Casos de {$prevPathology} en {$query->mes} {$query->ano}";
                 $query->confianza = 1.0;
+                return $query;
+            } else {
+                $query->intencion = 'atenciones_en_mes';
+                $query->explicacion = "Total de atenciones médicas en {$query->mes} {$query->ano}";
+                $query->confianza = 0.95;
                 return $query;
             }
         }
 
         // B. Detección de Patología Desglosada por Mes ("cuantos resfriados comunes hay por mes en el 2026")
         $patologias = [
-            'resfri' => ['RESFRIADO COMUN', '52'],
-            'resfrio' => ['RESFRIADO COMUN', '52'],
-            'gripe' => ['RESFRIADO COMUN', '52'],
-            'catarro' => ['RESFRIADO COMUN', '52'],
-            'dengue' => ['DENGUE', '330-332'],
-            'diarrea' => ['DIARREA Y GASTROENTERITIS', '009'],
-            'hipertens' => ['HIPERTENSION ARTERIAL', 'I10'],
-            'presion alta' => ['HIPERTENSION ARTERIAL', 'I10'],
-            'diabet' => ['DIABETES MELLITUS', 'E14'],
-            'asucar' => ['DIABETES MELLITUS', 'E14'],
-            'neumon' => ['NEUMONIA', 'J18'],
-            'asma' => ['ASMA', 'J45'],
+            'resfri' => ['RESFRIO COMUN', '52'],
+            'resfrio' => ['RESFRIO COMUN', '52'],
+            'gripe' => ['RESFRIO COMUN', '52'],
+            'catarro' => ['RESFRIO COMUN', '52'],
+            'dengue' => ['DENGUE', '330'],
+            'diarrea' => ['DIARREAS', '4'],
+            'diarreas' => ['DIARREAS', '4'],
+            'gastroent' => ['DIARREAS', '4'],
+            'hipertens' => ['HIPERTENSION ARTERIAL', '55'],
+            'presion alta' => ['HIPERTENSION ARTERIAL', '55'],
+            'diabet' => ['DIABETES', '30'],
+            'asucar' => ['DIABETES', '30'],
+            'azucar' => ['DIABETES', '30'],
+            'neumon' => ['NEUMONIAS', '47'],
+            'asma' => ['ASMA BRONQUIAL', '49'],
             'parasit' => ['PARASITOSIS INTESTINAL', '127'],
-            'faringit' => ['FARINGITIS AGUDA', '462'],
-            'amigdalit' => ['AMIGDALITIS AGUDA', '463']
+            'faringit' => ['FARINGITIS', '51'],
+            'amigdalit' => ['FARINGOAMIGDALITIS', '48']
         ];
 
         $esPorMes = preg_match('/(?:por\s+cada\s+mes|por\s+mes|cada\s+mes|mensual|mes\s+a\s+mes|en\s+qu[eé]\s+mes|cu[aá]l\s+mes|meses)/iu', $clean);
         $esPorMedico = preg_match('/(?:qui[eé]n|qui[eé]nes|qu[eé]\s+m[eé]dico|qu[eé]\s+doctor|cu[aá]l\s+m[eé]dico|cu[aá]l\s+doctor|por\s+m[eé]dico|por\s+doctor|por\s+cada\s+m[eé]dico|por\s+cada\s+doctor|por\s+profesional|por\s+m[eé]dicos|atendido\s+por|m[eé]dico\s+con\s+m[aá]s|doctor\s+con\s+m[aá]s)/iu', $clean);
         $esPorColonia = preg_match('/(?:d[oó]nde|en\s+d[oó]nde|qu[eé]\s+colonia|cu[aá]l\s+colonia|en\s+qu[eé]\s+colonia|por\s+colonia|por\s+barrio|en\s+qu[eé]\s+colonias|distribuci[oó]n\s+por\s+colonia|por\s+comunidad|colonias\s+con\s+m[aá]s)/iu', $clean);
 
-        // Detectar mes explícito en la consulta (ej: "de mayo", "en junio")
-        $mesesNombres = [
-            'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-            'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
-        ];
-        foreach ($mesesNombres as $mNom) {
-            if (preg_match('/\b' . $mNom . '\b/iu', $clean)) {
-                $query->mes = strtoupper($mNom);
-                break;
+        // Detectar rango de meses o mes explícito en la consulta (ej: "de enero a mayo", "enero hasta mayo", "de mayo")
+        $rangoGenPattern = '/\b(?:(?:(?:en\s+el\s+)?(?:periodo|rango)(?:\s+de\s+meses|\s+de)?|desde|del?|de|entre|meses\s+de)\s+)?(?:(?:el\s+|los\s+)?mes(?:es)?\s+de\s+)?(' . $mesesPattern . ')\s*(?:hasta|al?|a|y|-|\/)\s*(?:(?:el\s+|los\s+)?mes(?:es)?\s+de\s+)?(' . $mesesPattern . ')\b/iu';
+
+        if (preg_match($rangoGenPattern, $clean, $mRangeGen)) {
+            $m1Nom = strtolower(trim($mRangeGen[1]));
+            $m2Nom = strtolower(trim($mRangeGen[2]));
+            if (isset($mesesAliases[$m1Nom], $mesesAliases[$m2Nom])) {
+                $numInicio = $mesesAliases[$m1Nom];
+                $numFin = $mesesAliases[$m2Nom];
+                $expandedMonths = [];
+                if ($numInicio <= $numFin) {
+                    for ($i = $numInicio; $i <= $numFin; $i++) $expandedMonths[] = $mesesCanonicos[$i];
+                } else {
+                    for ($i = $numInicio; $i <= 12; $i++) $expandedMonths[] = $mesesCanonicos[$i];
+                    for ($i = 1; $i <= $numFin; $i++) $expandedMonths[] = $mesesCanonicos[$i];
+                }
+                $query->meses = $expandedMonths;
+                $query->mes = $expandedMonths[0];
+            }
+        }
+
+        if (empty($query->meses)) {
+            $mesesNombres = [
+                'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+                'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
+            ];
+            foreach ($mesesNombres as $mNom) {
+                if (preg_match('/\b' . $mNom . '\b/iu', $clean)) {
+                    $query->mes = strtoupper($mNom);
+                    break;
+                }
             }
         }
 
@@ -179,23 +344,24 @@ class SemanticQueryInterpreter
 
         // Lista de formas canónicas para cotejar errores ortográficos
         $formasCanonicas = [
-            'neumonia' => ['NEUMONIA', 'J18'],
-            'neumonias' => ['NEUMONIA', 'J18'],
-            'resfriado' => ['RESFRIADO COMUN', '52'],
-            'resfriados' => ['RESFRIADO COMUN', '52'],
-            'gripe' => ['RESFRIADO COMUN', '52'],
-            'gripes' => ['RESFRIADO COMUN', '52'],
-            'dengue' => ['DENGUE', '330-332'],
-            'dengues' => ['DENGUE', '330-332'],
-            'diarrea' => ['DIARREA Y GASTROENTERITIS', '009'],
-            'diarreas' => ['DIARREA Y GASTROENTERITIS', '009'],
-            'hipertension' => ['HIPERTENSION ARTERIAL', 'I10'],
-            'diabetes' => ['DIABETES MELLITUS', 'E14'],
-            'asma' => ['ASMA', 'J45'],
+            'neumonia' => ['NEUMONIAS', '47'],
+            'neumonias' => ['NEUMONIAS', '47'],
+            'resfriado' => ['RESFRIO COMUN', '52'],
+            'resfriados' => ['RESFRIO COMUN', '52'],
+            'gripe' => ['RESFRIO COMUN', '52'],
+            'gripes' => ['RESFRIO COMUN', '52'],
+            'dengue' => ['DENGUE', '330'],
+            'dengues' => ['DENGUE', '330'],
+            'diarrea' => ['DIARREAS', '4'],
+            'diarreas' => ['DIARREAS', '4'],
+            'gastroenteritis' => ['DIARREAS', '4'],
+            'hipertension' => ['HIPERTENSION ARTERIAL', '55'],
+            'diabetes' => ['DIABETES', '30'],
+            'asma' => ['ASMA BRONQUIAL', '49'],
             'parasitos' => ['PARASITOSIS INTESTINAL', '127'],
             'parasitosis' => ['PARASITOSIS INTESTINAL', '127'],
-            'faringitis' => ['FARINGITIS AGUDA', '462'],
-            'amigdalitis' => ['AMIGDALITIS AGUDA', '463']
+            'faringitis' => ['FARINGITIS', '51'],
+            'amigdalitis' => ['FARINGOAMIGDALITIS', '48']
         ];
 
         // 1. Coincidencia directa por prefijo / trigger
@@ -206,15 +372,17 @@ class SemanticQueryInterpreter
             }
         }
 
-        // 2. Si no hubo coincidencia exacta, buscar similitud fonética/ortográfica (ej: "neumnias" -> 87.5% similar a "neumonia")
+        // 2. Si no hubo coincidencia exacta, buscar similitud fonética/ortográfica
+        $stopWords = ['hasta', 'desde', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre', 'meses', 'rango', 'tabla', 'todas', 'todos', 'total', 'sobre', 'estas', 'estos', 'entre', 'donde', 'quien', 'quienes', 'atencion', 'atenciones', 'consulta', 'consultas', 'medico', 'medicos', 'doctor', 'doctores', 'quiero', 'cuanto', 'cuantos', 'cuantas', 'mostrar', 'grafico', 'graficos'];
+
         if (!$patologiaEncontrada) {
             $palabras = preg_split('/[^\p{L}\p{N}]+/u', $clean);
             foreach ($palabras as $p) {
-                if (mb_strlen($p) < 4) continue;
+                if (mb_strlen($p) < 5 || in_array($p, $stopWords)) continue;
                 foreach ($formasCanonicas as $canonica => $info) {
                     similar_text($p, $canonica, $pct);
                     $dist = levenshtein($p, $canonica);
-                    if ($dist <= 2 || $pct >= 75.0) {
+                    if ($pct >= 80.0 || ($dist <= 2 && mb_strlen($canonica) >= 6)) {
                         $patologiaEncontrada = $info;
                         break 2;
                     }
@@ -232,7 +400,28 @@ class SemanticQueryInterpreter
                 $query->ano = $prevYear ?: (int)date('Y');
             }
 
-            // 1. Desglose de patología por semana epidemiológica (ej: "neumnias de la semana 10")
+            // Extraer grupo de edad / población
+            if (preg_match('/(?:menores?\s+de\s+5(?:\s*a[ñn]os)?|< ?5|ni[ñn]os?\s+menores?|pedi[aá]tric)/iu', $clean)) {
+                $query->grupo_edad = 'menores_de_5';
+                $query->edad_max = 4;
+            } elseif (preg_match('/(?:menores?\s+de\s+(?:1|un)(?:\s*a[ñn]o)?|lactantes?|< ?1)/iu', $clean)) {
+                $query->grupo_edad = 'menores_de_1';
+                $query->edad_max = 0;
+            } elseif (preg_match('/(?:adultos?\s+mayores?|ancianos?|tercera\s+edad|mayores?\s+de\s+60|>= ?60)/iu', $clean)) {
+                $query->grupo_edad = 'adulto_mayor';
+                $query->edad_min = 60;
+            }
+
+            // 1. Solicitud de registros individuales / Formato Informes AT-1 (ej: "registros individuales de diarreas", "informes at1 de diarreas")
+            $esIndividual = preg_match('/(?:individual(?:es)?|detalle|registros|pacientes|lista|informes?\s*at-?1|tabla\s+at-?1|desglose\s+individual)/iu', $clean);
+            if ($esIndividual) {
+                $query->intencion = 'patologia_registros_individuales';
+                $query->explicacion = "Registros individuales de {$patologiaEncontrada[0]} en formato Informes AT-1" . ($query->mes ? " en {$query->mes}" : "") . " {$query->ano}";
+                $query->confianza = 1.0;
+                return $query;
+            }
+
+            // 2. Desglose de patología por semana epidemiológica (ej: "neumnias de la semana 10")
             if ($semanaDetectada !== null) {
                 $query->semana = $semanaDetectada;
                 $query->intencion = 'patologia_por_semana';
@@ -241,7 +430,15 @@ class SemanticQueryInterpreter
                 return $query;
             }
 
-            // 2. Desglose de patología por cada médico
+            // 3. Desglose de patología por grupo de edad (ej: "diarreas menores de 5 años")
+            if (!empty($query->grupo_edad)) {
+                $query->intencion = 'patologia_por_grupo_edad';
+                $query->explicacion = "Casos de {$patologiaEncontrada[0]} en {$query->grupo_edad} (Año {$query->ano})";
+                $query->confianza = 1.0;
+                return $query;
+            }
+
+            // 3. Desglose de patología por cada médico
             if ($esPorMedico) {
                 $query->intencion = 'patologia_por_medico';
                 $query->explicacion = "Casos de {$patologiaEncontrada[0]} desglosados por cada médico" . ($query->mes ? " en {$query->mes}" : "") . " {$query->ano}";
@@ -249,15 +446,24 @@ class SemanticQueryInterpreter
                 return $query;
             }
 
-            // 3. Desglose de patología por cada mes (evolución mensual)
-            if ($esPorMes) {
+            // 4. Desglose de patología por RANGO DE MESES o por cada mes (evolución)
+            $tieneRangoMeses = !empty($query->meses) && count($query->meses) > 1;
+            if ($tieneRangoMeses || $esPorMes) {
                 $query->intencion = 'patologia_por_mes';
-                $query->explicacion = "Evolución mensual de {$patologiaEncontrada[0]} en el año {$query->ano}";
+                $query->explicacion = "Evolución de {$patologiaEncontrada[0]}" . ($tieneRangoMeses ? " en el rango de meses solicitado" : " mensual") . " en el año {$query->ano}";
                 $query->confianza = 1.0;
                 return $query;
             }
 
-            // 4. Desglose de patología por colonia
+            // 5. Desglose de patología en un ÚNICO MES ESPECÍFICO (ej: "diarreas del mes de julio 2026", "diarreas en mayo")
+            if (!empty($query->mes) && !$esPorMes && !$tieneRangoMeses) {
+                $query->intencion = 'patologia_en_mes';
+                $query->explicacion = "Casos de {$patologiaEncontrada[0]} en el mes de {$query->mes} {$query->ano}";
+                $query->confianza = 1.0;
+                return $query;
+            }
+
+            // 6. Desglose de patología por colonia
             if ($esPorColonia) {
                 $query->intencion = 'patologia_por_colonia';
                 $query->explicacion = "Casos de {$patologiaEncontrada[0]} distribuidos por colonia" . ($query->mes ? " en {$query->mes}" : "") . " {$query->ano}";
@@ -265,7 +471,7 @@ class SemanticQueryInterpreter
                 return $query;
             }
 
-            // 5. Si pide dengue sin especificar por mes ni médico
+            // 7. Si pide dengue sin especificar por mes ni médico
             if (str_contains($patologiaEncontrada[0], 'DENGUE')) {
                 $query->intencion = 'dengue_desglose_clinico';
                 $query->explicacion = "Desglose clínico de Dengue (DSSA, DCSA, DG)";
@@ -280,15 +486,60 @@ class SemanticQueryInterpreter
             return $query;
         }
 
-        // C. Solicitud de Excel del tema anterior ("dame eso en una tabla de excel", "descargar en excel")
-        if (preg_match('/(?:dame\s+(?:eso|esto)\s+en\s+(?:una\s+)?tabla\s+de\s+excel|tabla\s+(?:de\s+)?excel|descargar\s+en\s+excel|exportar\s+a\s+excel|en\s+excel)/iu', $clean)) {
+        // C. Solicitud de Gráficos del tema anterior ("mostrar gráficos", "ver gráficos", "en gráfica", "gráficos")
+        if (preg_match('/(?:mostrar\s+gr[aá]ficos?|ver\s+gr[aá]ficos?|en\s+gr[aá]fica|en\s+gr[aá]ficos?|^gr[aá]ficos?$|hazme\s+un\s+gr[aá]fico)/iu', $clean)) {
+            $query->es_continuacion_hilo = true;
+            $query->formato = 'grafico';
+            $query->solicita_grafico = true;
+            $query->patologia = $prevPathology;
+            $query->codigo_cie10 = $prevCie;
+            $query->mes = $prevMonth;
+            $query->ano = $prevYear;
+            $query->intencion = $prevTopic ?: ($prevPathology ? 'patologia_por_mes' : 'atenciones_por_mes');
+            $query->explicacion = "Visualización gráfica de la consulta previa";
+            $query->confianza = 1.0;
+            return $query;
+        }
+
+        // C.2 Solicitud de Excel del tema anterior ("dame eso en una tabla de excel", "descargar en excel")
+        if (preg_match('/(?:dame\s+(?:eso|esto)\s+en\s+(?:una\s+)?tabla\s+de\s+excel|tabla\s+(?:de\s+)?excel|descargar\s+en\s+excel|exportar\s+a\s+excel|en\s+excel|descargar)/iu', $clean)) {
             $query->es_continuacion_hilo = true;
             $query->formato = 'excel';
+            $query->solicita_excel = true;
             $query->patologia = $prevPathology;
+            $query->codigo_cie10 = $prevCie;
             $query->mes = $prevMonth;
             $query->ano = $prevYear;
             $query->intencion = $prevTopic ?: ($prevPathology ? 'patologia_por_mes' : 'atenciones_por_mes');
             $query->explicacion = "Exportación a Excel de la consulta previa";
+            $query->confianza = 1.0;
+            return $query;
+        }
+
+        // D. Detección de Total General de Atenciones por Mes o Rango de Meses (ej: "QUIERO LAS ATENCIONES DE ENERO A JUNIO 2026 EN UNA TABLA", "atenciones por mes del 2026", "atenciones de julio 2026")
+        if (preg_match('/(?:atenciones|consultas|pacientes\s+atendidos|total\s+de\s+atenciones)/iu', $clean) ||
+            (!empty($query->meses) || !empty($query->mes))) {
+            
+            if (preg_match('/\b(202[0-9])\b/', $clean, $ym)) {
+                $query->ano = (int)$ym[1];
+            } else {
+                $query->ano = $prevYear ?: (int)date('Y');
+            }
+
+            $tieneRangoMeses = !empty($query->meses) && count($query->meses) > 1;
+            $esTodoElAno = (bool)preg_match('/\b(?:todo\s+el\s+a[ñn]o|anual(?:es)?|a[ñn]o\s+completo|todos\s+los\s+meses|por\s+cada\s+mes\s+del\s+a[ñn]o)\b/iu', $clean);
+
+            if ($tieneRangoMeses || $esPorMes || $esTodoElAno || empty($query->mes)) {
+                $query->intencion = 'atenciones_por_mes';
+                if ($esTodoElAno) {
+                    $query->mes = null;
+                }
+                $query->explicacion = "Total general de atenciones médicas" . ($tieneRangoMeses ? " en el rango de meses solicitado" : ($esTodoElAno ? " de todo el año" : " por mes")) . " en el año {$query->ano}";
+            } else {
+                $query->intencion = 'atenciones_en_mes';
+                $query->explicacion = "Total de atenciones médicas en {$query->mes} {$query->ano}";
+            }
+
             $query->confianza = 1.0;
             return $query;
         }

@@ -156,30 +156,43 @@
             padding: 0 0.75rem !important;
         }
     }
-    /* Tabla ultra compacta y responsiva */
+    /* Tabla ultra compacta, responsiva y al 100% de ancho */
     .pacientes-compact-table {
-        font-size: 0.67rem !important;
+        width: 100% !important;
+        min-width: 100% !important;
+        font-size: 0.73rem !important;
         border-collapse: separate !important;
         border-spacing: 0 !important;
+        table-layout: auto !important;
     }
     .pacientes-compact-table th {
-        padding: 3px 5px !important;
-        font-size: 0.68rem !important;
+        padding: 5px 8px !important;
+        font-size: 0.72rem !important;
         font-weight: 700 !important;
         color: var(--text-muted) !important;
         border-right: 1px solid var(--border-color) !important;
         white-space: nowrap !important;
+        letter-spacing: 0.02em;
+    }
+    .pacientes-compact-table th:last-child {
+        border-right: none !important;
     }
     .pacientes-compact-table td {
-        padding: 2px 5px !important;
-        font-size: 0.67rem !important;
+        padding: 4px 8px !important;
+        font-size: 0.73rem !important;
         border-right: 1px solid var(--border-color) !important;
         white-space: nowrap !important;
         vertical-align: middle !important;
     }
+    .pacientes-compact-table td:last-child {
+        border-right: none !important;
+    }
+    .pacientes-compact-table tr:hover td {
+        background-color: var(--bg-hover, rgba(77, 124, 254, 0.05)) !important;
+    }
     .pacientes-compact-table .table-text-truncate {
         display: inline-block;
-        max-width: 220px;
+        max-width: 320px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -187,26 +200,26 @@
     }
     .pacientes-compact-table .table-text-truncate-sm {
         display: inline-block;
-        max-width: 140px;
+        max-width: 200px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
         vertical-align: middle;
     }
     .pacientes-compact-table .tel-direct-input {
-        width: 80px;
-        height: 22px;
-        font-size: 0.67rem;
-        padding: 0 3px;
+        width: 95px;
+        height: 24px;
+        font-size: 0.72rem;
+        padding: 0 4px;
     }
     .pacientes-compact-table .btn-action-cell {
-        width: 21px;
-        height: 21px;
+        width: 24px;
+        height: 24px;
         border-radius: var(--radius-sm, 4px);
         padding: 0;
     }
     .pacientes-compact-table .btn-action-cell i {
-        font-size: 0.68rem;
+        font-size: 0.75rem;
     }
 
     /* En pantallas medianas y laptops (<= 1366px): compactar TODO */
@@ -471,7 +484,7 @@
     </div>
 
     <!-- Contenedor principal de la tabla adaptativo -->
-    <div id="pacientes-table-container" class="flex-grow-1 position-relative d-flex flex-column overflow-hidden" style="min-height: 400px;">
+    <div id="pacientes-table-container" class="flex-grow-1 position-relative d-flex flex-column overflow-hidden w-100" style="min-height: 400px; width: 100%;">
         @include('pacientes.partials.table')
     </div>
 </div>
@@ -583,10 +596,123 @@
     }
     function ocultarStatus() { $('#status-message').addClass('d-none'); }
 
+    // ── Estado de Scroll Infinito Dinámico (100 en 100) ────────────────
+    let currentPage = 1;
+    let hasMorePages = true;
+    let isLoadingMore = false;
+    let infiniteObserver = null;
+
+    function initInfiniteScroll() {
+        const $root = $('#pacientes-table-root');
+        if ($root.length) {
+            currentPage = parseInt($root.data('current-page')) || 1;
+            hasMorePages = $root.data('has-more') == '1';
+            isLoadingMore = false;
+        }
+
+        const scrollContainer = document.getElementById('pacientes-scroll-container');
+        const sentinel = document.getElementById('infinite-scroll-sentinel');
+
+        if (infiniteObserver) {
+            infiniteObserver.disconnect();
+            infiniteObserver = null;
+        }
+
+        // 1. IntersectionObserver anticipado (rootMargin 500px) para carga ultra fluida
+        if ('IntersectionObserver' in window && scrollContainer && sentinel) {
+            infiniteObserver = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (entry.isIntersecting && !isLoadingMore && hasMorePages) {
+                        cargarSiguientesPacientes();
+                    }
+                });
+            }, {
+                root: scrollContainer,
+                rootMargin: '500px 0px 0px 0px',
+                threshold: 0.01
+            });
+            infiniteObserver.observe(sentinel);
+        }
+
+        // 2. Fallback de Scroll Event con umbral amplio (600px antes del fondo)
+        const $scrollContainer = $(scrollContainer);
+        $scrollContainer.off('scroll.infinite').on('scroll.infinite', function () {
+            if (isLoadingMore || !hasMorePages) return;
+
+            const scrollTop = $(this).scrollTop();
+            const innerHeight = $(this).innerHeight();
+            const scrollHeight = $(this)[0].scrollHeight;
+
+            if (scrollTop + innerHeight >= scrollHeight - 600) {
+                cargarSiguientesPacientes();
+            }
+        });
+
+        $('#btn-scroll-top').off('click').on('click', function () {
+            $('#pacientes-scroll-container').animate({ scrollTop: 0 }, 250);
+        });
+    }
+
+    function cargarSiguientesPacientes() {
+        if (isLoadingMore || !hasMorePages) return;
+
+        isLoadingMore = true;
+        $('#infinite-scroll-loader').removeClass('d-none');
+        $('#badge-scroll-status').html('<i class="spinner-border spinner-border-sm me-1" style="width:0.65rem;height:0.65rem;border-width:1.5px;"></i> Cargando siguientes 100...');
+
+        const s = $('#input-search-pacientes').val() || '';
+        const nextPage = currentPage + 1;
+
+        $.ajax({
+            url: PACIENTES_INDEX_URL,
+            type: 'GET',
+            data: {
+                search: s,
+                page: nextPage,
+                per_page: 100,
+                append: 1
+            },
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            success: function (res) {
+                if (res && res.success) {
+                    if (res.html && res.html.trim().length > 0) {
+                        $('#pacientes-tbody').append(res.html);
+                        bindDirectTelInputs();
+                        bindResyncRowButtons();
+                        bindRecalcEdadButtons();
+                        bindGuardarFilaButtons();
+                    }
+
+                    currentPage = res.current_page;
+                    hasMorePages = res.has_more;
+
+                    $('#lbl-cargados').text(Number(res.count_loaded).toLocaleString());
+                    $('#lbl-total').text(Number(res.total).toLocaleString());
+
+                    if (!hasMorePages) {
+                        $('#infinite-scroll-end').removeClass('d-none');
+                        $('#badge-scroll-status').html('<i class="bi bi-check2-all me-1"></i> Lista completa cargada');
+                    } else {
+                        $('#infinite-scroll-end').addClass('d-none');
+                        $('#badge-scroll-status').html('<i class="bi bi-arrow-down-up me-1"></i> Desplazamiento dinámico (100 en 100)');
+                    }
+                }
+            },
+            error: function (xhr) {
+                console.error("Error al cargar más pacientes:", xhr);
+                $('#badge-scroll-status').html('<i class="bi bi-exclamation-triangle me-1"></i> Error de carga');
+            },
+            complete: function () {
+                isLoadingMore = false;
+                $('#infinite-scroll-loader').addClass('d-none');
+            }
+        });
+    }
+
     function recargarTabla(appendSearch = true) {
         const $container = $('#pacientes-table-container');
         $container.css('opacity', '0.5').css('pointer-events', 'none');
-        const data = {};
+        const data = { per_page: 100 };
         if (appendSearch) {
             const s = $('#input-search-pacientes').val();
             if (s) data.search = s;
@@ -602,6 +728,7 @@
                 bindResyncRowButtons();
                 bindRecalcEdadButtons();
                 bindGuardarFilaButtons();
+                initInfiniteScroll();
             },
             error: function () {
                 $container.css('opacity', '1').css('pointer-events', 'auto');
@@ -621,6 +748,9 @@
     }
 
     $(document).ready(function () {
+        // ── Inicializar Scroll Infinito ─────────────────────────────────
+        initInfiniteScroll();
+
         // ── Búsqueda en tiempo real ─────────────────────────────────────
         let searchTimeout = null;
         $('#input-search-pacientes').on('input', function () {
@@ -631,7 +761,7 @@
                 $.ajax({
                     url: PACIENTES_INDEX_URL,
                     type: 'GET',
-                    data: { search: val },
+                    data: { search: val, per_page: 100 },
                     headers: { 'X-Requested-With': 'XMLHttpRequest' },
                     success: function (html) {
                         $('#pacientes-table-container').html(html).css('opacity', '1').css('pointer-events', 'auto');
@@ -639,6 +769,7 @@
                         bindResyncRowButtons();
                         bindRecalcEdadButtons();
                         bindGuardarFilaButtons();
+                        initInfiniteScroll();
                     },
                     error: function () {
                         $('#pacientes-table-container').css('opacity', '1').css('pointer-events', 'auto');
@@ -1058,7 +1189,7 @@
 
             btn.addEventListener('click', function (e) {
                 const id = btn.dataset.id;
-                const url = btn.dataset.url;
+                const url = btn.dataset.url || ("{{ route('pacientes.resync', ['id' => '__ID__']) }}".replace('__ID__', id));
                 const icono = btn.querySelector('i');
                 const resyncDirecto = e.shiftKey;
 
@@ -1121,7 +1252,8 @@
             btn.dataset.recalcBound = '1';
 
             btn.addEventListener('click', function () {
-                const url = btn.dataset.url;
+                const id = btn.dataset.id;
+                const url = btn.dataset.url || ("{{ route('pacientes.recalcular_edad', ['id' => '__ID__']) }}".replace('__ID__', id));
                 const row = btn.closest('tr');
                 const cells = row ? row.querySelectorAll('td') : [];
                 const icono = btn.querySelector('i');

@@ -67,10 +67,20 @@ class AiV2Controller extends Controller
             $result = $this->orchestrator->ask($prompt, $conversationId, $preferred);
             return response()->json($result);
         } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('AI V2 Chat Error: ' . $e->getMessage(), [
+                'prompt' => $prompt,
+                'file' => $e->getFile() . ':' . $e->getLine(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
             return response()->json([
                 'success' => false,
+                'content' => "⚠️ **Atención:** Ocurrió un inconveniente al procesar la consulta:\n\n> *{$e->getMessage()}*\n\nPuedes intentar reformular tu consulta o verificar los parámetros clínicos ingresados.",
                 'error' => $e->getMessage(),
-            ], 500);
+                'provider' => 'Fallback Handler',
+                'model' => 'Assistant Safe Recovery',
+                'latency_ms' => 0,
+            ], 200);
         }
     }
 
@@ -128,6 +138,36 @@ class AiV2Controller extends Controller
             'success' => true,
             'message' => 'Tarea enviada a la cola de Laravel en segundo plano.',
             'queue' => 'default',
+        ]);
+    }
+
+    /**
+     * Guardar regla de entrenamiento semántico
+     */
+    public function saveTrainingRule(Request $request, \App\Assistant\Services\SemanticTrainingService $trainingService): JsonResponse
+    {
+        $request->validate([
+            'prompt' => 'required|string|max:500',
+            'semantic_query' => 'required|array',
+        ]);
+
+        $prompt = $request->input('prompt');
+        $semanticQuery = $request->input('semantic_query');
+
+        $result = $trainingService->saveRule($prompt, $semanticQuery);
+
+        return response()->json($result);
+    }
+
+    /**
+     * Obtener catálogos para el Estudio de Entrenamiento
+     */
+    public function getTrainingCatalogs(\App\Assistant\Services\SemanticTrainingService $trainingService): JsonResponse
+    {
+        $catalogs = $trainingService->getCatalogs();
+        return response()->json([
+            'success' => true,
+            'catalogs' => $catalogs
         ]);
     }
 }

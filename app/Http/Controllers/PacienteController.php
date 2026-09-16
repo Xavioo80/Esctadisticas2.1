@@ -384,9 +384,11 @@ class PacienteController extends Controller
 
     public function index(Request $request)
     {
-        Paciente::ensureTableExists();
-
         $search = trim($request->input('search', ''));
+        $perPage = (int)$request->input('per_page', 100);
+        if ($perPage < 10 || $perPage > 200) {
+            $perPage = 100;
+        }
 
         $query = Paciente::query();
 
@@ -404,14 +406,29 @@ class PacienteController extends Controller
             });
         }
 
-        $totalPacientes = Paciente::count();
-        $pacientes = $query->orderBy('pacientes.id', 'desc')->paginate(50)->appends(['search' => $search]);
-
-        if ($request->ajax()) {
-            return view('pacientes.partials.table', compact('pacientes', 'totalPacientes', 'search'));
+        if ($request->ajax() && $request->input('append') == '1') {
+            $pacientes = $query->orderBy('pacientes.id', 'desc')->paginate($perPage);
+            $htmlRows = view('pacientes.partials.rows', compact('pacientes'))->render();
+            return response()->json([
+                'success'      => true,
+                'html'         => $htmlRows,
+                'current_page' => $pacientes->currentPage(),
+                'has_more'     => $pacientes->hasMorePages(),
+                'next_page'    => $pacientes->currentPage() + 1,
+                'count_loaded' => $pacientes->lastItem() ?? 0,
+                'total'        => $pacientes->total(),
+            ]);
         }
 
-        return view('pacientes.index', compact('pacientes', 'totalPacientes', 'search'));
+        $totalPacientes = Paciente::count();
+        $totalFiltrados = !empty($search) ? $query->count() : $totalPacientes;
+        $pacientes = $query->orderBy('pacientes.id', 'desc')->paginate($perPage)->appends(['search' => $search]);
+
+        if ($request->ajax()) {
+            return view('pacientes.partials.table', compact('pacientes', 'totalPacientes', 'totalFiltrados', 'search'));
+        }
+
+        return view('pacientes.index', compact('pacientes', 'totalPacientes', 'totalFiltrados', 'search'));
     }
 
     /**
