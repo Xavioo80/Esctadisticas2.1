@@ -128,6 +128,13 @@ class SemanticQueryInterpreter
                     $prevMonth = strtoupper($mNom);
                 }
             }
+
+            if (preg_match('/\b(?:dr\.?|dra\.?|doctora?|m[eé]dico)\s+([a-záéíóúñ\s]+)/iu', $c, $mMed)) {
+                $rawMed = trim(preg_split('/(?:\s+en\s+|\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)|[,\.\|])/iu', $mMed[1])[0] ?? '');
+                if (mb_strlen($rawMed) >= 3) {
+                    $prevDoctor = $rawMed;
+                }
+            }
         }
 
         // A.0 Detección de Continuación con Rango de Meses ("de enero a mayo", "enero hasta mayo", "desde enero a mayo", "entre enero y mayo")
@@ -184,6 +191,43 @@ class SemanticQueryInterpreter
                     $query->confianza = 0.95;
                     return $query;
                 }
+            }
+        }
+
+        // A.0.1 Detección de Continuación Todo el Año ("todo el año", "ver atenciones de todo el año", "anual", "de todo el año")
+        $esTodoElAno = (bool)preg_match('/\b(?:(?:ver\s+)?(?:atenciones|consultas|casos|rendimiento|informes?)?\s*(?:de\s+|en\s+|para\s+)?(?:todo\s+el\s+a[ñn]o|a[ñn]o\s+completo|todos\s+los\s+meses|por\s+cada\s+mes\s+del\s+a[ñn]o|durante\s+el\s+a[ñn]o|a\s+lo\s+largo\s+del\s+a[ñn]o)|todo\s+el\s+a[ñn]o|a[ñn]o\s+completo|anual(?:es)?|todos\s+los\s+meses|por\s+cada\s+mes\s+del\s+a[ñn]o)\b/iu', $clean);
+        if ($esTodoElAno) {
+            $query->es_continuacion_hilo = true;
+            $query->meses = array_values($mesesCanonicos);
+            $query->mes = null;
+            $query->ano = $prevYear ?: (int)date('Y');
+            if ($prevDoctor) {
+                $query->medico = $prevDoctor;
+            }
+
+            if ($prevPathology === 'DENGUE') {
+                $query->intencion = 'dengue_desglose_clinico';
+                $query->patologia = 'DENGUE';
+                $query->explicacion = "Desglose clínico de dengue de todo el año {$query->ano}";
+                $query->confianza = 1.0;
+                return $query;
+            } elseif ($prevPathology) {
+                $query->intencion = 'patologia_por_mes';
+                $query->patologia = $prevPathology;
+                $query->codigo_cie10 = $prevCie;
+                $query->explicacion = "Casos de {$prevPathology} de todo el año {$query->ano}";
+                $query->confianza = 1.0;
+                return $query;
+            } elseif ($prevTopic === 'rendimientos') {
+                $query->intencion = 'informe_rendimiento_medico';
+                $query->explicacion = "Rendimiento médico de todo el año {$query->ano}";
+                $query->confianza = 1.0;
+                return $query;
+            } else {
+                $query->intencion = 'atenciones_por_mes';
+                $query->explicacion = "Total de atenciones médicas de todo el año {$query->ano}" . (!empty($query->medico) ? " para {$query->medico}" : "");
+                $query->confianza = 1.0;
+                return $query;
             }
         }
 
@@ -483,10 +527,14 @@ class SemanticQueryInterpreter
             }
 
             $tieneRangoMeses = !empty($query->meses) && count($query->meses) > 1;
+            $esTodoElAno = (bool)preg_match('/\b(?:todo\s+el\s+a[ñn]o|anual(?:es)?|a[ñn]o\s+completo|todos\s+los\s+meses|por\s+cada\s+mes\s+del\s+a[ñn]o)\b/iu', $clean);
 
-            if ($tieneRangoMeses || $esPorMes || empty($query->mes)) {
+            if ($tieneRangoMeses || $esPorMes || $esTodoElAno || empty($query->mes)) {
                 $query->intencion = 'atenciones_por_mes';
-                $query->explicacion = "Total general de atenciones médicas" . ($tieneRangoMeses ? " en el rango de meses solicitado" : " por mes") . " en el año {$query->ano}";
+                if ($esTodoElAno) {
+                    $query->mes = null;
+                }
+                $query->explicacion = "Total general de atenciones médicas" . ($tieneRangoMeses ? " en el rango de meses solicitado" : ($esTodoElAno ? " de todo el año" : " por mes")) . " en el año {$query->ano}";
             } else {
                 $query->intencion = 'atenciones_en_mes';
                 $query->explicacion = "Total de atenciones médicas en {$query->mes} {$query->ano}";

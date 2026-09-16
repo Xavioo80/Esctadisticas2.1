@@ -67,7 +67,12 @@ class ContextResolver
             }
 
             // Heredar entidades que no entren en conflicto con el mensaje actual
+            $tieneTodoElAno = $finalEntities->has('todo_el_ano') || $finalEntities->has('periodo_anual') || (bool)($finalEntities->get('meses')?->metadata['es_todo_el_ano'] ?? false);
             foreach ($context->activeEntities->all() as $type => $entity) {
+                if ($tieneTodoElAno && in_array($type, ['mes', 'rango_meses'])) {
+                    // Si el usuario pidió explícitamente "todo el año" o "anual", NO heredar un mes específico previo
+                    continue;
+                }
                 if (!$finalEntities->has($type)) {
                     $finalEntities->add($entity);
                     $contextUsed = true;

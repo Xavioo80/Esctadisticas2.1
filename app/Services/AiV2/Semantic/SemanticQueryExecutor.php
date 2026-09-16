@@ -1530,8 +1530,9 @@ class SemanticQueryExecutor
             $md .= "[EXCEL_DOWNLOAD|{$excelUrl}|atenciones{$fileNom}_{$mes}_{$ano}.xlsx]\n\n";
         }
 
-        $sugExc = !$esExcel ? "Descargar registros en Excel" : "Atenciones de {$mesNombre} por día";
-        $md .= "[SUGGESTIONS: Rendimiento de " . (!empty($medico) ? $medico : "médicos") . " en {$mesNombre} | Ver atenciones de todo el año | {$sugExc}]";
+        $sugTodo = !empty($medico) ? "Ver atenciones de todo el año" : "Ver atenciones de todo el año";
+        $sugExc = !$esExcel ? "Descargar registros en Excel" : "Top 10 causas de morbilidad";
+        $md .= "[SUGGESTIONS: Rendimiento de " . (!empty($medico) ? $medico : "médicos") . " en {$mesNombre} | {$sugTodo} | {$sugExc}]";
 
         return [
             'success' => true,

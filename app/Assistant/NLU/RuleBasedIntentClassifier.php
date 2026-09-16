@@ -69,8 +69,9 @@ class RuleBasedIntentClassifier implements IntentClassifierInterface
 
         // 8. Atenciones y Consultas Médicas Generales
         if (preg_match('/(?:atenciones|consultas\s+m[eé]dicas|pacientes\s+atendidos|total\s+de\s+consultas)/iu', $clean) ||
-            preg_match('/^(?:quiero\s+(?:las\s+)?)?atenciones(?:\s+por\s+mes)?(?:\s+(?:del?\s+)?(202[0-9]))?[\s\.,?!]*$/iu', $clean)) {
-            return new IntentResult(IntentType::CONSULTAR_ATENCIONES, 0.92, 'Consulta de volumen general de atenciones médicas', 'RuleBased');
+            preg_match('/^(?:quiero\s+(?:las\s+)?)?atenciones(?:\s+por\s+mes)?(?:\s+(?:del?\s+)?(202[0-9]))?[\s\.,?!]*$/iu', $clean) ||
+            preg_match('/^(?:ver\s+)?(?:atenciones|consultas)(?:\s+de)?\s+(?:todo\s+el\s+a[ñn]o|a[ñn]o\s+completo|anual(?:es)?)/iu', $clean)) {
+            return new IntentResult(IntentType::CONSULTAR_ATENCIONES, 0.95, 'Consulta de volumen general de atenciones médicas', 'RuleBased');
         }
 
         // 9. Búsqueda de Pacientes
@@ -79,14 +80,15 @@ class RuleBasedIntentClassifier implements IntentClassifierInterface
         }
 
         // 10. Continuación de hilo conversacional (modificador de formato, desglose, anáforas o tiempo relativo)
-        // Ejemplo: "mostrarlos en tabla", "en tabla", "en gráfica", "por médico", "¿y en abril?"
+        // Ejemplo: "mostrarlos en tabla", "en tabla", "en gráfica", "por médico", "¿y en abril?", "todo el año"
         $esFormatoTabla = preg_match('/(?:(?:mostrarl[oa]s?|verl[oa]s?|ponl[oa]s?|p[aá]sal[oa]s?|d[aá]mel[oa]s?|cambial[oa]s?\s+a|en)\s+tabla|tabla\s+(?:resumen|agrupada)|en\s+resumen|^tabla$)/iu', $clean);
         $esFormatoAt1 = preg_match('/(?:individual(?:es)?|detalle|registros\s+individuales|lista\s+individual|informes?\s*at-?1|tabla\s+at-?1)/iu', $clean);
         $esFormatoGrafico = preg_match('/(?:(?:mostrar(?:los)?|ver(?:los)?|hacer|en|generar|sacar|dame|presentar)\s+)?gr[aá]fic[ao]s?(?:\s+estad[ií]stic[ao]s?)?|^gr[aá]fic[ao]s?$/iu', $clean);
         $esAnaforaSeguimiento = preg_match('/^(?:mostrarl[oa]s?|verl[oa]s?|ponl[oa]s?|d[aá]mel[oa]s?|de\s+(?:es[oa]s?|ell[oa]s)|(?:ahora\s+)?(?:por|seg[uú]n)\s+(?:m[eé]dicos?|edades?|grupos?\s+de\s+edad|sexos?|colonias?))/iu', $clean);
         $mesesPattern = '(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)';
         $rangoPattern = "(?:(?:(?:en\s+el\s+)?(?:periodo|rango)(?:\s+de\s+meses|\s+de)?|desde|del?|de|entre|meses\s+de)\s+)?(?:(?:el\s+|los\s+)?mes(?:es)?\s+de\s+)?{$mesesPattern}\s*(?:hasta|al?|a|y|-|\/)\s*(?:(?:el\s+|los\s+)?mes(?:es)?\s+de\s+)?{$mesesPattern}";
-        $esModificadorTemporal = preg_match('/^[¿¡]?(?:ahora\s+(?:en|para)|y\s+(?:en|para)|en|para|qu[eé]\s+tal\s+(?:en|para)|y|pero\s+en|solo\s+(?:el\s+)?(?:mes\s+de\s+)?|[uú]nicamente\s+(?:el\s+)?(?:mes\s+de\s+)?|del\s+mes\s+de\s+)?\s*(?:' . $rangoPattern . '|' . $mesesPattern . '|semana\s*\d+|se\s*\d+)(?:\s+(?:del?\s+)?202[0-9])?[\s\.,?!¿¡]*$/iu', $clean);
+        $anualPattern = '(?:(?:de\s+|en\s+|para\s+)?(?:todo\s+el\s+a[ñn]o|a[ñn]o\s+completo|anual(?:es)?|todos\s+los\s+meses|por\s+cada\s+mes\s+del\s+a[ñn]o))';
+        $esModificadorTemporal = preg_match('/^[¿¡]?(?:ahora\s+(?:en|para)|y\s+(?:en|para)|en|para|qu[eé]\s+tal\s+(?:en|para)|y|pero\s+en|solo\s+(?:el\s+)?(?:mes\s+de\s+)?|[uú]nicamente\s+(?:el\s+)?(?:mes\s+de\s+)?|del\s+mes\s+de\s+)?\s*(?:' . $rangoPattern . '|' . $mesesPattern . '|' . $anualPattern . '|semana\s*\d+|se\s*\d+)(?:\s+(?:del?\s+)?202[0-9])?[\s\.,?!¿¡]*$/iu', $clean);
 
         if ($context && $context->previousIntent) {
             if ($esFormatoTabla) {

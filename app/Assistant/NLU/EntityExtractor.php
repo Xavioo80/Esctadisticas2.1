@@ -184,7 +184,14 @@ class EntityExtractor implements EntityExtractorInterface
         $esRangoMeses = false;
         $rangoTexto = null;
 
-        if (preg_match($rangoPattern, $clean, $mRange)) {
+        $esTodoElAno = (bool)preg_match('/\b(?:(?:ver\s+)?(?:atenciones|consultas|casos|rendimiento|informes?)?\s*(?:de\s+|en\s+|para\s+)?(?:todo\s+el\s+a[ñn]o|a[ñn]o\s+completo|todos\s+los\s+meses|por\s+cada\s+mes\s+del\s+a[ñn]o|durante\s+el\s+a[ñn]o|a\s+lo\s+largo\s+del\s+a[ñn]o)|todo\s+el\s+a[ñn]o|a[ñn]o\s+completo|anual(?:es)?|todos\s+los\s+meses|por\s+cada\s+mes\s+del\s+a[ñn]o)\b/iu', $clean);
+
+        if ($esTodoElAno) {
+            $matchedMeses = array_values($mesesCanonicos);
+            $matchedMesesNums = array_keys($mesesCanonicos);
+            $esRangoMeses = true;
+            $rangoTexto = "Todo el Año";
+        } elseif (preg_match($rangoPattern, $clean, $mRange)) {
             $m1Nom = strtolower(trim($mRange[1]));
             $m2Nom = strtolower(trim($mRange[2]));
             if (isset($mesesAliases[$m1Nom], $mesesAliases[$m2Nom])) {
@@ -212,7 +219,7 @@ class EntityExtractor implements EntityExtractorInterface
             }
         }
 
-        // Si no fue rango, detectar meses individuales mencionados
+        // Si no fue rango ni todo el año, detectar meses individuales mencionados
         if (empty($matchedMeses)) {
             foreach ($mesesAliases as $mNom => $mNum) {
                 if ($mNom === 'setiembre') continue; // evitar duplicar
@@ -224,25 +231,36 @@ class EntityExtractor implements EntityExtractorInterface
         }
 
         if (!empty($matchedMeses)) {
-            $entities->set('mes', $matchedMeses[0], implode(', ', $matchedMeses), 1.0, [
-                'numero_mes' => $matchedMesesNums[0],
-                'meses' => $matchedMeses,
-                'numeros_meses' => $matchedMesesNums,
-                'es_rango' => $esRangoMeses,
-                'rango_texto' => $rangoTexto
-            ]);
-            $entities->set('meses', $matchedMeses, null, 1.0, [
-                'numeros' => $matchedMesesNums,
-                'es_rango' => $esRangoMeses,
-                'rango_texto' => $rangoTexto
-            ]);
-            if ($esRangoMeses) {
-                $entities->set('rango_meses', [
-                    'inicio' => $matchedMeses[0],
-                    'fin' => end($matchedMeses),
+            if ($esTodoElAno) {
+                $entities->set('todo_el_ano', true, 'Todo el Año', 1.0);
+                $entities->set('periodo_anual', true, 'Anual', 1.0);
+                $entities->set('meses', $matchedMeses, 'Todo el Año', 1.0, [
+                    'numeros' => $matchedMesesNums,
+                    'es_rango' => true,
+                    'es_todo_el_ano' => true,
+                    'rango_texto' => 'Todo el Año'
+                ]);
+            } else {
+                $entities->set('mes', $matchedMeses[0], implode(', ', $matchedMeses), 1.0, [
+                    'numero_mes' => $matchedMesesNums[0],
                     'meses' => $matchedMeses,
-                    'texto' => $rangoTexto
-                ], $rangoTexto, 1.0);
+                    'numeros_meses' => $matchedMesesNums,
+                    'es_rango' => $esRangoMeses,
+                    'rango_texto' => $rangoTexto
+                ]);
+                $entities->set('meses', $matchedMeses, null, 1.0, [
+                    'numeros' => $matchedMesesNums,
+                    'es_rango' => $esRangoMeses,
+                    'rango_texto' => $rangoTexto
+                ]);
+                if ($esRangoMeses) {
+                    $entities->set('rango_meses', [
+                        'inicio' => $matchedMeses[0],
+                        'fin' => end($matchedMeses),
+                        'meses' => $matchedMeses,
+                        'texto' => $rangoTexto
+                    ], $rangoTexto, 1.0);
+                }
             }
         }
 
