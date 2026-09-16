@@ -49,7 +49,7 @@
         }
 
         .btn-ctrl {
-            font-size: 0.82rem;
+            font-size: 0.80rem;
             font-weight: 700;
             padding: 6px 14px;
             border-radius: 6px;
@@ -80,7 +80,7 @@
 
         .info-pill-print {
             color: #93c5fd;
-            font-size: 0.74rem;
+            font-size: 0.72rem;
             font-weight: 600;
             display: flex;
             align-items: center;
@@ -100,9 +100,9 @@
 
         .print-page {
             width: 8.5in;
-            min-height: 13.6in;
+            min-height: 13.5in;
             background: #ffffff;
-            padding: 3.5mm 4.5mm 3mm 4.5mm;
+            padding: 3mm 4mm 3mm 4mm;
             box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
             display: flex;
             flex-direction: column;
@@ -131,18 +131,18 @@
         /* ─── Encabezado Institucional ─── */
         .header-grid {
             display: grid;
-            grid-template-columns: 85px 1fr 85px;
+            grid-template-columns: 80px 1fr 80px;
             align-items: center;
-            margin-bottom: 3px;
+            margin-bottom: 2px;
         }
 
         .header-title-box {
             text-align: center;
-            line-height: 1.18;
+            line-height: 1.15;
         }
 
         .header-title-box .inst-1 {
-            font-size: 0.86rem;
+            font-size: 0.78rem;
             font-weight: 800;
             color: #0f172a;
             letter-spacing: 0.3px;
@@ -150,21 +150,21 @@
         }
 
         .header-title-box .inst-2 {
-            font-size: 0.78rem;
+            font-size: 0.70rem;
             font-weight: 700;
             color: #334155;
             text-transform: uppercase;
         }
 
         .header-title-box .inst-3 {
-            font-size: 0.70rem;
+            font-size: 0.62rem;
             font-weight: 600;
             color: #64748b;
             text-transform: uppercase;
         }
 
         .header-title-box .inst-report {
-            font-size: 1.00rem;
+            font-size: 0.88rem;
             font-weight: 900;
             color: #1e3a8a;
             letter-spacing: 0.4px;
@@ -176,12 +176,12 @@
             display: grid;
             grid-template-columns: 2fr 1.1fr 1fr 0.8fr;
             background-color: #f1f5f9;
-            border: 1.2px solid #000000;
-            padding: 3px 8px;
-            font-size: 0.78rem;
+            border: 1px solid #000000;
+            padding: 2px 6px;
+            font-size: 0.68rem;
             font-weight: 700;
-            margin-bottom: 3px;
-            line-height: 1.2;
+            margin-bottom: 2px;
+            line-height: 1.15;
         }
 
         .header-info-bar span.val {
@@ -193,10 +193,10 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            border-bottom: 1.5px solid #000000;
+            border-bottom: 1.2px solid #000000;
             padding-bottom: 2px;
-            margin-bottom: 3px;
-            font-size: 0.76rem;
+            margin-bottom: 2px;
+            font-size: 0.68rem;
             font-weight: 800;
             color: #0f172a;
         }
@@ -258,55 +258,78 @@
             color: #000000 !important;
         }
 
-        /* Página 1: 40 filas con fuentes más grandes y legibles */
+        /* Página 1 Thead */
         .table-page-1 thead th {
-            padding: 4.5px 2px !important;
-            font-size: 0.88rem !important;
-            line-height: 1.18 !important;
+            padding: 3px 2px !important;
+            font-size: 0.75rem !important;
+            line-height: 1.1 !important;
         }
-        .table-page-1 td {
-            padding: 3.8px 4px !important;
-            font-size: 0.89rem !important;
-            line-height: 1.30 !important;
+
+        /* Página 1 - Filas 1 a 23 (Grupos de edad y consultas generales - Reducidas) */
+        .table-page-1 tr.row-age-group td {
+            padding: 1.5px 3.5px !important;
+            font-size: 0.72rem !important;
+            line-height: 1.12 !important;
         }
-        .table-page-1 td.col-num {
-            font-size: 0.90rem !important;
+        .table-page-1 tr.row-age-group td.col-num {
+            font-size: 0.73rem !important;
             font-weight: 800 !important;
         }
-        .table-page-1 td.col-label {
-            font-size: 0.88rem !important;
+        .table-page-1 tr.row-age-group td.col-label {
+            font-size: 0.71rem !important;
             font-weight: 600 !important;
-            padding-left: 5px !important;
+            padding-left: 4px !important;
         }
-        .table-page-1 td.col-val,
-        .table-page-1 td.col-tot {
-            font-size: 0.91rem !important;
+        .table-page-1 tr.row-age-group td.col-val,
+        .table-page-1 tr.row-age-group td.col-tot {
+            font-size: 0.74rem !important;
             font-weight: 700 !important;
         }
 
-        /* Página 2: ~48 filas con fuentes aumentadas y balanceadas */
+        /* Página 1 - Filas 24 a 40 (Atenciones y controles de menores de 5 años - Destacadas) */
+        .table-page-1 tr.row-atenciones td {
+            padding: 2.4px 3.5px !important;
+            font-size: 0.80rem !important;
+            line-height: 1.20 !important;
+        }
+        .table-page-1 tr.row-atenciones td.col-num {
+            font-size: 0.81rem !important;
+            font-weight: 800 !important;
+        }
+        .table-page-1 tr.row-atenciones td.col-label {
+            font-size: 0.79rem !important;
+            font-weight: 600 !important;
+            padding-left: 5px !important;
+        }
+        .table-page-1 tr.row-atenciones td.col-val,
+        .table-page-1 tr.row-atenciones td.col-tot {
+            font-size: 0.82rem !important;
+            font-weight: 700 !important;
+        }
+
+        /* Página 2: ~48 filas + Firmas */
         .table-page-2 thead th {
-            padding: 2.8px 2px !important;
-            font-size: 0.74rem !important;
-            line-height: 1.1 !important;
+            padding: 2.2px 2px !important;
+            font-size: 0.68rem !important;
+            line-height: 1.08 !important;
         }
         .table-page-2 td {
-            padding: 2.4px 3.5px !important;
-            font-size: 0.76rem !important;
-            line-height: 1.18 !important;
+            padding: 1.6px 3px !important;
+            font-size: 0.69rem !important;
+            line-height: 1.12 !important;
         }
         .table-page-2 td.col-num {
-            font-size: 0.76rem !important;
+            font-size: 0.70rem !important;
             font-weight: 800 !important;
         }
         .table-page-2 td.col-label {
-            font-size: 0.74rem !important;
+            font-size: 0.68rem !important;
             font-weight: 600 !important;
             padding-left: 4px !important;
         }
         .table-page-2 td.col-val,
         .table-page-2 td.col-tot {
-            font-size: 0.77rem !important;
+            font-size: 0.71rem !important;
             font-weight: 700 !important;
         }
 
@@ -322,10 +345,10 @@
             background-color: #0f172a !important;
             color: #ffffff !important;
             font-weight: 900 !important;
-            font-size: 0.76rem !important;
+            font-size: 0.70rem !important;
             text-align: center !important;
             letter-spacing: 1.5px;
-            padding: 3px !important;
+            padding: 2.5px !important;
             border: 1px solid #000000 !important;
         }
 
@@ -338,21 +361,21 @@
             display: grid;
             grid-template-columns: 1fr 1fr 1fr;
             gap: 10px;
-            margin-top: 5px;
-            padding-top: 4px;
+            margin-top: 4px;
+            padding-top: 3px;
             border-top: 1.2px solid #000000;
         }
 
         .signature-box {
             text-align: center;
-            font-size: 0.68rem;
+            font-size: 0.62rem;
             color: #000000;
-            line-height: 1.2;
+            line-height: 1.18;
         }
 
         .signature-line {
             border-top: 1.1px solid #000000;
-            margin: 24px auto 3px auto;
+            margin: 18px auto 2px auto;
             width: 85%;
         }
 
@@ -360,13 +383,13 @@
             font-weight: 800;
             text-transform: uppercase;
             letter-spacing: 0.3px;
-            font-size: 0.70rem;
+            font-size: 0.64rem;
         }
 
         .signature-subtitle {
             font-weight: 600;
             color: #334155;
-            font-size: 0.62rem;
+            font-size: 0.56rem;
         }
 
         /* ─── Pie de Página de Hoja ─── */
@@ -375,7 +398,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 0.64rem;
+            font-size: 0.58rem;
             font-weight: 700;
             color: #475569;
             border-top: 0.8px solid #94a3b8;
@@ -477,7 +500,7 @@
                 <!-- Encabezado Institucional Hoja 1 -->
                 <div class="header-grid">
                     <div style="text-align: left;">
-                        <img src="{{ asset('img/logos/logo_sesal.png') }}" alt="SESAL" style="max-height: 42px; max-width: 85px; object-fit: contain;">
+                        <img src="{{ asset('img/logos/logo_sesal.png') }}" alt="SESAL" style="max-height: 38px; max-width: 80px; object-fit: contain;">
                     </div>
                     <div class="header-title-box">
                         <div class="inst-1">SECRETARÍA DE SALUD DE HONDURAS</div>
@@ -486,7 +509,7 @@
                         <div class="inst-report">INFORME MENSUAL DE ATENCIONES Y CONSULTAS (AT-2R N)</div>
                     </div>
                     <div style="text-align: right;">
-                        <img src="{{ asset('img/logos/logo_izquierdo.png') }}" alt="Logo" style="max-height: 42px; max-width: 85px; object-fit: contain;">
+                        <img src="{{ asset('img/logos/logo_izquierdo.png') }}" alt="Logo" style="max-height: 38px; max-width: 80px; object-fit: contain;">
                     </div>
                 </div>
 
@@ -504,7 +527,7 @@
                 <table class="table-at2rn table-page-1">
                     <colgroup>
                         <col style="width: 4%;">   <!-- N° -->
-                        <col style="width: 32%;">  <!-- CONCEPTO (Más compacto para provocar salto de línea vertical) -->
+                        <col style="width: 32%;">  <!-- CONCEPTO -->
                         <col style="width: 12.8%;"> <!-- AUXILIARES -->
                         <col style="width: 12.8%;"> <!-- NUTRI / PSICO -->
                         <col style="width: 12.8%;"> <!-- GENERAL -->
@@ -534,10 +557,13 @@
                                 </tr>
                             @else
                                 @php
+                                    $num = (int)($row['num'] ?? 0);
+                                    $isAtencionRow = ($num >= 24 && $num <= 40);
                                     $lbl = strtolower(trim($row['label']));
                                     $isTotRow = str_starts_with($lbl, 'total') || in_array($lbl, ['total pacientes atendidos', 'total de consultas', 'total de menores de 5 años atendidos']);
+                                    $rowClass = ($isTotRow ? 'row-total-print ' : '') . ($isAtencionRow ? 'row-atenciones' : 'row-age-group');
                                 @endphp
-                                <tr class="{{ $isTotRow ? 'row-total-print' : '' }}">
+                                <tr class="{{ $rowClass }}">
                                     <td class="col-num">{{ $row['num'] ?? '' }}</td>
                                     <td class="col-label">{{ $row['label'] }}</td>
                                     <td class="col-val">{{ number_format($row['cols'][1] ?? 0) }}</td>
