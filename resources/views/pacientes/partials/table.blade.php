@@ -32,6 +32,9 @@
             </tbody>
         </table>
 
+        <!-- Sentinel invisible para detección ultra rápida con IntersectionObserver -->
+        <div id="infinite-scroll-sentinel" style="height: 2px; width: 100%; pointer-events: none; opacity: 0;"></div>
+
         <!-- Loader dinámico al final del scroll -->
         <div id="infinite-scroll-loader" class="d-none py-2 text-center w-100" style="background: var(--bg-subtle); border-top: 1px dashed var(--border-color);">
             <span class="badge badge-subtle-primary px-3 py-1 font-weight-bold" style="font-size: 0.76rem;">

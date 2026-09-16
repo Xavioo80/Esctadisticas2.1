@@ -1,5 +1,4 @@
 @forelse($pacientes as $idx => $p)
-    @php $resyncUrl = route('pacientes.resync', $p->id); @endphp
     <tr data-paciente-id="{{ $p->id }}" style="border-bottom: 1px solid var(--border-color); height: 28px;">
         <td class="text-center font-monospace" style="color: var(--text-muted); font-size: 0.70rem;">
             {{ $pacientes->firstItem() + $idx }}
@@ -7,7 +6,7 @@
         <td class="font-monospace font-weight-bold" style="color: var(--color-primary);">
             {{ $p->dni ?: '-' }}
         </td>
-        <td class="text-center font-monospace" style="color: var(--text-primary); font-weight: 700;">
+        <td class="text-center font-monospace font-weight-bold" style="color: var(--text-primary);">
             {{ $p->expediente ?: '-' }}
         </td>
         <td>
@@ -29,25 +28,9 @@
             {{ $p->fecha_nacimiento ?: '-' }}
         </td>
         <td class="text-center">
-            @php
-                $edadCalculada = null;
-                if (!empty($p->fecha_nacimiento)) {
-                    try {
-                        $fechaNac = \Carbon\Carbon::createFromFormat('d/m/Y', $p->fecha_nacimiento);
-                        $edadCalculada = $fechaNac->age;
-                    } catch (\Exception $e) {
-                        try {
-                            $fechaNac = \Carbon\Carbon::parse($p->fecha_nacimiento);
-                            $edadCalculada = ($fechaNac->year > 1900 && $fechaNac->year <= now()->year)
-                                ? $fechaNac->age : null;
-                        } catch (\Exception $e2) {}
-                    }
-                }
-                $edadMostrar = $edadCalculada ?? $p->edad;
-            @endphp
-            @if($edadMostrar !== null && $edadMostrar !== '')
+            @if($p->edad !== null && $p->edad !== '')
                 <span class="font-weight-bold" style="color: var(--text-primary);">
-                    {{ $edadMostrar }} Años
+                    {{ $p->edad }} Años
                 </span>
             @else
                 <span style="color: var(--text-muted);">-</span>
@@ -103,14 +86,12 @@
                 <button type="button"
                     class="btn-recalc-edad btn btn-icon btn-sm btn-subtle-info btn-action-cell"
                     data-id="{{ $p->id }}"
-                    data-url="{{ route('pacientes.recalcular_edad', $p->id) }}"
                     title="Recalcular la edad de este paciente">
                     <i class="bi bi-calculator"></i>
                 </button>
                 <button type="button"
                     class="btn-resync btn btn-icon btn-sm btn-subtle-primary btn-action-cell"
                     data-id="{{ $p->id }}"
-                    data-url="{{ route('pacientes.resync', $p->id) }}"
                     title="Volver a consultar datos en SESAL/SNVS">
                     <i class="bi bi-arrow-repeat"></i>
                 </button>
@@ -129,3 +110,4 @@
         </tr>
     @endif
 @endforelse
+

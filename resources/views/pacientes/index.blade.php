@@ -600,6 +600,7 @@
     let currentPage = 1;
     let hasMorePages = true;
     let isLoadingMore = false;
+    let infiniteObserver = null;
 
     function initInfiniteScroll() {
         const $root = $('#pacientes-table-root');
@@ -609,7 +610,32 @@
             isLoadingMore = false;
         }
 
-        const $scrollContainer = $('#pacientes-scroll-container');
+        const scrollContainer = document.getElementById('pacientes-scroll-container');
+        const sentinel = document.getElementById('infinite-scroll-sentinel');
+
+        if (infiniteObserver) {
+            infiniteObserver.disconnect();
+            infiniteObserver = null;
+        }
+
+        // 1. IntersectionObserver anticipado (rootMargin 500px) para carga ultra fluida
+        if ('IntersectionObserver' in window && scrollContainer && sentinel) {
+            infiniteObserver = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (entry.isIntersecting && !isLoadingMore && hasMorePages) {
+                        cargarSiguientesPacientes();
+                    }
+                });
+            }, {
+                root: scrollContainer,
+                rootMargin: '500px 0px 0px 0px',
+                threshold: 0.01
+            });
+            infiniteObserver.observe(sentinel);
+        }
+
+        // 2. Fallback de Scroll Event con umbral amplio (600px antes del fondo)
+        const $scrollContainer = $(scrollContainer);
         $scrollContainer.off('scroll.infinite').on('scroll.infinite', function () {
             if (isLoadingMore || !hasMorePages) return;
 
@@ -617,8 +643,7 @@
             const innerHeight = $(this).innerHeight();
             const scrollHeight = $(this)[0].scrollHeight;
 
-            // Disparar carga cuando esté a 250px del fondo
-            if (scrollTop + innerHeight >= scrollHeight - 250) {
+            if (scrollTop + innerHeight >= scrollHeight - 600) {
                 cargarSiguientesPacientes();
             }
         });
@@ -1164,7 +1189,7 @@
 
             btn.addEventListener('click', function (e) {
                 const id = btn.dataset.id;
-                const url = btn.dataset.url;
+                const url = btn.dataset.url || ("{{ route('pacientes.resync', ['id' => '__ID__']) }}".replace('__ID__', id));
                 const icono = btn.querySelector('i');
                 const resyncDirecto = e.shiftKey;
 
@@ -1227,7 +1252,8 @@
             btn.dataset.recalcBound = '1';
 
             btn.addEventListener('click', function () {
-                const url = btn.dataset.url;
+                const id = btn.dataset.id;
+                const url = btn.dataset.url || ("{{ route('pacientes.recalcular_edad', ['id' => '__ID__']) }}".replace('__ID__', id));
                 const row = btn.closest('tr');
                 const cells = row ? row.querySelectorAll('td') : [];
                 const icono = btn.querySelector('i');

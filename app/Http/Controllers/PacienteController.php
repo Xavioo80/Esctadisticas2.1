@@ -384,8 +384,6 @@ class PacienteController extends Controller
 
     public function index(Request $request)
     {
-        Paciente::ensureTableExists();
-
         $search = trim($request->input('search', ''));
         $perPage = (int)$request->input('per_page', 100);
         if ($perPage < 10 || $perPage > 200) {
@@ -408,24 +406,25 @@ class PacienteController extends Controller
             });
         }
 
+        if ($request->ajax() && $request->input('append') == '1') {
+            $pacientes = $query->orderBy('pacientes.id', 'desc')->paginate($perPage);
+            $htmlRows = view('pacientes.partials.rows', compact('pacientes'))->render();
+            return response()->json([
+                'success'      => true,
+                'html'         => $htmlRows,
+                'current_page' => $pacientes->currentPage(),
+                'has_more'     => $pacientes->hasMorePages(),
+                'next_page'    => $pacientes->currentPage() + 1,
+                'count_loaded' => $pacientes->lastItem() ?? 0,
+                'total'        => $pacientes->total(),
+            ]);
+        }
+
         $totalPacientes = Paciente::count();
-        $totalFiltrados = $query->count();
+        $totalFiltrados = !empty($search) ? $query->count() : $totalPacientes;
         $pacientes = $query->orderBy('pacientes.id', 'desc')->paginate($perPage)->appends(['search' => $search]);
 
         if ($request->ajax()) {
-            if ($request->input('append') == '1') {
-                $htmlRows = view('pacientes.partials.rows', compact('pacientes'))->render();
-                return response()->json([
-                    'success'      => true,
-                    'html'         => $htmlRows,
-                    'current_page' => $pacientes->currentPage(),
-                    'has_more'     => $pacientes->hasMorePages(),
-                    'next_page'    => $pacientes->currentPage() + 1,
-                    'count_loaded' => $pacientes->lastItem() ?? 0,
-                    'total'        => $totalFiltrados,
-                ]);
-            }
-
             return view('pacientes.partials.table', compact('pacientes', 'totalPacientes', 'totalFiltrados', 'search'));
         }
 
