@@ -830,7 +830,7 @@
                     <button type="button" id="toggle-fullscreen" class="btn-action-fullscreen" title="Pantalla Completa" style="width: 30px; height: 30px;">
                         <i class="bi bi-arrows-fullscreen" id="fullScreenIcon"></i>
                     </button>
-                    <button type="button" onclick="window.print()" class="btn-action-print" title="Imprimir" style="width: 30px; height: 30px;">
+                    <button type="button" onclick="imprimirReporteOficio()" class="btn-action-print" title="Imprimir Informe (Oficio 2 Páginas)" style="width: 30px; height: 30px;">
                         <i class="bi bi-printer"></i>
                     </button>
                     <a href="{{ route('informes.at2r-n.audit', request()->all()) }}" target="_blank" class="btn-action-audit" title="Auditar Discrepancias" style="width: 30px; height: 30px;">
@@ -876,11 +876,11 @@
                                     <small>Maximizar espacio de visualización</small>
                                 </div>
                             </button>
-                            <button type="button" class="action-menu-item" onclick="window.print(); $('#actionsPopover').hide();">
+                            <button type="button" class="action-menu-item" onclick="imprimirReporteOficio(); $('#actionsPopover').hide();">
                                 <span class="action-menu-icon" style="background: rgba(71, 85, 105, 0.2); color: #cbd5e1;"><i class="bi bi-printer"></i></span>
                                 <div class="action-menu-text">
                                     <strong>Imprimir Informe</strong>
-                                    <small>Vista para imprimir o guardar PDF</small>
+                                    <small>Vista oficial Oficio 2 páginas</small>
                                 </div>
                             </button>
                             <a href="{{ route('informes.at2r-n.audit', request()->all()) }}" target="_blank" class="action-menu-item" onclick="$('#actionsPopover').hide();">
@@ -1009,6 +1009,14 @@
             $(document).on('click', '#actionsPopover', function(e) {
                 e.stopPropagation();
             });
+
+            // Función Global para Imprimir Reporte en Oficio 2 Páginas
+            window.imprimirReporteOficio = function() {
+                const $form = $('#filter-form');
+                const queryString = $form.length ? $form.serialize() : '';
+                const printUrl = "{{ route('informes.at2r-n.imprimir') }}" + (queryString ? '?' + queryString : '');
+                window.open(printUrl, '_blank');
+            };
 
             // Accesos directos de fechas
             function formatDateYMD(d) {

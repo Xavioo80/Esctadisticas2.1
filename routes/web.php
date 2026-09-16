@@ -143,6 +143,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/at2r/export', [At2rController::class, 'export'])->name('at2r.export');
 
         Route::get('/at2r-n', [At2rNController::class, 'index'])->name('at2r-n');
+        Route::get('/at2r-n/imprimir', [At2rNController::class, 'imprimir'])->name('at2r-n.imprimir');
         Route::get('/at2r-n/audit', [At2rNController::class, 'audit'])->name('at2r-n.audit');
         Route::get('/at2r-n/cell-details', [At2rNController::class, 'cellDetails'])->name('at2r-n.cell-details');
         Route::get('/at2r-n/morbilidad-audit', [At2rNController::class, 'morbilidadAudit'])->name('at2r-n.morbilidad-audit');

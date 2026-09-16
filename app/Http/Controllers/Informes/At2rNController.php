@@ -17,7 +17,7 @@ class At2rNController extends Controller
     {
     }
 
-    public function index(Request $request)
+    public function buildReportData(Request $request): array
     {
         $data = $this->getAnosMesesDisponiblesInformes();
         $anos = $data['anos'];
@@ -592,8 +592,7 @@ class At2rNController extends Controller
             ];
         }
 
-        $view = $request->ajax() ? 'informes.at2r_n_content' : 'informes.at2r_n';
-        return response()->view($view, compact(
+        return compact(
             'anos',
             'meses',
             'anosSeleccionados',
@@ -615,9 +614,28 @@ class At2rNController extends Controller
             'medicoFilter',
             'sexoFilter',
             'finalData'
-        ))->header('Cache-Control', 'no-cache, no-store, must-revalidate')
-          ->header('Pragma', 'no-cache')
-          ->header('Expires', '0');
+        );
+    }
+
+    public function index(Request $request)
+    {
+        $data = $this->buildReportData($request);
+        $view = $request->ajax() ? 'informes.at2r_n_content' : 'informes.at2r_n';
+        return response()->view($view, $data)
+            ->header('Cache-Control', 'no-cache, no-store, must-revalidate')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
+    }
+
+    public function imprimir(Request $request)
+    {
+        $data = $this->buildReportData($request);
+        $settings = Setting::pluck('value', 'key');
+        $data['settings'] = $settings;
+        return response()->view('informes.vista_impresion_at2r_n', $data)
+            ->header('Cache-Control', 'no-cache, no-store, must-revalidate')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
     }
 
     public function audit(Request $request)
