@@ -260,27 +260,27 @@
 
         /* Página 1: 40 filas con fuentes más grandes y legibles */
         .table-page-1 thead th {
-            padding: 4px 2px !important;
-            font-size: 0.82rem !important;
-            line-height: 1.15 !important;
+            padding: 4.5px 2px !important;
+            font-size: 0.88rem !important;
+            line-height: 1.18 !important;
         }
         .table-page-1 td {
-            padding: 3.2px 4px !important;
-            font-size: 0.84rem !important;
-            line-height: 1.28 !important;
+            padding: 3.8px 4px !important;
+            font-size: 0.89rem !important;
+            line-height: 1.30 !important;
         }
         .table-page-1 td.col-num {
-            font-size: 0.85rem !important;
+            font-size: 0.90rem !important;
             font-weight: 800 !important;
         }
         .table-page-1 td.col-label {
-            font-size: 0.83rem !important;
+            font-size: 0.88rem !important;
             font-weight: 600 !important;
             padding-left: 5px !important;
         }
         .table-page-1 td.col-val,
         .table-page-1 td.col-tot {
-            font-size: 0.86rem !important;
+            font-size: 0.91rem !important;
             font-weight: 700 !important;
         }
 
