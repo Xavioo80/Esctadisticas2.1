@@ -25,7 +25,6 @@
         html, body {
             margin: 0;
             padding: 0;
-            height: 100%;
             background-color: #cbd5e1;
             color: #000000;
             font-family: Arial, Helvetica, sans-serif !important;
@@ -101,11 +100,9 @@
 
         .print-page {
             width: 8.5in;
-            height: 13.75in;
-            min-height: 13.75in;
-            max-height: 13.75in;
+            min-height: 13.6in;
             background: #ffffff;
-            padding: 3mm 4mm 3mm 4mm;
+            padding: 3.5mm 4.5mm 3mm 4.5mm;
             box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
             display: flex;
             flex-direction: column;
@@ -128,7 +125,6 @@
             flex: 1 1 auto;
             display: flex;
             flex-direction: column;
-            min-height: 0;
             margin: 2px 0;
         }
 
@@ -205,22 +201,13 @@
             color: #0f172a;
         }
 
-        /* ─── Tabla Oficial AT-2R N con Altura al 100% ─── */
+        /* ─── Tabla Oficial AT-2R N ─── */
         .table-at2rn {
             width: 100%;
-            height: 100%;
             border-collapse: collapse !important;
             border: 1.2px solid #000000 !important;
             table-layout: fixed;
             margin-bottom: 0 !important;
-        }
-
-        .table-at2rn thead {
-            flex: 0 0 auto;
-        }
-
-        .table-at2rn tbody {
-            height: 100%;
         }
 
         .table-at2rn th,
@@ -271,45 +258,49 @@
             color: #000000 !important;
         }
 
-        /* Página 1: 40 filas con distribución uniforme a lo alto */
-        .table-page-1 tbody tr {
-            height: calc(100% / 40);
-        }
-        .table-page-1 th {
-            padding: 3px 2px !important;
+        /* Página 1: 40 filas exactas calibradas a 7.4mm para llenar la hoja a Escala 100% */
+        .table-page-1 thead th {
+            height: 4.5mm;
+            padding: 2px 2px !important;
             font-size: 0.74rem !important;
-            line-height: 1.12 !important;
+            line-height: 1.1 !important;
+        }
+        .table-page-1 tbody tr {
+            height: 7.4mm;
         }
         .table-page-1 td {
+            height: 7.4mm;
             padding: 2px 4px !important;
-            font-size: 0.76rem !important;
+            font-size: 0.77rem !important;
             line-height: 1.18 !important;
         }
         .table-page-1 td.col-num {
-            font-size: 0.77rem !important;
+            font-size: 0.78rem !important;
             font-weight: 800 !important;
         }
         .table-page-1 td.col-label {
-            font-size: 0.75rem !important;
+            font-size: 0.76rem !important;
             font-weight: 600 !important;
             padding-left: 5px !important;
         }
         .table-page-1 td.col-val,
         .table-page-1 td.col-tot {
-            font-size: 0.78rem !important;
+            font-size: 0.79rem !important;
             font-weight: 700 !important;
         }
 
-        /* Página 2: ~48 filas con distribución uniforme a lo alto */
-        .table-page-2 tbody tr {
-            height: calc(100% / 48);
-        }
-        .table-page-2 th {
+        /* Página 2: ~48 filas calibradas a 6.0mm para llenar la hoja a Escala 100% */
+        .table-page-2 thead th {
+            height: 4.5mm;
             padding: 2px 2px !important;
             font-size: 0.68rem !important;
             line-height: 1.08 !important;
         }
+        .table-page-2 tbody tr {
+            height: 6.0mm;
+        }
         .table-page-2 td {
+            height: 6.0mm;
             padding: 1.5px 3.5px !important;
             font-size: 0.70rem !important;
             line-height: 1.12 !important;
@@ -371,7 +362,7 @@
 
         .signature-line {
             border-top: 1.1px solid #000000;
-            margin: 20px auto 2px auto;
+            margin: 22px auto 2px auto;
             width: 85%;
         }
 
@@ -409,7 +400,6 @@
                 margin: 0 !important;
                 padding: 0 !important;
                 width: 100% !important;
-                height: 100% !important;
             }
 
             .no-print,
@@ -430,25 +420,12 @@
                 padding: 2.5mm 3.5mm 2.5mm 3.5mm !important;
                 width: 100% !important;
                 max-width: 100% !important;
-                height: 13.75in !important;
-                min-height: 13.75in !important;
-                max-height: 13.75in !important;
+                min-height: 13.5in !important;
                 page-break-after: always !important;
                 page-break-inside: avoid !important;
-                overflow: hidden !important;
                 display: flex !important;
                 flex-direction: column !important;
                 justify-content: space-between !important;
-            }
-
-            .table-container-flex {
-                flex: 1 1 auto !important;
-                display: flex !important;
-                height: 100% !important;
-            }
-
-            .table-at2rn {
-                height: 100% !important;
             }
 
             .print-page:last-of-type {
@@ -463,7 +440,7 @@
     <div class="floating-print-controls no-print">
         <div class="info-pill-print">
             <i class="bi bi-file-earmark-text-fill"></i>
-            <span>Tamaño Oficio (8.5 x 14 in) • 2 Páginas</span>
+            <span>Tamaño Oficio (8.5 x 14 in) • 2 Páginas • Escala 100%</span>
         </div>
         <button onclick="window.print()" class="btn-ctrl btn-ctrl-primary">
             <i class="bi bi-printer-fill"></i> Imprimir Reporte
@@ -537,26 +514,26 @@
                 <table class="table-at2rn table-page-1">
                     <colgroup>
                         <col style="width: 4%;">   <!-- N° -->
-                        <col style="width: 40%;">  <!-- CONCEPTO -->
-                        <col style="width: 11.2%;"> <!-- AUXILIARES -->
-                        <col style="width: 11.2%;"> <!-- NUTRI / PSICO -->
-                        <col style="width: 11.2%;"> <!-- GENERAL -->
-                        <col style="width: 11.2%;"> <!-- ESPECIALISTA -->
-                        <col style="width: 11.2%;"> <!-- TOTAL -->
+                        <col style="width: 46%;">  <!-- CONCEPTO -->
+                        <col style="width: 10%;">  <!-- AUXILIARES -->
+                        <col style="width: 10%;">  <!-- NUTRI / PSICO -->
+                        <col style="width: 10%;">  <!-- GENERAL -->
+                        <col style="width: 10%;">  <!-- ESPECIALISTA -->
+                        <col style="width: 10%;">  <!-- TOTAL -->
                     </colgroup>
                     <thead>
                         <tr>
                             <th rowspan="2" style="width: 4%;">N°</th>
-                            <th rowspan="2" style="width: 40%;">CONCEPTO</th>
-                            <th colspan="2" style="width: 22.4%;">ENFERMERA</th>
-                            <th colspan="2" style="width: 22.4%;">MÉDICO</th>
-                            <th rowspan="2" class="th-total" style="width: 11.2%;">TOTAL</th>
+                            <th rowspan="2" style="width: 46%;">CONCEPTO</th>
+                            <th colspan="2" style="width: 20%;">ENFERMERA</th>
+                            <th colspan="2" style="width: 20%;">MÉDICO</th>
+                            <th rowspan="2" class="th-total" style="width: 10%;">TOTAL</th>
                         </tr>
                         <tr>
-                            <th style="width: 11.2%;">AUXILIARES</th>
-                            <th style="width: 11.2%;">NUTRI. / PSICO.</th>
-                            <th style="width: 11.2%;">GENERAL</th>
-                            <th style="width: 11.2%;">ESPECIALISTA</th>
+                            <th style="width: 10%;">AUXILIARES</th>
+                            <th style="width: 10%;">NUTRI. / PSICO.</th>
+                            <th style="width: 10%;">GENERAL</th>
+                            <th style="width: 10%;">ESPECIALISTA</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -609,26 +586,26 @@
                 <table class="table-at2rn table-page-2">
                     <colgroup>
                         <col style="width: 4%;">   <!-- N° -->
-                        <col style="width: 40%;">  <!-- CONCEPTO -->
-                        <col style="width: 11.2%;"> <!-- AUXILIARES -->
-                        <col style="width: 11.2%;"> <!-- NUTRI / PSICO -->
-                        <col style="width: 11.2%;"> <!-- GENERAL -->
-                        <col style="width: 11.2%;"> <!-- ESPECIALISTA -->
-                        <col style="width: 11.2%;"> <!-- TOTAL -->
+                        <col style="width: 46%;">  <!-- CONCEPTO -->
+                        <col style="width: 10%;">  <!-- AUXILIARES -->
+                        <col style="width: 10%;">  <!-- NUTRI / PSICO -->
+                        <col style="width: 10%;">  <!-- GENERAL -->
+                        <col style="width: 10%;">  <!-- ESPECIALISTA -->
+                        <col style="width: 10%;">  <!-- TOTAL -->
                     </colgroup>
                     <thead>
                         <tr>
                             <th rowspan="2" style="width: 4%;">N°</th>
-                            <th rowspan="2" style="width: 40%;">CONCEPTO</th>
-                            <th colspan="2" style="width: 22.4%;">ENFERMERA</th>
-                            <th colspan="2" style="width: 22.4%;">MÉDICO</th>
-                            <th rowspan="2" class="th-total" style="width: 11.2%;">TOTAL</th>
+                            <th rowspan="2" style="width: 46%;">CONCEPTO</th>
+                            <th colspan="2" style="width: 20%;">ENFERMERA</th>
+                            <th colspan="2" style="width: 20%;">MÉDICO</th>
+                            <th rowspan="2" class="th-total" style="width: 10%;">TOTAL</th>
                         </tr>
                         <tr>
-                            <th style="width: 11.2%;">AUXILIARES</th>
-                            <th style="width: 11.2%;">NUTRI. / PSICO.</th>
-                            <th style="width: 11.2%;">GENERAL</th>
-                            <th style="width: 11.2%;">ESPECIALISTA</th>
+                            <th style="width: 10%;">AUXILIARES</th>
+                            <th style="width: 10%;">NUTRI. / PSICO.</th>
+                            <th style="width: 10%;">GENERAL</th>
+                            <th style="width: 10%;">ESPECIALISTA</th>
                         </tr>
                     </thead>
                     <tbody>
