@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Informes;
 
 use App\Http\Controllers\Controller;
 use App\Models\Informe;
+use App\Models\Setting;
 use App\Traits\InformesHelperTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,12 +19,8 @@ class ImplantesController extends Controller
     {
     }
 
-    public function index(Request $request)
+    private function getReportData(Request $request)
     {
-        if (!$request->ajax() && $request->getQueryString()) {
-            return redirect()->route('informes.implantes');
-        }
-
         $ano = $request->input('ano', date('Y'));
         $mes = $request->input('mes', '');
         if (empty($mes))
@@ -95,16 +92,35 @@ class ImplantesController extends Controller
         $headers = array_values($dates);
         $fechasObjs = array_map(fn($h) => ['fecha' => $h, 'obj' => \Carbon\Carbon::createFromFormat('d/m/Y', $h)], $headers);
 
-        if ($request->ajax()) {
-            return view('informes.implantes_content', compact(
-                'anos', 'meses', 'jornadas', 'profesiones', 'nombresMedicos',
-                'ano', 'mes', 'jornada', 'profFilter', 'search', 'data', 'headers', 'fechasObjs'
-            ));
-        }
-        return view('informes.implantes', compact(
+        return compact(
             'anos', 'meses', 'jornadas', 'profesiones', 'nombresMedicos',
             'ano', 'mes', 'jornada', 'profFilter', 'search', 'data', 'headers', 'fechasObjs'
-        ));
+        );
+    }
+
+    public function index(Request $request)
+    {
+        if (!$request->ajax() && $request->getQueryString()) {
+            return redirect()->route('informes.implantes');
+        }
+
+        $reportData = $this->getReportData($request);
+
+        if ($request->ajax()) {
+            return view('informes.implantes_content', $reportData);
+        }
+        return view('informes.implantes', $reportData);
+    }
+
+    public function imprimir(Request $request)
+    {
+        $reportData = $this->getReportData($request);
+        $reportData['settings'] = Setting::pluck('value', 'key');
+
+        return response()->view('informes.vista_impresion_implantes', $reportData)
+            ->header('Cache-Control', 'no-cache, no-store, must-revalidate')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
     }
 
     public function export(Request $request)

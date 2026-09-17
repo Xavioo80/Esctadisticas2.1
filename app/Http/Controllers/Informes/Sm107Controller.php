@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Informe;
 use App\Models\Diagnostico;
 use App\Models\RegistroGlobal;
+use App\Models\Setting;
 use App\Traits\InformesHelperTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,12 +20,8 @@ class Sm107Controller extends Controller
     {
     }
 
-    public function index(Request $request)
+    private function getReportData(Request $request)
     {
-        if (!$request->ajax() && $request->getQueryString()) {
-            return redirect()->route('informes.sm107');
-        }
-
         $ano = $request->input('ano', date('Y'));
         $mes = $request->input('mes', '');
         if (empty($mes)) {
@@ -313,12 +310,36 @@ class Sm107Controller extends Controller
             }
         }
 
-        $viewFile = $request->ajax() ? 'informes.sm107_content' : 'informes.sm107';
-        return view($viewFile, compact(
+        return compact(
             'anos', 'meses', 'jornadas', 'ano', 'mes', 'jornada', 'viewType',
             'dayHeaders', 'anversaData', 'reversaActivities', 'reversaDiagnoses', 
             'nullDatesCount', 'invalidUnderFive', 'actLabels'
-        ));
+        );
+    }
+
+    public function index(Request $request)
+    {
+        if (!$request->ajax() && $request->getQueryString()) {
+            return redirect()->route('informes.sm107');
+        }
+
+        $reportData = $this->getReportData($request);
+
+        if ($request->ajax()) {
+            return view('informes.sm107_content', $reportData);
+        }
+        return view('informes.sm107', $reportData);
+    }
+
+    public function imprimir(Request $request)
+    {
+        $reportData = $this->getReportData($request);
+        $reportData['settings'] = Setting::pluck('value', 'key');
+
+        return response()->view('informes.vista_impresion_sm107', $reportData)
+            ->header('Cache-Control', 'no-cache, no-store, must-revalidate')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
     }
 
     /**

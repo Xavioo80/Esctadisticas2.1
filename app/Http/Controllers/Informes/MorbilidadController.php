@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Informes;
 use App\Exports\MorbilidadExport;
 use App\Http\Controllers\Controller;
 use App\Models\RegistroGlobal;
+use App\Models\Setting;
 use App\Traits\InformesHelperTrait;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
@@ -43,6 +44,31 @@ class MorbilidadController extends Controller
             return view('informes.morbilidad_content', compact('anos', 'meses', 'jornadas', 'ano', 'mes', 'jornada', 'finalData', 'totalGeneral'));
         }
         return view('informes.morbilidad', compact('anos', 'meses', 'jornadas', 'ano', 'mes', 'jornada', 'finalData', 'totalGeneral'));
+    }
+
+    public function imprimir(Request $request)
+    {
+        $helperData = $this->getAnosMesesDisponiblesInformes();
+        $anos = $helperData['anos'];
+        $meses = $helperData['meses'];
+
+        $ano = $request->input('ano', $helperData['anoDefault']);
+        $mes = $request->input('mes', '');
+        if (empty($mes))
+            $mes = $this->resolverMesPorDefecto($ano);
+
+        $jornada = $request->input('jornada', 'TODAS') ?: 'TODAS';
+        $jornadas = RegistroGlobal::distinct()->whereNotNull('jornada')->where('jornada', '!=', '')->pluck('jornada');
+
+        $data = $this->calculateMorbilidadData($ano, $mes, $jornada);
+        $finalData = $data['finalData'];
+        $totalGeneral = $data['totalGeneral'];
+        $settings = Setting::pluck('value', 'key');
+
+        return response()->view('informes.vista_impresion_morbilidad', compact('anos', 'meses', 'jornadas', 'ano', 'mes', 'jornada', 'finalData', 'totalGeneral', 'settings'))
+            ->header('Cache-Control', 'no-cache, no-store, must-revalidate')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
     }
 
     public function export(Request $request)

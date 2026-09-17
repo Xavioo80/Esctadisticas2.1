@@ -131,9 +131,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/atenciones/export', [AtencionesController::class, 'export'])->name('atenciones.export');
 
         Route::get('/tb9', [Tb9Controller::class, 'index'])->name('tb9');
+        Route::get('/tb9/imprimir', [Tb9Controller::class, 'imprimir'])->name('tb9.imprimir');
         Route::get('/tb9/export', [Tb9Controller::class, 'export'])->name('tb9.export');
 
         Route::get('/implantes', [ImplantesController::class, 'index'])->name('implantes');
+        Route::get('/implantes/imprimir', [ImplantesController::class, 'imprimir'])->name('implantes.imprimir');
         Route::get('/implantes/export', [ImplantesController::class, 'export'])->name('implantes.export');
 
         Route::get('/at2', [At2Controller::class, 'index'])->name('at2');
@@ -154,6 +156,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/at2r-rsm/export', [At2rRsmController::class, 'export'])->name('at2r-rsm.export');
 
         Route::get('/morbilidad', [MorbilidadController::class, 'index'])->name('morbilidad');
+        Route::get('/morbilidad/imprimir', [MorbilidadController::class, 'imprimir'])->name('morbilidad.imprimir');
         Route::get('/morbilidad/details', [MorbilidadController::class, 'getDetails'])->name('morbilidad.details');
         Route::get('/morbilidad/export', [MorbilidadController::class, 'export'])->name('morbilidad.export');
 
@@ -162,23 +165,29 @@ Route::middleware('auth')->group(function () {
         Route::get('/comparacion-cruzada/detalles', [ComparacionInformesController::class, 'detalles'])->name('comparacion-cruzada.detalles');
 
         Route::get('/its', [ItsController::class, 'index'])->name('its');
+        Route::get('/its/imprimir', [ItsController::class, 'imprimir'])->name('its.imprimir');
         Route::get('/its/details', [ItsController::class, 'details'])->name('its.details');
         Route::get('/its/export', [ItsController::class, 'export'])->name('its.export');
 
         Route::get('/alerta-semanal', [AlertaSemanalController::class, 'index'])->name('alerta-semanal');
+        Route::get('/alerta-semanal/imprimir', [AlertaSemanalController::class, 'imprimir'])->name('alerta-semanal.imprimir');
         Route::get('/alerta-semanal/details', [AlertaSemanalController::class, 'getDetails'])->name('alerta-semanal.details');
 
         Route::get('/trans2', [Trans2Controller::class, 'index'])->name('trans2');
+        Route::get('/trans2/imprimir', [Trans2Controller::class, 'imprimir'])->name('trans2.imprimir');
         Route::get('/trans2/details', [Trans2Controller::class, 'getDetails'])->name('trans2.details');
 
         Route::get('/sm107', [Sm107Controller::class, 'index'])->name('sm107');
+        Route::get('/sm107/imprimir', [Sm107Controller::class, 'imprimir'])->name('sm107.imprimir');
         Route::get('/sm107/details', [Sm107Controller::class, 'details'])->name('sm107.details');
         Route::get('/sm107/export', [Sm107Controller::class, 'export'])->name('sm107.export');
 
         Route::get('/sm2', [Sm2Controller::class, 'index'])->name('sm2');
+        Route::get('/sm2/imprimir', [Sm2Controller::class, 'imprimir'])->name('sm2.imprimir');
         Route::get('/sm2/export', [Sm2Controller::class, 'export'])->name('sm2.export');
 
         Route::get('/sm307', [Sm307Controller::class, 'index'])->name('sm307');
+        Route::get('/sm307/imprimir', [Sm307Controller::class, 'imprimir'])->name('sm307.imprimir');
         Route::get('/sm307/cell-details', [Sm307Controller::class, 'cellDetails'])->name('sm307.cell-details');
         Route::get('/sm307/export', [Sm307Controller::class, 'export'])->name('sm307.export');
 

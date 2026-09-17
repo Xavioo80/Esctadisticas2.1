@@ -71,7 +71,7 @@
             style="font-weight: 600; height: 34px; width: 34px; padding: 0; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;">
             <i class="bi bi-clipboard-check text-primary"></i>
         </button>
-        <button type="button" class="btn btn-subtle btn-sm" onclick="window.print()" title="Imprimir informe"
+        <button type="button" class="btn btn-subtle btn-sm" onclick="const qs = $('#filter-form').serialize(); window.open('{{ route('informes.alerta-semanal.imprimir') }}' + (qs ? '?' + qs : ''), '_blank');" title="Imprimir informe"
             style="font-weight: 600; height: 34px; width: 34px; padding: 0; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;">
             <i class="bi bi-printer"></i>
         </button>

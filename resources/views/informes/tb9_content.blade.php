@@ -45,7 +45,7 @@
             <div class="flex items-center gap-1.5 ml-auto">
                 <button type="button" id="btn-refresh-report" class="btn-action-fullscreen" title="Actualizar datos"><i class="bi bi-arrow-clockwise"></i></button>
                 <button type="button" id="toggle-fullscreen" class="btn-action-fullscreen" title="Pantalla Completa"><i class="bi bi-arrows-fullscreen" id="fullScreenIcon"></i></button>
-                <button type="button" onclick="window.print()" class="btn-action-print" title="Imprimir"><i class="bi bi-printer"></i></button>
+                <button type="button" onclick="const qs = $('#filter-form').serialize(); window.open('{{ route('informes.tb9.imprimir') }}' + (qs ? '?' + qs : ''), '_blank');" class="btn-action-print" title="Imprimir"><i class="bi bi-printer"></i></button>
                 <a id="btn-export-tb9" href="{{ route('informes.tb9.export', request()->all()) }}" class="btn-action-excel" title="Exportar Excel">
                     <i class="bi bi-file-earmark-excel-fill"></i>
                 </a>

@@ -180,7 +180,7 @@
         <button type="button" class="btn btn-icon btn-subtle btn-sm" onclick="copyToExcel()" title="Copiar al Portapapeles" style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;">
             <i class="bi bi-clipboard-check"></i>
         </button>
-        <button type="button" class="btn btn-icon btn-subtle btn-sm" onclick="window.print()" title="Imprimir informe" style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;">
+        <button type="button" class="btn btn-icon btn-subtle btn-sm" onclick="const qs = $('#filter-form').serialize(); window.open('{{ route('informes.trans2.imprimir') }}' + (qs ? '?' + qs : ''), '_blank');" title="Imprimir informe" style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;">
             <i class="bi bi-printer"></i>
         </button>
     </div>

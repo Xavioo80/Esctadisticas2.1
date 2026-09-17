@@ -77,7 +77,7 @@
             <div style="display: flex !important; flex-direction: row !important; align-items: center !important; flex-wrap: nowrap !important; gap: 6px !important; flex-shrink: 0 !important; margin-left: auto !important;">
                 <button type="button" id="btn-refresh-report" class="btn-action-fullscreen" title="Actualizar datos"><i class="bi bi-arrow-clockwise"></i></button>
                 <button type="button" onclick="toggleFullScreen()" class="btn-action-fullscreen" title="Pantalla Completa"><i class="bi bi-arrows-fullscreen" id="fullScreenIcon"></i></button>
-                <button type="button" onclick="window.print()" class="btn-action-print" title="Imprimir"><i class="bi bi-printer"></i></button>
+                <button type="button" onclick="const qs = $('#filter-form').serialize(); window.open('{{ route('informes.implantes.imprimir') }}' + (qs ? '?' + qs : ''), '_blank');" class="btn-action-print" title="Imprimir"><i class="bi bi-printer"></i></button>
                 <a id="btn-export-implantes" href="{{ route('informes.implantes.export', request()->all()) }}" class="btn-action-excel" title="Exportar Excel">
                     <i class="bi bi-file-earmark-excel-fill"></i>
                 </a>

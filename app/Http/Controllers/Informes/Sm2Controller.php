@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\RegistroGlobal;
 use App\Models\Diagnostico;
 use App\Models\Medico;
+use App\Models\Setting;
 use App\Traits\InformesHelperTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,7 @@ class Sm2Controller extends Controller
 {
     use InformesHelperTrait;
 
-    public function index(Request $request)
+    private function getReportData(Request $request)
     {
         $ano = $request->input('ano', date('Y'));
         $mes = $request->input('mes', '');
@@ -191,12 +192,28 @@ class Sm2Controller extends Controller
             $reportData[] = $row;
         }
 
-        $viewData = compact('ano', 'mes', 'jornada', 'anos', 'meses', 'jornadas', 'reportData', 'totals', 'totalGeneral');
+        return compact('ano', 'mes', 'jornada', 'anos', 'meses', 'jornadas', 'reportData', 'totals', 'totalGeneral');
+    }
+
+    public function index(Request $request)
+    {
+        $viewData = $this->getReportData($request);
 
         if ($request->ajax()) {
             return view('informes.sm2_content', $viewData);
         }
 
         return view('informes.sm2', $viewData);
+    }
+
+    public function imprimir(Request $request)
+    {
+        $viewData = $this->getReportData($request);
+        $viewData['settings'] = Setting::pluck('value', 'key');
+
+        return response()->view('informes.vista_impresion_sm2', $viewData)
+            ->header('Cache-Control', 'no-cache, no-store, must-revalidate')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
     }
 }

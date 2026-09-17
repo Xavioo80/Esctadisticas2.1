@@ -16,7 +16,7 @@ class Trans2Controller extends Controller
     {
     }
 
-    public function index(Request $request)
+    private function getReportData(Request $request)
     {
         $anos = $this->getAnosDisponibles();
         $anoDefault = $request->input('ano', (int) date('Y'));
@@ -121,16 +121,31 @@ class Trans2Controller extends Controller
             }
         }
 
-        $viewData = compact(
+        return compact(
             'anos', 'anoDefault', 'meses', 'mesDefault', 'semanasMes',
             'sections', 'results', 'settings'
         );
+    }
+
+    public function index(Request $request)
+    {
+        $viewData = $this->getReportData($request);
 
         if ($request->ajax()) {
             return view('informes.trans2_content', $viewData);
         }
 
         return view('informes.trans2', $viewData);
+    }
+
+    public function imprimir(Request $request)
+    {
+        $viewData = $this->getReportData($request);
+
+        return response()->view('informes.vista_impresion_trans2', $viewData)
+            ->header('Cache-Control', 'no-cache, no-store, must-revalidate')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
     }
 
     /**

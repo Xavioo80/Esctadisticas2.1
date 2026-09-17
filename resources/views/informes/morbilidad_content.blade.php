@@ -65,7 +65,7 @@
             </button>
             <button type="button" id="btn-refresh-report" class="btn-action-fullscreen" title="Actualizar datos" style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;"><i class="bi bi-arrow-clockwise"></i></button>
             <button type="button" onclick="toggleFullScreen()" class="btn-action-fullscreen" title="Pantalla Completa" style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;"><i class="bi bi-arrows-fullscreen" id="fullScreenIcon"></i></button>
-            <button type="button" onclick="window.print()" class="btn-action-print" title="Imprimir" style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;"><i class="bi bi-printer"></i></button>
+            <button type="button" onclick="const qs = $('#filter-form').serialize(); window.open('{{ route('informes.morbilidad.imprimir') }}' + (qs ? '?' + qs : ''), '_blank');" class="btn-action-print" title="Imprimir" style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;"><i class="bi bi-printer"></i></button>
             <a href="{{ route('informes.morbilidad.export', request()->all()) }}" class="btn-action-excel" title="Exportar a Excel" style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;">
                 <i class="bi bi-file-earmark-excel-fill"></i>
             </a>

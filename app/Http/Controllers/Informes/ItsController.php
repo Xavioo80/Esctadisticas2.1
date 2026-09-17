@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Informes;
 use App\Http\Controllers\Controller;
 use App\Models\Informe;
 use App\Models\RegistroGlobal;
+use App\Models\Setting;
 use App\Traits\InformesHelperTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +18,7 @@ class ItsController extends Controller
     {
     }
 
-    public function index(Request $request)
+    private function getReportData(Request $request)
     {
         $ano = $request->input('ano');
         if (empty($ano)) {
@@ -160,10 +161,28 @@ class ItsController extends Controller
             }
         }
 
+        return compact('anos', 'meses', 'jornadas', 'ano', 'mes', 'jornada', 'finalData', 'totalGeneral');
+    }
+
+    public function index(Request $request)
+    {
+        $reportData = $this->getReportData($request);
+
         if ($request->ajax()) {
-            return view('informes.its_content', compact('anos', 'meses', 'jornadas', 'ano', 'mes', 'jornada', 'finalData', 'totalGeneral'));
+            return view('informes.its_content', $reportData);
         }
-        return view('informes.its', compact('anos', 'meses', 'jornadas', 'ano', 'mes', 'jornada', 'finalData', 'totalGeneral'));
+        return view('informes.its', $reportData);
+    }
+
+    public function imprimir(Request $request)
+    {
+        $reportData = $this->getReportData($request);
+        $reportData['settings'] = Setting::pluck('value', 'key');
+
+        return response()->view('informes.vista_impresion_its', $reportData)
+            ->header('Cache-Control', 'no-cache, no-store, must-revalidate')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
     }
 
     private function getAgeColITS($inf)

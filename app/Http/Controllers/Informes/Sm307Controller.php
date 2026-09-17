@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Informes;
 use App\Http\Controllers\Controller;
 use App\Models\Informe;
 use App\Models\RegistroGlobal;
+use App\Models\Setting;
 use App\Traits\InformesHelperTrait;
 use Illuminate\Http\Request;
 
@@ -16,7 +17,7 @@ class Sm307Controller extends Controller
     {
     }
 
-    public function index(Request $request)
+    private function getReportData(Request $request)
     {
         $ano = $request->input('ano', date('Y'));
         $mes = $request->input('mes', '');
@@ -242,13 +243,29 @@ class Sm307Controller extends Controller
             ];
         }
 
-        $data = compact('finalData', 'totalGeneral', 'ano', 'mes', 'jornada', 'anos', 'meses', 'jornadas', 'lado');
+        return compact('finalData', 'totalGeneral', 'ano', 'mes', 'jornada', 'anos', 'meses', 'jornadas', 'lado');
+    }
+
+    public function index(Request $request)
+    {
+        $data = $this->getReportData($request);
 
         if ($request->ajax()) {
             return view('informes.sm307_content', $data);
         }
 
         return view('informes.sm307', $data);
+    }
+
+    public function imprimir(Request $request)
+    {
+        $data = $this->getReportData($request);
+        $data['settings'] = Setting::pluck('value', 'key');
+
+        return response()->view('informes.vista_impresion_sm307', $data)
+            ->header('Cache-Control', 'no-cache, no-store, must-revalidate')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
     }
 
     /**

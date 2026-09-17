@@ -86,7 +86,7 @@
             <button type="button" id="btn-fullscreen" onclick="toggleFullScreen()" class="btn-action-fullscreen" title="Pantalla Completa">
                 <i class="bi bi-arrows-fullscreen" id="fullScreenIcon"></i>
             </button>
-            <button type="button" onclick="window.print()" class="btn-action-print" title="Imprimir">
+            <button type="button" onclick="const qs = $('#filter-form').serialize(); window.open('{{ route('informes.sm107.imprimir') }}' + (qs ? '?' + qs : ''), '_blank');" class="btn-action-print" title="Imprimir">
                 <i class="bi bi-printer"></i>
             </button>
         </div>

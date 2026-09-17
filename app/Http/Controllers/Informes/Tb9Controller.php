@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Informes;
 use App\Http\Controllers\Controller;
 use App\Models\Informe;
 use App\Models\RegistroGlobal;
+use App\Models\Setting;
 use App\Traits\InformesHelperTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,12 +20,8 @@ class Tb9Controller extends Controller
     {
     }
 
-    public function index(Request $request)
+    private function getReportData(Request $request)
     {
-        if (!$request->ajax() && $request->getQueryString()) {
-            return redirect()->route('informes.tb9');
-        }
-
         $latestAno = RegistroGlobal::whereNotNull('ano')->where('ano', '>', 1900)->orderBy('ano', 'desc')->value('ano');
         $ano = $request->input('ano', $latestAno ?: date('Y'));
         $mes = $request->input('mes', '');
@@ -111,10 +108,32 @@ class Tb9Controller extends Controller
         $headers = array_values($dates);
         $fechasObjs = array_map(fn($h) => ['fecha' => $h, 'obj' => \Carbon\Carbon::createFromFormat('d/m/Y', $h)], $headers);
 
-        if ($request->ajax()) {
-            return view('informes.tb9_content', compact('anos', 'meses', 'jornadas', 'profesiones', 'ano', 'mes', 'jornada', 'selectedProfs', 'data', 'headers', 'fechasObjs'));
+        return compact('anos', 'meses', 'jornadas', 'profesiones', 'ano', 'mes', 'jornada', 'selectedProfs', 'data', 'headers', 'fechasObjs');
+    }
+
+    public function index(Request $request)
+    {
+        if (!$request->ajax() && $request->getQueryString()) {
+            return redirect()->route('informes.tb9');
         }
-        return view('informes.tb9', compact('anos', 'meses', 'jornadas', 'profesiones', 'ano', 'mes', 'jornada', 'selectedProfs', 'data', 'headers', 'fechasObjs'));
+
+        $reportData = $this->getReportData($request);
+
+        if ($request->ajax()) {
+            return view('informes.tb9_content', $reportData);
+        }
+        return view('informes.tb9', $reportData);
+    }
+
+    public function imprimir(Request $request)
+    {
+        $reportData = $this->getReportData($request);
+        $reportData['settings'] = Setting::pluck('value', 'key');
+
+        return response()->view('informes.vista_impresion_tb9', $reportData)
+            ->header('Cache-Control', 'no-cache, no-store, must-revalidate')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
     }
 
     public function export(Request $request)

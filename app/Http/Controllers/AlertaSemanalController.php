@@ -16,7 +16,7 @@ class AlertaSemanalController extends Controller
     {
     }
 
-    public function index(Request $request)
+    private function getReportData(Request $request)
     {
         // 1. Obtener AÑOS disponibles en la base de datos
         $anos = RegistroGlobal::distinct()->orderBy('ano', 'desc')->pluck('ano');
@@ -163,7 +163,7 @@ class AlertaSemanalController extends Controller
         // Obtener rango de fechas de la semana epidemiológica (estimado)
         $fechaInfo = $this->getDatesFromWeek($anoDefault, $seDefault);
 
-        $viewData = compact(
+        return compact(
             'anos',
             'anoDefault',
             'meses',
@@ -175,12 +175,27 @@ class AlertaSemanalController extends Controller
             'settings',
             'fechaInfo'
         );
+    }
+
+    public function index(Request $request)
+    {
+        $viewData = $this->getReportData($request);
 
         if ($request->ajax()) {
             return view('informes.alerta_semanal_content', $viewData);
         }
 
         return view('informes.alerta_semanal', $viewData);
+    }
+
+    public function imprimir(Request $request)
+    {
+        $viewData = $this->getReportData($request);
+
+        return response()->view('informes.vista_impresion_alerta_semanal', $viewData)
+            ->header('Cache-Control', 'no-cache, no-store, must-revalidate')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
     }
 
 
