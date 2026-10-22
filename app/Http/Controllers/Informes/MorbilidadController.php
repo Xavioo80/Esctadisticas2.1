@@ -34,7 +34,7 @@ class MorbilidadController extends Controller
             $mes = $this->resolverMesPorDefecto($ano);
 
         $jornada = $request->input('jornada', 'TODAS') ?: 'TODAS';
-        $jornadas = RegistroGlobal::distinct()->whereNotNull('jornada')->where('jornada', '!=', '')->pluck('jornada');
+        $jornadas = $this->getJornadasDisponibles();
 
         $data = $this->calculateMorbilidadData($ano, $mes, $jornada);
         $finalData = $data['finalData'];

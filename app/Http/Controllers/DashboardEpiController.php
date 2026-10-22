@@ -93,8 +93,10 @@ class DashboardEpiController extends Controller
 
     public function index(Request $request)
     {
-        $aniosDisponibles = DB::table('registros_globales')
-            ->select('ano')->distinct()->orderByDesc('ano')->pluck('ano');
+        $aniosDisponibles = \Illuminate\Support\Facades\Cache::remember('rg_distinct_anos_simple', 1800, function() {
+            return DB::table('registros_globales')
+                ->select('ano')->distinct()->whereNotNull('ano')->where('ano', '>', 1900)->orderByDesc('ano')->pluck('ano');
+        });
 
         $seActual = (int) Carbon::now()->format('W');
         $anioActual = (int) date('Y');

@@ -25,7 +25,9 @@ class Dashboard2Controller extends Controller
         $selectedColonia = $request->input('colonia_especifica', ''); // Nueva variable
 
         // 2. Catálogos para filtros
-        $aniosDisponibles = RegistroGlobal::select('ano')->distinct()->orderBy('ano', 'desc')->pluck('ano');
+        $aniosDisponibles = \Illuminate\Support\Facades\Cache::remember('rg_distinct_anos_simple', 1800, function() {
+            return RegistroGlobal::select('ano')->distinct()->whereNotNull('ano')->where('ano', '>', 1900)->orderBy('ano', 'desc')->pluck('ano');
+        });
 
         $mesesTraduccion = [
             'enero' => 'Enero',

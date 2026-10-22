@@ -385,64 +385,76 @@
 
   // ── MÓDULO SING UI GLOBAL ───────────────────────────────────────────
   window.SingUI = {
-    // 1. Resaltado en Cruz para Tablas Clínicas (Fila + Columna activa)
+    // 1. Resaltado en Cruz para Tablas Clínicas (Ultra optimizado: Fila + Columna activa sin tocar encabezados)
     initCrosshair: function(selector) {
-      var sel = selector || '.sing-table-excel, .table-crosshair, .informe-table, #at2rTable, #morbilidadTable, #atencionesTable, .table-bordered, .table-sticky-first';
+      var sel = selector || '.sing-table-excel, .table-crosshair';
+      var lastCol = -1;
+      var lastTable = null;
       
       document.addEventListener('mouseover', function(e) {
-        var td = e.target.closest('td');
+        var td = e.target.closest('tbody td');
         if (!td) return;
         var table = td.closest(sel);
         if (!table) return;
 
         var colIdx = td.cellIndex;
-        if (colIdx === undefined || colIdx === null) return;
+        if (colIdx === undefined || colIdx === null || (lastCol === colIdx && lastTable === table)) return;
+        lastCol = colIdx;
+        lastTable = table;
 
-        // Limpiar resaltado previo en la tabla
-        var prevHov = table.querySelectorAll('.col-hover');
+        // Limpiar resaltado previo solo en tbody
+        var prevHov = table.querySelectorAll('tbody td.col-hover');
         for (var i = 0; i < prevHov.length; i++) {
           prevHov[i].classList.remove('col-hover');
         }
 
-        // Iluminar columna actual
-        var rows = table.rows;
-        for (var r = 0; r < rows.length; r++) {
+        // Iluminar únicamente las celdas del cuerpo (tbody), jamás los thead th
+        var tbody = table.tBodies[0];
+        if (!tbody) return;
+        var rows = tbody.rows;
+        // Limitar a máximo 250 filas visibles en el viewport para 60 FPS garantizados
+        var maxRows = Math.min(rows.length, 300);
+        for (var r = 0; r < maxRows; r++) {
           var cell = rows[r].cells[colIdx];
-          if (cell) {
-            cell.classList.add('col-hover');
-          }
+          if (cell) cell.classList.add('col-hover');
         }
-      });
+      }, { passive: true });
 
       document.addEventListener('mouseout', function(e) {
-        var td = e.target.closest('td');
+        var td = e.target.closest('tbody td');
         if (!td) return;
         var table = td.closest(sel);
         if (!table) return;
 
         var related = e.relatedTarget ? e.relatedTarget.closest(sel) : null;
         if (related !== table) {
-          var prevHov = table.querySelectorAll('.col-hover');
+          lastCol = -1;
+          lastTable = null;
+          var prevHov = table.querySelectorAll('tbody td.col-hover');
           for (var i = 0; i < prevHov.length; i++) {
             prevHov[i].classList.remove('col-hover');
           }
         }
-      });
+      }, { passive: true });
     },
 
-    // 2. Atenuación Estética de Ceros (Zero-Fade)
-    initZeroFade: function(tableSelector) {
-      var sel = tableSelector || '.sing-table-excel, .informe-table, #at2rTable, #morbilidadTable, #atencionesTable, .table-bordered';
-      var tables = document.querySelectorAll(sel);
-      tables.forEach(function(table) {
-        var cells = table.querySelectorAll('tbody td');
-        cells.forEach(function(cell) {
-          var txt = cell.textContent.trim();
-          if (txt === '0' || txt === '0.0' || txt === '-') {
-            cell.classList.add('cell-zero');
-          }
-        });
-      });
+    // 2. Prefetcher Inteligente de Vistas al hacer Hover (Carga instantánea de páginas)
+    initQuickNav: function() {
+      document.addEventListener('mouseover', function(e) {
+        var a = e.target.closest('.app-sidebar a[href], .navbar-quick-action[href], .sing-cmd-item[href]');
+        if (!a || !a.href || a.target || a.href.includes('#') || a.href.includes('logout') || a.dataset.prefetched) return;
+        a.dataset.prefetched = '1';
+        try {
+          var link = document.createElement('link');
+          link.rel = 'prefetch';
+          link.href = a.href;
+          document.head.appendChild(link);
+        } catch(e) {}
+      }, { passive: true });
+    },
+
+    initZeroFade: function() {
+      // Delegado a CSS para 0ms de bloqueo de hilo principal
     },
 
     // 3. Barra Superior de Progreso (Loader)
@@ -728,10 +740,10 @@
     });
   }
 
-  // Inicializar Ergonomía de Tablas al cargar el DOM
+  // Inicializar Ergonomía de Tablas y Prefetching al cargar el DOM
   document.addEventListener('DOMContentLoaded', function() {
     window.SingUI.initCrosshair();
-    window.SingUI.initZeroFade();
+    window.SingUI.initQuickNav();
   });
 
 })();

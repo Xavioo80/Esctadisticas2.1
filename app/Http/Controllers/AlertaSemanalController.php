@@ -18,46 +18,15 @@ class AlertaSemanalController extends Controller
 
     private function getReportData(Request $request)
     {
-        // 1. Obtener AÑOS disponibles en la base de datos
-        $anos = RegistroGlobal::distinct()->orderBy('ano', 'desc')->pluck('ano');
-        if ($anos->isEmpty()) {
-            $anos = collect([(int) date('Y')]);
-        }
-
+        // 1. Obtener AÑOS disponibles en la base de datos (cacheados)
+        $anos = $this->getAnosDisponibles();
         $anoDefault = $request->input('ano', (int) date('Y'));
-        // Si el año solicitado no está en la lista (y no es el actual), usar el primero disponible
         if (!$anos->contains($anoDefault)) {
-            $anoDefault = $anos->first();
+            $anoDefault = $anos->first() ?? (int) date('Y');
         }
 
-        // 2. Obtener MESES disponibles para el AÑO seleccionado
-        $mesesDisponibles = RegistroGlobal::where('ano', $anoDefault)
-            ->distinct()
-            ->pluck('mes')
-            ->toArray();
-
-        $mesMap = [
-            1 => 'ENERO',
-            2 => 'FEBRERO',
-            3 => 'MARZO',
-            4 => 'ABRIL',
-            5 => 'MAYO',
-            6 => 'JUNIO',
-            7 => 'JULIO',
-            8 => 'AGOSTO',
-            9 => 'SEPTIEMBRE',
-            10 => 'OCTUBRE',
-            11 => 'NOVIEMBRE',
-            12 => 'DICIEMBRE',
-        ];
-        $ordenMeses = array_flip($mesMap);
-
-        // Ordenar meses cronológicamente
-        usort($mesesDisponibles, function ($a, $b) use ($ordenMeses) {
-            return ($ordenMeses[strtoupper($a)] ?? 0) <=> ($ordenMeses[strtoupper($b)] ?? 0);
-        });
-
-        $meses = $mesesDisponibles;
+        // 2. Obtener MESES disponibles para el AÑO seleccionado (cacheados)
+        $meses = $this->getMesesDisponibles($anoDefault)->toArray();
         if (empty($meses)) {
             $meses = [$this->getMesNombre((int) date('n'))];
         }

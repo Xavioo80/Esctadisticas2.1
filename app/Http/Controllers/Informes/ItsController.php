@@ -22,9 +22,7 @@ class ItsController extends Controller
     {
         $ano = $request->input('ano');
         if (empty($ano)) {
-            $latestAnoRG = RegistroGlobal::max('ano');
-            $latestAnoInf = Informe::max('ano');
-            $ano = max($latestAnoRG ?: date('Y'), $latestAnoInf ?: date('Y'));
+            $ano = $this->resolverUltimoAnoConDatos();
         }
 
         $mes = $request->input('mes', '');

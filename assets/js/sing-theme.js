@@ -61,6 +61,9 @@
   function setTheme(theme) {
     const validTheme = theme === THEME_LIGHT ? THEME_LIGHT : THEME_DARK;
 
+    // Zero-lag: Desactivar transiciones temporalmente para que el cambio de colores en tablas masivas sea instantáneo
+    document.documentElement.classList.add('sing-no-transitions');
+
     document.documentElement.setAttribute('data-theme', validTheme);
     if (document.body) {
       document.body.setAttribute('data-theme', validTheme);
@@ -76,6 +79,17 @@
 
     // Set cookie for PHP server-side recognition (1 year)
     setCookie(COOKIE_KEY, validTheme, 365);
+
+    // Restaurar transiciones en el siguiente frame sin congelar el hilo principal
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          document.documentElement.classList.remove('sing-no-transitions');
+        });
+      });
+    } else {
+      setTimeout(() => document.documentElement.classList.remove('sing-no-transitions'), 50);
+    }
 
     // Notify listeners (e.g. ApexCharts, custom views)
     window.dispatchEvent(new CustomEvent('sing:theme-change', {

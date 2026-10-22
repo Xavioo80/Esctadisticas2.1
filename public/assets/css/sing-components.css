@@ -2173,18 +2173,34 @@ select.select2-anti-fouc:not(.select2-hidden-accessible) {
   background-color: var(--table-row-hover) !important;
 }
 
-.sing-table-excel td.col-hover,
-.sing-table-excel th.col-hover,
-.table-crosshair td.col-hover,
-.table-crosshair th.col-hover {
+/* Col-hover SOLO en celdas del cuerpo (tbody), NUNCA en los encabezados (th) */
+.sing-table-excel tbody td.col-hover,
+.table-crosshair tbody td.col-hover {
   background-color: rgba(77, 124, 254, 0.08) !important;
 }
 
-[data-theme="dark"] .sing-table-excel td.col-hover,
-[data-theme="dark"] .sing-table-excel th.col-hover,
-[data-theme="dark"] .table-crosshair td.col-hover,
-[data-theme="dark"] .table-crosshair th.col-hover {
+[data-theme="dark"] .sing-table-excel tbody td.col-hover,
+[data-theme="dark"] .table-crosshair tbody td.col-hover {
   background-color: rgba(96, 165, 250, 0.12) !important;
+}
+
+/* Los encabezados de tabla sticky siempre son 100% opacos para evitar que se transparenten al hacer scroll */
+.sing-table-excel thead th,
+.table-crosshair thead th {
+  background-color: var(--table-header-bg, var(--bg-surface)) !important;
+  opacity: 1 !important;
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 25 !important;
+}
+
+/* Zero-Lag Theme Switching (desactiva transiciones durante el cambio de tema para 0ms de retardo) */
+.sing-no-transitions,
+.sing-no-transitions *,
+.sing-no-transitions *::before,
+.sing-no-transitions *::after {
+  transition: none !important;
+  animation-duration: 0.001ms !important;
 }
 
 .sing-table-excel tbody td:hover,

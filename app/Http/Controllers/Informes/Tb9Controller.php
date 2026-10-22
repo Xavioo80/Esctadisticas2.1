@@ -22,7 +22,7 @@ class Tb9Controller extends Controller
 
     private function getReportData(Request $request)
     {
-        $latestAno = RegistroGlobal::whereNotNull('ano')->where('ano', '>', 1900)->orderBy('ano', 'desc')->value('ano');
+        $latestAno = $this->resolverUltimoAnoConDatos();
         $ano = $request->input('ano', $latestAno ?: date('Y'));
         $mes = $request->input('mes', '');
         if (empty($mes)) {
@@ -32,40 +32,10 @@ class Tb9Controller extends Controller
         $jornada = $request->input('jornada', 'TODAS') ?: 'TODAS';
         $selectedProfs = (array) $request->input('profesiones', []);
 
-        $anos = RegistroGlobal::distinct()
-            ->whereNotNull('ano')
-            ->where('ano', '>', 1900)
-            ->orderBy('ano', 'desc')
-            ->pluck('ano');
-
-        if ($anos->isEmpty()) {
-            $anos = collect([date('Y')]);
-        }
-
-        $mesMap = [
-            'ENERO' => 1, 'FEBRERO' => 2, 'MARZO' => 3, 'ABRIL' => 4,
-            'MAYO' => 5, 'JUNIO' => 6, 'JULIO' => 7, 'AGOSTO' => 8,
-            'SEPTIEMBRE' => 9, 'OCTUBRE' => 10, 'NOVIEMBRE' => 11, 'DICIEMBRE' => 12
-        ];
-
-        $mesesRaw = RegistroGlobal::where('ano', $ano)
-            ->whereNotNull('mes')
-            ->where('mes', '!=', '')
-            ->distinct()
-            ->pluck('mes')
-            ->toArray();
-
-        if (empty($mesesRaw)) {
-            $mesesRaw = RegistroGlobal::whereNotNull('mes')->where('mes', '!=', '')->distinct()->pluck('mes')->toArray();
-        }
-
-        $meses = collect($mesesRaw)->map(fn($m) => strtoupper(trim($m)))
-            ->unique()
-            ->sort(fn($a, $b) => ($mesMap[$a] ?? 0) <=> ($mesMap[$b] ?? 0))
-            ->values();
-
-        $jornadas = RegistroGlobal::distinct()->whereNotNull('jornada')->where('jornada', '!=', '')->orderBy('jornada')->pluck('jornada');
-        $profesiones = RegistroGlobal::distinct()->whereNotNull('prof')->where('prof', '!=', '')->orderBy('prof')->pluck('prof');
+        $anos = $this->getAnosDisponibles();
+        $meses = $this->getMesesDisponibles($ano);
+        $jornadas = $this->getJornadasDisponibles();
+        $profesiones = $this->getProfesionesDisponibles();
 
         $query = RegistroGlobal::query()->where('ano', $ano)->where('mes', $mes);
         if ($jornada && $jornada != 'TODAS')
@@ -138,7 +108,7 @@ class Tb9Controller extends Controller
 
     public function export(Request $request)
     {
-        $latestAno = RegistroGlobal::whereNotNull('ano')->where('ano', '>', 1900)->orderBy('ano', 'desc')->value('ano');
+        $latestAno = $this->resolverUltimoAnoConDatos();
         $ano = $request->input('ano', $latestAno ?: date('Y'));
         $mes = $request->input('mes', '');
         if (empty($mes)) {

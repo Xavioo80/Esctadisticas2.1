@@ -83,27 +83,31 @@ class RegistroGlobalController extends Controller
             $selectedYears = [$anos[0]]; // Por defecto el año más reciente
         }
 
-        // Obtener meses disponibles para los años seleccionados (en mayúsculas y ordenados)
-        $mesesRaw = RegistroGlobal::whereIn('ano', $selectedYears)
-            ->select('mes')
-            ->distinct()
-            ->whereNotNull('mes')
-            ->where('mes', '!=', '')
-            ->pluck('mes')
-            ->toArray();
-
+        // Obtener meses disponibles para los años seleccionados (en mayúsculas y ordenados con caché rápida)
         $ordenMeses = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
-        $mesesDisponibles = collect($mesesRaw)
-            ->map(fn($m) => strtoupper(trim((string)$m)))
-            ->filter()
-            ->unique()
-            ->sort(function($a, $b) use ($ordenMeses) {
-                $idxA = array_search($a, $ordenMeses);
-                $idxB = array_search($b, $ordenMeses);
-                return ($idxA === false ? 99 : $idxA) - ($idxB === false ? 99 : $idxB);
-            })
-            ->values()
-            ->toArray();
+        $cacheKeyMeses = 'registros.meses.' . md5(json_encode($selectedYears));
+        $mesesDisponibles = Cache::remember($cacheKeyMeses, 3600, function() use ($selectedYears, $ordenMeses) {
+            $mesesRaw = DB::table('registros_globales')
+                ->whereIn('ano', $selectedYears)
+                ->select('mes')
+                ->distinct()
+                ->whereNotNull('mes')
+                ->where('mes', '!=', '')
+                ->pluck('mes')
+                ->toArray();
+
+            return collect($mesesRaw)
+                ->map(fn($m) => strtoupper(trim((string)$m)))
+                ->filter()
+                ->unique()
+                ->sort(function($a, $b) use ($ordenMeses) {
+                    $idxA = array_search($a, $ordenMeses);
+                    $idxB = array_search($b, $ordenMeses);
+                    return ($idxA === false ? 99 : $idxA) - ($idxB === false ? 99 : $idxB);
+                })
+                ->values()
+                ->toArray();
+        });
 
         $isFilteredRequest = $request->has('years') || $request->has('months') || $request->has('ano') || $request->has('mes');
 
@@ -135,17 +139,15 @@ class RegistroGlobalController extends Controller
             });
         }
 
-        // Orden: 1) Fecha descendente (última a primera), 2) Médico ascendente (agrupado), 3) Lote de ingreso (created_at asc), 4) Número ascendente (1, 2, 3...)
+        // Orden indexado ultrarrápido: Fecha desc, Médico asc, ID asc
         $registros = $query->orderBy('fecha', 'desc')
                            ->orderBy('medico', 'asc')
-                           ->orderBy('created_at', 'asc')
-                           ->orderByRaw('CAST(NULLIF(numero, "") AS UNSIGNED) ASC')
                            ->orderBy('id', 'asc')
                            ->get();
 
         $stats = [
             'total' => $registros->count(),
-            'total_bd' => RegistroGlobal::count()
+            'total_bd' => Cache::remember('registros_globales.total_count', 3600, fn() => DB::table('registros_globales')->count())
         ];
 
         $anoActual = implode(',', $selectedYears);
@@ -204,27 +206,31 @@ class RegistroGlobalController extends Controller
             $selectedYears = [$anos[0]];
         }
 
-        // 2. Obtener meses disponibles para los años seleccionados (en mayúsculas y ordenados)
-        $mesesRaw = RegistroGlobal::whereIn('ano', $selectedYears)
-            ->select('mes')
-            ->distinct()
-            ->whereNotNull('mes')
-            ->where('mes', '!=', '')
-            ->pluck('mes')
-            ->toArray();
-
+        // 2. Obtener meses disponibles para los años seleccionados (en mayúsculas y ordenados con caché rápida)
         $ordenMeses = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
-        $mesesDisponibles = collect($mesesRaw)
-            ->map(fn($m) => strtoupper(trim((string)$m)))
-            ->filter()
-            ->unique()
-            ->sort(function($a, $b) use ($ordenMeses) {
-                $idxA = array_search($a, $ordenMeses);
-                $idxB = array_search($b, $ordenMeses);
-                return ($idxA === false ? 99 : $idxA) - ($idxB === false ? 99 : $idxB);
-            })
-            ->values()
-            ->toArray();
+        $cacheKeyMeses = 'registros.meses.' . md5(json_encode($selectedYears));
+        $mesesDisponibles = Cache::remember($cacheKeyMeses, 3600, function() use ($selectedYears, $ordenMeses) {
+            $mesesRaw = DB::table('registros_globales')
+                ->whereIn('ano', $selectedYears)
+                ->select('mes')
+                ->distinct()
+                ->whereNotNull('mes')
+                ->where('mes', '!=', '')
+                ->pluck('mes')
+                ->toArray();
+
+            return collect($mesesRaw)
+                ->map(fn($m) => strtoupper(trim((string)$m)))
+                ->filter()
+                ->unique()
+                ->sort(function($a, $b) use ($ordenMeses) {
+                    $idxA = array_search($a, $ordenMeses);
+                    $idxB = array_search($b, $ordenMeses);
+                    return ($idxA === false ? 99 : $idxA) - ($idxB === false ? 99 : $idxB);
+                })
+                ->values()
+                ->toArray();
+        });
 
         $isFilteredRequest = $request->has('years') || $request->has('months') || $request->has('ano') || $request->has('mes');
 
@@ -254,11 +260,9 @@ class RegistroGlobalController extends Controller
             });
         }
 
-        // Orden: 1) Fecha descendente (última a primera), 2) Médico ascendente (agrupado), 3) Lote de ingreso (created_at asc), 4) Número ascendente (1, 2, 3...)
+        // Orden indexado ultrarrápido: Fecha desc, Médico asc, ID asc
         $registrosRaw = $query->orderBy('fecha', 'desc')
                               ->orderBy('medico', 'asc')
-                              ->orderBy('created_at', 'asc')
-                              ->orderByRaw('CAST(NULLIF(numero, "") AS UNSIGNED) ASC')
                               ->orderBy('id', 'asc')
                               ->get();
 
@@ -287,13 +291,13 @@ class RegistroGlobalController extends Controller
                         $r->cm ?? '',
                         $r->medico ?? '',
                         $r->prof ?? '',
-                        $r->fecha ? Carbon::parse($r->fecha)->format('Y-m-d') : '',
+                        $r->fecha ? substr($r->fecha, 0, 10) : '',
                         $r->se ?? '',
                         $r->exp ?? '',
                         $r->nombre_paciente ?? '',
                         $r->identidad ?? '',
                         $r->telefono ?? '',
-                        $r->fecha_nacimiento ? Carbon::parse($r->fecha_nacimiento)->format('Y-m-d') : '',
+                        $r->fecha_nacimiento ? substr($r->fecha_nacimiento, 0, 10) : '',
                         $r->etnia ?? '',
                         $r->sexo ?? '',
                         $r->edad ?? '',
@@ -325,13 +329,13 @@ class RegistroGlobalController extends Controller
                     $r->cm ?? '',
                     $r->medico ?? '',
                     $r->prof ?? '',
-                    $r->fecha ? Carbon::parse($r->fecha)->format('Y-m-d') : '',
+                    $r->fecha ? substr($r->fecha, 0, 10) : '',
                     $r->se ?? '',
                     $r->exp ?? '',
                     $r->nombre_paciente ?? '',
                     $r->identidad ?? '',
                     $r->telefono ?? '',
-                    $r->fecha_nacimiento ? Carbon::parse($r->fecha_nacimiento)->format('Y-m-d') : '',
+                    $r->fecha_nacimiento ? substr($r->fecha_nacimiento, 0, 10) : '',
                     $r->etnia ?? '',
                     $r->sexo ?? '',
                     $r->edad ?? '',
@@ -358,7 +362,7 @@ class RegistroGlobalController extends Controller
         $stats = [
             'total_consultas' => $registrosRaw->count(),
             'total_diagnosticos' => $totalDiagnosticos,
-            'total_bd' => RegistroGlobal::count()
+            'total_bd' => Cache::remember('registros_globales.total_count', 3600, fn() => DB::table('registros_globales')->count())
         ];
 
         $anoActual = implode(',', $selectedYears);

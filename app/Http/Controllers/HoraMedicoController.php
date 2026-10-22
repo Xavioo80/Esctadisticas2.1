@@ -88,9 +88,7 @@ class HoraMedicoController extends Controller
                 ),
             ];
 
-            $anos = RegistroGlobal::distinct()->whereNotNull('ano')->where('ano', '>', 1900)->orderBy('ano', 'desc')->pluck('ano');
-            if ($anos->isEmpty())
-                $anos = collect([date('Y')]);
+            $anos = $this->getAnosDisponibles();
             $meses = array_keys($this->mesMap);
             return view($request->ajax() ? 'informes.hora_medico_table' : 'informes.hora_medico', compact('dataByJornada', 'ano', 'mesNombre', 'jornada', 'meses', 'anos', 'diasLaborables', 'diasFinSemana', 'semanasResumen', 'totalDias', 'nombreBusqueda', 'todosLosMedicos', 'settings', 'currentDirectorId'));
         }
@@ -101,24 +99,20 @@ class HoraMedicoController extends Controller
             foreach ($jornadasList as $j)
                 $dataByJornada[$j] = $this->getJornadaData($ano, $mesNombre, $j, $nombreBusqueda, $diasLaborables, $diasFinSemana);
 
-            $anos = RegistroGlobal::distinct()->whereNotNull('ano')->where('ano', '>', 1900)->orderBy('ano', 'desc')->pluck('ano');
-            if ($anos->isEmpty())
-                $anos = collect([date('Y')]);
+            $anos = $this->getAnosDisponibles();
             $meses = array_keys($this->mesMap);
             return view($request->ajax() ? 'informes.hora_medico_table' : 'informes.hora_medico', compact('dataByJornada', 'ano', 'mesNombre', 'jornada', 'meses', 'anos', 'diasLaborables', 'diasFinSemana', 'semanasResumen', 'totalDias', 'nombreBusqueda', 'todosLosMedicos', 'settings', 'currentDirectorId'));
         }
 
         $data = $this->getJornadaData($ano, $mesNombre, $jornada, $nombreBusqueda, $diasLaborables, $diasFinSemana);
-        $anos = RegistroGlobal::distinct()->whereNotNull('ano')->where('ano', '>', 1900)->orderBy('ano', 'desc')->pluck('ano');
-        if ($anos->isEmpty())
-            $anos = collect([date('Y')]);
+        $anos = $this->getAnosDisponibles();
         $meses = array_keys($this->mesMap);
         return view($request->ajax() ? 'informes.hora_medico_table' : 'informes.hora_medico', compact('data', 'ano', 'mesNombre', 'jornada', 'meses', 'anos', 'diasLaborables', 'diasFinSemana', 'semanasResumen', 'totalDias', 'nombreBusqueda', 'todosLosMedicos', 'settings', 'currentDirectorId'));
     }
 
     public function imprimir(Request $request)
     {
-        $latestAno = RegistroGlobal::whereNotNull('ano')->where('ano', '>', 1900)->orderBy('ano', 'desc')->value('ano');
+        $latestAno = $this->resolverUltimoAnoConDatos();
         $ano = $request->input('ano', $latestAno ?: date('Y'));
         $mesNombre = $request->input('mes', '');
         $numToMes = [
@@ -638,9 +632,7 @@ class HoraMedicoController extends Controller
                     $this->getJornadaData($ano, $mesNombre, 'FIN DE SEMANA', $nombreBusqueda, $diasLaborables, $diasFinSemana, true)
                 ),
             ];
-            $anos = RegistroGlobal::distinct()->orderBy('ano', 'desc')->pluck('ano');
-            if ($anos->isEmpty())
-                $anos = [date('Y')];
+            $anos = $this->getAnosDisponibles();
             $meses = array_keys($this->mesMap);
             $jornadas = ['TOTAL JORNADAS', 'CONGLOMERADO SOCIALES', 'MATUTINA', 'VESPERTINA', 'FIN DE SEMANA', 'TOTAL MD Y SS'];
 
@@ -657,9 +649,7 @@ class HoraMedicoController extends Controller
                 $dataByJornada[$j] = $this->getJornadaData($ano, $mesNombre, $j, $nombreBusqueda, $diasLaborables, $diasFinSemana, true);
             }
             $data = $this->getJornadaData($ano, $mesNombre, 'TOTAL JORNADAS', $nombreBusqueda, $diasLaborables, $diasFinSemana, true);
-            $anos = RegistroGlobal::distinct()->orderBy('ano', 'desc')->pluck('ano');
-            if ($anos->isEmpty())
-                $anos = [date('Y')];
+            $anos = $this->getAnosDisponibles();
             $meses = array_keys($this->mesMap);
             $jornadas = ['TOTAL JORNADAS', 'CONGLOMERADO SOCIALES', 'MATUTINA', 'VESPERTINA', 'FIN DE SEMANA', 'TOTAL MD Y SS'];
 
@@ -670,9 +660,7 @@ class HoraMedicoController extends Controller
         }
 
         $data = $this->getJornadaData($ano, $mesNombre, $jornada, $nombreBusqueda, $diasLaborables, $diasFinSemana, true);
-        $anos = RegistroGlobal::distinct()->orderBy('ano', 'desc')->pluck('ano');
-        if ($anos->isEmpty())
-            $anos = [date('Y')];
+        $anos = $this->getAnosDisponibles();
         $meses = array_keys($this->mesMap);
         $jornadas = ['TOTAL JORNADAS', 'CONGLOMERADO SOCIALES', 'MATUTINA', 'VESPERTINA', 'FIN DE SEMANA'];
 
@@ -952,10 +940,7 @@ class HoraMedicoController extends Controller
             $dataByJornada = null;
         }
 
-        $anos = RegistroGlobal::distinct()->orderBy('ano', 'desc')->pluck('ano')->toArray();
-        if (empty($anos)) {
-            $anos = [date('Y'), date('Y') - 1];
-        }
+        $anos = $this->getAnosDisponibles()->toArray();
         $meses = array_keys($this->mesMap);
         $jornadas = $onlySS
             ? ['TOTAL JORNADAS', 'CONGLOMERADO SOCIALES', 'MATUTINA', 'VESPERTINA', 'FIN DE SEMANA', 'TOTAL MD Y SS']
