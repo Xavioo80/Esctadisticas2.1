@@ -588,18 +588,7 @@
   /* ==========================================================================
      TOOLBAR CONTROLS & SELECT2 (SPACIOUS, MODERN DUAL-THEME STYLING & ZERO FOUC)
      ========================================================================== */
-  /* Anti-FOUC: Hide raw native select elements before Select2 JS initialization */
-  select.select2-filter:not(.select2-hidden-accessible) {
-    opacity: 0 !important;
-    position: absolute !important;
-    pointer-events: none !important;
-    z-index: -1 !important;
-    width: 0 !important;
-    height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    border: none !important;
-  }
+  /* Toolbar Select2 styling is centralized in sing-components.css with zero FOUC */
 
   .select2-container--default {
     width: auto !important;
@@ -949,6 +938,22 @@
       </button>
       <button type="button" class="btn btn-toolbar-reset btn-sm btn-icon" data-action="fullscreen" title="Pantalla Completa" style="height: 32px; width: 32px;"><i class="bi bi-fullscreen"></i></button>
     </form>
+    <script>
+      (function() {
+        if (window.jQuery && jQuery.fn.select2) {
+          var card = document.querySelector('.sing-card-excel-fullscreen');
+          var $parent = card ? jQuery(card) : jQuery(document.body);
+          var $y = jQuery('#selectYear');
+          var $m = jQuery('#selectMonth');
+          if ($y.length && !$y.hasClass('select2-hidden-accessible')) {
+            $y.select2({ placeholder: 'Años...', closeOnSelect: false, allowClear: false, dropdownAutoWidth: false, dropdownParent: $parent, width: 'style' });
+          }
+          if ($m.length && !$m.hasClass('select2-hidden-accessible')) {
+            $m.select2({ placeholder: 'Todos los meses...', closeOnSelect: false, allowClear: true, dropdownAutoWidth: false, dropdownParent: $parent, width: 'style' });
+          }
+        }
+      })();
+    </script>
   </div>
 
   <!-- Contenedor con Scroll de la Tabla Excel -->
@@ -1455,8 +1460,6 @@
 @endsection
 
 @push('scripts')
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
   // Safe Storage wrapper for LocalStorage (prevents tracking prevention exception)
@@ -1513,24 +1516,28 @@
     const activeCard = document.querySelector('.sing-card-excel-fullscreen');
     const select2Parent = activeCard ? $(activeCard) : $(document.body);
 
-    // Initialize Top Period Select2
-    $('#selectYear').select2({
-      placeholder: 'Años...',
-      closeOnSelect: false,
-      allowClear: false,
-      dropdownAutoWidth: false,
-      dropdownParent: select2Parent,
-      width: 'style'
-    });
+    // Initialize Top Period Select2 if not already initialized
+    if (!$('#selectYear').hasClass('select2-hidden-accessible')) {
+      $('#selectYear').select2({
+        placeholder: 'Años...',
+        closeOnSelect: false,
+        allowClear: false,
+        dropdownAutoWidth: false,
+        dropdownParent: select2Parent,
+        width: 'style'
+      });
+    }
 
-    $('#selectMonth').select2({
-      placeholder: 'Todos los meses...',
-      closeOnSelect: false,
-      allowClear: true,
-      dropdownAutoWidth: false,
-      dropdownParent: select2Parent,
-      width: 'style'
-    });
+    if (!$('#selectMonth').hasClass('select2-hidden-accessible')) {
+      $('#selectMonth').select2({
+        placeholder: 'Todos los meses...',
+        closeOnSelect: false,
+        allowClear: true,
+        dropdownAutoWidth: false,
+        dropdownParent: select2Parent,
+        width: 'style'
+      });
+    }
 
     // Actualizar meses disponibles dinámicamente al cambiar el año seleccionado
     $('#selectYear').on('change', function () {

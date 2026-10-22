@@ -89,6 +89,13 @@
   function toggleTheme() {
     const currentTheme = getTheme();
     const newTheme = currentTheme === THEME_DARK ? THEME_LIGHT : THEME_DARK;
+
+    // Trigger visual spin animation on theme toggle buttons
+    document.querySelectorAll('.theme-toggle-btn').forEach(btn => {
+      btn.classList.add('is-toggling');
+      setTimeout(() => btn.classList.remove('is-toggling'), 450);
+    });
+
     setTheme(newTheme);
     return newTheme;
   }

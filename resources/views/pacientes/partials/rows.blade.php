@@ -101,10 +101,13 @@
 @empty
     @if(request()->input('append') != '1')
         <tr id="tr-no-pacientes">
-            <td colspan="11" class="py-5 text-center" style="color: var(--text-muted);">
-                <div class="d-flex flex-column align-items-center justify-content-center gap-2">
-                    <i class="bi bi-people" style="font-size: 2rem; opacity: 0.4;"></i>
-                    <span style="font-size: 0.85rem; font-weight: 500;">No se encontraron pacientes registrados</span>
+            <td colspan="11" class="py-4 text-center">
+                <div class="sing-empty-state" style="border: none; background: transparent; padding: 2.5rem 1rem; margin: 0 auto;">
+                    <div class="sing-empty-icon-box">
+                        <i class="bi bi-person-x"></i>
+                    </div>
+                    <div class="sing-empty-title">No se encontraron pacientes</div>
+                    <div class="sing-empty-desc">No hay registros que coincidan con los criterios de búsqueda o filtros ingresados.</div>
                 </div>
             </td>
         </tr>

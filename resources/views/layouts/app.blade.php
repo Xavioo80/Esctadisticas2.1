@@ -74,8 +74,9 @@
   <!-- ApexCharts CDN -->
   <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 
-  <!-- Third-party Plugins CSS -->
+  <!-- Third-party Plugins CSS & JS -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
   <!-- Sing App / Estadísticas 1.7 Core Stylesheets -->
   <link rel="stylesheet" href="{{ asset('assets/css/sing-theme.css') }}?v={{ @filemtime(public_path('assets/css/sing-theme.css')) }}">
@@ -741,6 +742,9 @@ window.abrirPopupGmail = function(url) {
 
 })();
 </script>
+
+<!-- Paleta de Comandos Global (Command Palette) -->
+@include('partials.command_palette')
 
 <!-- Modal Global Asistente IA -->
 @include('partials.ai_chat_modal')

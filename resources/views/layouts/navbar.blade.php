@@ -12,11 +12,11 @@
       <span>Alerta Not</span>
     </a>
 
-    <!-- Search Bar con integración de Asistente IA -->
-    <div class="navbar-search">
+    <!-- Search Bar con integración de Command Palette & Asistente IA -->
+    <div class="navbar-search" onclick="if(typeof abrirCommandPalette === 'function') abrirCommandPalette();" style="cursor: pointer;">
       <i class="bi bi-search navbar-search-icon"></i>
-      <input type="text" placeholder="Pregunta a la IA o busca en Estadísticas (Ctrl + K)..." id="globalSearchInput">
-      <button type="button" class="btn-search-ai-trigger" id="btnNavbarAiTrigger" title="Consultar con Asistente IA (Enter)">
+      <input type="text" placeholder="Buscar informes, módulos o comandos (Ctrl + K)..." id="globalSearchInput" readonly style="cursor: pointer;">
+      <button type="button" class="btn-search-ai-trigger" id="btnNavbarAiTrigger" title="Consultar con Asistente IA">
         <i class="bi bi-robot"></i>
         <span>IA</span>
       </button>
@@ -25,18 +25,18 @@
 
   <div class="navbar-right">
     <!-- Acceso rápido: Ingresos AT-1 (index) -->
-    <a href="{{ route('ingresos.index') }}" class="navbar-action-btn" title="Ingresos AT-1" style="text-decoration:none; width:32px; height:32px; border-radius:var(--radius-sm,6px); display:inline-flex; align-items:center; justify-content:center;">
-      <i class="bi bi-file-earmark-medical-fill" style="font-size: 1.25rem; color: var(--text-primary); line-height: 1;"></i>
+    <a href="{{ route('ingresos.index') }}" class="navbar-quick-action" title="Ingresos AT-1">
+      <i class="bi bi-file-earmark-medical-fill" style="font-size: 1.20rem; color: var(--text-primary); line-height: 1;"></i>
     </a>
 
     <!-- Acceso rápido: Registros AT1 -->
-    <a href="{{ route('registrosat1') }}" class="navbar-action-btn" title="Registros AT-1" style="text-decoration:none; width:32px; height:32px; border-radius:var(--radius-sm,6px); display:inline-flex; align-items:center; justify-content:center;">
-      <i class="bi bi-table" style="font-size: 1.25rem; color: var(--text-primary); line-height: 1;"></i>
+    <a href="{{ route('registrosat1') }}" class="navbar-quick-action" title="Registros AT-1">
+      <i class="bi bi-table" style="font-size: 1.20rem; color: var(--text-primary); line-height: 1;"></i>
     </a>
 
     <!-- Acceso rápido: Informes AT1 -->
-    <a href="{{ route('informesat1') }}" class="navbar-action-btn" title="Informes AT-1" style="text-decoration:none; width:32px; height:32px; border-radius:var(--radius-sm,6px); display:inline-flex; align-items:center; justify-content:center;">
-      <i class="bi bi-file-earmark-bar-graph-fill" style="font-size: 1.25rem; color: var(--color-primary); line-height: 1;"></i>
+    <a href="{{ route('informesat1') }}" class="navbar-quick-action" title="Informes AT-1">
+      <i class="bi bi-file-earmark-bar-graph-fill" style="font-size: 1.20rem; color: var(--color-primary); line-height: 1;"></i>
     </a>
 
     <!-- Quick Add New Record Button (Green with Plus Icon) -->
@@ -45,13 +45,13 @@
     </a>
 
     <!-- Quick Bloc de Notas & Tareas Button -->
-    <a href="{{ route('notas.index') }}" class="navbar-action-btn" title="Bloc de Notas & Gestor de Tareas" style="text-decoration: none; width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center;">
+    <a href="{{ route('notas.index') }}" class="navbar-quick-action" title="Bloc de Notas & Gestor de Tareas">
       <i class="bi bi-journal-text" style="font-size: 1.15rem; color: var(--text-primary);"></i>
     </a>
 
     <!-- Acceso rápido: Correo Gmail en Ventana Popup -->
-    <button type="button" class="navbar-action-btn btn-navbar-gmail" onclick="abrirPopupGmail()" title="Correo Gmail (estadisticacissanmiguel@gmail.com)" style="border:none; background:transparent; width:32px; height:32px; border-radius:var(--radius-sm,6px); display:inline-flex; align-items:center; justify-content:center; cursor:pointer;">
-      <i class="bi bi-envelope-at-fill" style="font-size: 1.25rem; color: #ea4335; line-height: 1;"></i>
+    <button type="button" class="navbar-quick-action btn-navbar-gmail" onclick="abrirPopupGmail()" title="Correo Gmail (estadisticacissanmiguel@gmail.com)">
+      <i class="bi bi-envelope-at-fill" style="font-size: 1.20rem; color: #ea4335; line-height: 1;"></i>
     </button>
 
     <!-- Quick Theme Switcher Button -->
