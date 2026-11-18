@@ -1,10 +1,9 @@
-# Reglas Globales del Proyecto (Estadísticas 1.7 / Sing App)
+<!-- BEGIN:nextjs-agent-rules -->
 
-## 1. Adaptación Obligatoria a Modo Oscuro & Modo Claro
-- **Requisito Fundamental**: Cada componente, vista, tabla, modal, formulario, tarjeta, gráfico o plugin nuevo o modificado **DEBE adaptarse automáticamente al Modo Oscuro (`data-theme="dark"`) y al Modo Claro (`data-theme="light"`)**.
-- **Variables CSS del Sistema**:
-  - No usar colores hexadecimales fijos (#fff, #000, #f8f9fa). Usar variables de `sing-theme.css` (`var(--bg-surface)`, `var(--text-primary)`, `var(--border-color)`, `var(--input-bg)`, etc.).
-- **Plugins y Librerías Externas**:
-  - Toda librería de terceros (Select2, ApexCharts, Flatpickr, etc.) debe tener sus reglas de estilo en `sing-components.css` adaptadas a ambos temas.
-- **Sin Parpadeo (Zero FOUC)**:
-  - Todo cambio visual debe respetar la inicialización sincrónica de tema en `<head>`.
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

@@ -1,0 +1,209 @@
+import { NextResponse } from 'next/server';
+import { queryDatabase, getLocalIsoDate, getLocalSqlTimestamp } from '@/lib/db';
+import { requireSession } from '@/lib/auth';
+
+const mesesNombres = [
+  'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO',
+  'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
+];
+
+function getEpidemWeek(dateStr: string): number {
+  try {
+    const d = new Date(dateStr + 'T12:00:00');
+    if (isNaN(d.getTime())) return 1;
+    const y = d.getFullYear();
+    const jan1 = new Date(y, 0, 1, 12, 0, 0);
+    const dayOfJan1 = jan1.getDay();
+    const firstSun = (dayOfJan1 === 0) ? jan1 : new Date(y, 0, 1 + (7 - dayOfJan1), 12, 0, 0);
+    if (d < firstSun) return 53;
+    return Math.floor(((d.getTime() - firstSun.getTime()) / 86400000) / 7) + 1;
+  } catch {
+    return 1;
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const auth = await requireSession();
+    if (!auth.ok) return auth.response;
+    const session = auth.session;
+    const body = await request.json();
+    const rows = body.rows || (Array.isArray(body) ? body : []);
+
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return NextResponse.json(
+        { success: false, message: 'No se recibieron datos de filas para guardar' },
+        { status: 400 }
+      );
+    }
+
+    const batchCreatedAt = getLocalSqlTimestamp();
+    let savedCount = 0;
+
+    for (let index = 0; index < rows.length; index++) {
+      const row = rows[index];
+      const hasBasicData = !!(row.fecha || row.medico || row.cm || row.nombre_paciente || row.identidad);
+      if (!hasBasicData) continue;
+
+      // Normalizar fecha YYYY-MM-DD
+      let fechaFormatted = row.fecha || getLocalIsoDate();
+      if (typeof fechaFormatted === 'string' && fechaFormatted.includes('/')) {
+        const parts = fechaFormatted.split('/');
+        if (parts.length === 3) {
+          fechaFormatted = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+        }
+      }
+
+      // Normalizar fecha nacimiento
+      let fechaNacFormatted: string | null = row.fecha_nacimiento || null;
+      if (typeof fechaNacFormatted === 'string' && fechaNacFormatted.includes('/')) {
+        const parts = fechaNacFormatted.split('/');
+        if (parts.length === 3) {
+          fechaNacFormatted = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+        }
+      }
+
+      const d = new Date(fechaFormatted + 'T12:00:00');
+      const ano = !isNaN(d.getFullYear()) ? d.getFullYear() : (row.ano || 2026);
+      const mes = !isNaN(d.getMonth()) ? mesesNombres[d.getMonth()] : (row.mes || 'OCTUBRE');
+      const se = row.se || getEpidemWeek(fechaFormatted);
+
+      const sql = `
+        INSERT INTO registros_globales (
+          ano, mes, numero, cm, medico, prof, fecha, se, exp, identidad,
+          nombre_paciente, telefono, fecha_nacimiento, etnia, sexo, edad, tipo,
+          rango, rango_2, rango_3, rango_4, rango_5, cond, cod_col, colonia,
+          cod_1, diagnostico_1, cond_1,
+          cod_2, diagnostico_2, cond_2,
+          cod_3, diagnostico_3, cond_3,
+          cod_4, diagnostico_4, cond_4,
+          cod_5, diagnostico_5, cond_5,
+          cod_6, diagnostico_6, cond_6,
+          cod_7, diagnostico_7, cond_7,
+          sg, sg2, referido_a, referido_de, pg_emb, jornada, sm, user_id, created_at
+        ) VALUES (
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+          ?, ?, ?, ?, ?, ?, ?,
+          ?, ?, ?, ?, ?, ?, ?, ?,
+          ?, ?, ?,
+          ?, ?, ?,
+          ?, ?, ?,
+          ?, ?, ?,
+          ?, ?, ?,
+          ?, ?, ?,
+          ?, ?, ?,
+          ?, ?, ?, ?, ?, ?, ?, ?, ?
+        )
+      `;
+
+      const params = [
+        ano,
+        mes,
+        row.numero || (index + 1),
+        row.cm || '',
+        row.medico || '',
+        row.prof || 'MÉDICO GENERAL',
+        fechaFormatted,
+        se,
+        row.exp || '',
+        row.identidad || '',
+        row.nombre_paciente || '',
+        row.telefono || '',
+        fechaNacFormatted,
+        row.etnia || 'MESTIZO',
+        row.sexo || 'M',
+        Number(row.edad) || 0,
+        row.tipo || 'A',
+        row.rango || '',
+        row.rango_2 || '',
+        row.rango_3 || '',
+        row.rango_4 || '',
+        row.rango_5 || '',
+        row.cond || 'N',
+        row.cod_col || '',
+        row.colonia || '',
+        row.cod_1 || '',
+        row.diagnostico_1 || '',
+        row.cond_1 || '',
+        row.cod_2 || '',
+        row.diagnostico_2 || '',
+        row.cond_2 || '',
+        row.cod_3 || '',
+        row.diagnostico_3 || '',
+        row.cond_3 || '',
+        row.cod_4 || '',
+        row.diagnostico_4 || '',
+        row.cond_4 || '',
+        row.cod_5 || '',
+        row.diagnostico_5 || '',
+        row.cond_5 || '',
+        row.cod_6 || '',
+        row.diagnostico_6 || '',
+        row.cond_6 || '',
+        row.cod_7 || '',
+        row.diagnostico_7 || '',
+        row.cond_7 || '',
+        row.sg || '',
+        row.sg2 || '',
+        row.referido_a || '',
+        row.referido_de || '',
+        row.pg_emb || 'POBLACIONGENERAL',
+        row.jornada || 'MATUTINA',
+        row.sm || '',
+        session?.id || null,
+        batchCreatedAt
+      ];
+
+      await queryDatabase(sql, params);
+      savedCount++;
+
+      // Sincronizar paciente en catálogo de pacientes si tiene DNI
+      if (row.identidad) {
+        const cleanDni = String(row.identidad).replace(/\D/g, '');
+        if (cleanDni.length >= 5 && row.nombre_paciente && !row.nombre_paciente.toUpperCase().startsWith('PACIENTE DE')) {
+          const formattedDni = cleanDni.length === 13
+            ? `${cleanDni.substring(0, 4)}-${cleanDni.substring(4, 8)}-${cleanDni.substring(8)}`
+            : row.identidad;
+
+          try {
+            await queryDatabase(
+              `INSERT INTO pacientes (nombre_completo, dni, dni_limpio, expediente, fecha_nacimiento, colonia, telefono, edad, sexo)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON DUPLICATE KEY UPDATE 
+                 nombre_completo = VALUES(nombre_completo),
+                 expediente = COALESCE(VALUES(expediente), expediente),
+                 fecha_nacimiento = COALESCE(VALUES(fecha_nacimiento), fecha_nacimiento),
+                 colonia = COALESCE(VALUES(colonia), colonia),
+                 telefono = COALESCE(VALUES(telefono), telefono)`,
+              [
+                row.nombre_paciente,
+                formattedDni,
+                cleanDni,
+                row.exp || null,
+                fechaNacFormatted,
+                row.colonia || null,
+                row.telefono || null,
+                Number(row.edad) || null,
+                row.sexo || null
+              ]
+            );
+          } catch (syncErr) {
+            console.warn('[Sync Paciente Warning]:', syncErr);
+          }
+        }
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: `Se guardaron ${savedCount} registros correctamente`,
+      count: savedCount
+    });
+  } catch (error: any) {
+    console.error('[StoreMassive Error]:', error);
+    return NextResponse.json(
+      { success: false, message: error?.message || 'Error guardando registros' },
+      { status: 500 }
+    );
+  }
+}

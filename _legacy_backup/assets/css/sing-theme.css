@@ -1,0 +1,322 @@
+/**
+ * Sing App Theme Tokens (Light & Dark Mode)
+ * Inspired by Flatlogic Sing App UI
+ * Designed for modular PHP integration
+ */
+
+:root {
+  /* Common Brand & Accent Colors */
+  --color-primary: #4d7cfe;
+  --color-primary-rgb: 77, 124, 254;
+  --color-primary-hover: #3b6bef;
+  --color-primary-light: rgba(77, 124, 254, 0.12);
+
+  --color-success: #22c55e;
+  --color-success-rgb: 34, 197, 94;
+  --color-success-light: rgba(34, 197, 94, 0.12);
+
+  --color-warning: #f59e0b;
+  --color-warning-rgb: 245, 158, 11;
+  --color-warning-light: rgba(245, 158, 11, 0.12);
+
+  --color-danger: #ef4444;
+  --color-danger-rgb: 239, 68, 68;
+  --color-danger-light: rgba(239, 68, 68, 0.12);
+
+  --color-info: #06b6d4;
+  --color-info-rgb: 6, 182, 212;
+  --color-info-light: rgba(6, 182, 212, 0.12);
+
+  --color-purple: #8b5cf6;
+  --color-purple-rgb: 139, 92, 246;
+  --color-purple-light: rgba(139, 92, 246, 0.12);
+
+  --color-pink: #ec4899;
+  --color-teal: #14b8a6;
+
+  /* Typography */
+  --font-family-base: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-family-heading: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Layout Dimensions */
+  --sidebar-width: 260px;
+  --sidebar-collapsed-width: 80px;
+  --navbar-height: 52px;
+  --footer-height: 56px;
+
+  /* Border Radii */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* Transitions */
+  --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-base: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Z-Index Hierarchy */
+  --z-navbar: 1020;
+  --z-sidebar: 1030;
+  --z-modal-backdrop: 1040;
+  --z-modal: 1050;
+  --z-toast: 1080;
+  --z-tooltip: 1090;
+}
+
+/* ==========================================================================
+   LIGHT MODE TOKENS
+   ========================================================================== */
+[data-theme="light"],
+:root:not([data-theme="dark"]) {
+  color-scheme: light;
+
+  /* Backgrounds */
+  --bg-body: #f4f6fa;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #ffffff;
+  --bg-surface-hover: #f8fafc;
+  --bg-subtle: #f1f5f9;
+
+  /* Sidebar Light (Modo Claro con Sidebar Oscuro / Dark Slate Elegante) */
+  --sidebar-bg: #151e32;
+  --sidebar-border: #1e293b;
+  --sidebar-text: #f1f5f9;
+  --sidebar-text-muted: #94a3b8;
+  --sidebar-item-hover: rgba(255, 255, 255, 0.08);
+  --sidebar-item-active-bg: rgba(77, 124, 254, 0.22);
+  --sidebar-item-active-text: #60a5fa;
+
+
+  /* Top Navbar */
+  --navbar-bg: #dbe0e8;
+  --navbar-border: #cbd5e1;
+  --navbar-text: #1e293b;
+  --navbar-shadow: 0 1px 4px 0 rgba(0, 0, 0, 0.08);
+
+  /* Typography Colors */
+  --text-primary: #1e293b;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
+  --text-inverse: #ffffff;
+
+  /* Borders & Dividers */
+  --border-color: #cbd5e1;
+  --border-color-subtle: #e2e8f0;
+  --border-color-focus: #4d7cfe;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+
+  /* Form Elements */
+  --input-bg: #ffffff;
+  --input-border: #cbd5e1;
+  --input-focus-border: #4d7cfe;
+  --input-focus-ring: rgba(77, 124, 254, 0.2);
+  --input-text: #1e293b;
+  --input-placeholder: #94a3b8;
+
+  /* Card & Widget specific */
+  --card-bg: #ffffff;
+  --card-border: #cbd5e1;
+  --card-header-border: #cbd5e1;
+  --card-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+
+  /* Table styling */
+  --table-bg: transparent;
+  --table-header-bg: #f8fafc;
+  --table-header-text: #475569;
+  --table-row-hover: #f1f5f9;
+  --table-border: #7b8b9f; /* Cuadrícula y bordes oscuros nítidos para modo claro */
+
+  /* Modal tokens Light */
+  --modal-bg: #ffffff;
+  --modal-header-bg: #f8fafc;
+  --modal-footer-bg: #f8fafc;
+  --modal-border: #cbd5e1;
+  --modal-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.08);
+  --modal-backdrop-bg: rgba(15, 23, 42, 0.65);
+
+  /* Scrollbar */
+  --scrollbar-track: #f1f5f9;
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-thumb-hover: #94a3b8;
+
+  /* Charts Palette */
+  --chart-grid: #e2e8f0;
+  --chart-text: #64748b;
+  --chart-tooltip-bg: #ffffff;
+  --chart-tooltip-text: #1e293b;
+}
+
+/* ==========================================================================
+   DARK MODE TOKENS (SING APP SIGNATURE DEEP NAVY / SLATE)
+   ========================================================================== */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Backgrounds */
+  --bg-body: #0b1120;
+  --bg-surface: #151e32;
+  --bg-surface-elevated: #1e293b;
+  --bg-surface-hover: #26334d;
+  --bg-subtle: #1a233a;
+
+  /* Sidebar Dark */
+  --sidebar-bg: #0f172a;
+  --sidebar-border: #334155;
+  --sidebar-text: #94a3b8;
+  --sidebar-text-muted: #64748b;
+  --sidebar-item-hover: #1e293b;
+  --sidebar-item-active-bg: rgba(77, 124, 254, 0.16);
+  --sidebar-item-active-text: #60a5fa;
+
+  /* Top Navbar */
+  --navbar-bg: rgba(15, 23, 42, 0.85);
+  --navbar-border: #334155;
+  --navbar-text: #e2e8f0;
+  --navbar-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+
+  /* Typography Colors */
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #64748b;
+  --text-inverse: #0b1120;
+
+  /* Borders & Dividers - Mayor contraste para máxima visibilidad */
+  --border-color: #334155;
+  --border-color-subtle: #475569;
+  --border-color-focus: #60a5fa;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 2px 4px 0 rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 6px 16px -2px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 12px 30px -4px rgba(0, 0, 0, 0.55);
+  --shadow-xl: 0 24px 45px -8px rgba(0, 0, 0, 0.65);
+
+  /* Form Elements */
+  --input-bg: #111827;
+  --input-border: #475569;
+  --input-focus-border: #60a5fa;
+  --input-focus-ring: rgba(96, 165, 250, 0.25);
+  --input-text: #f8fafc;
+  --input-placeholder: #64748b;
+
+  /* Card & Widget specific */
+  --card-bg: #151e32;
+  --card-border: #334155;
+  --card-header-border: #334155;
+  --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+
+  /* Table styling - Bordes bien visibles en modo oscuro */
+  --table-bg: transparent;
+  --table-header-bg: #1a233a;
+  --table-header-text: #cbd5e1;
+  --table-row-hover: #1e293b;
+  --table-border: rgba(255, 255, 255, 0.18);
+
+  /* Modal tokens Dark - Elevado con contraste distintivo sobre el fondo de tabla */
+  --modal-bg: #1e293b;
+  --modal-header-bg: #27354f;
+  --modal-footer-bg: #27354f;
+  --modal-border: rgba(255, 255, 255, 0.22);
+  --modal-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.15);
+  --modal-backdrop-bg: rgba(3, 7, 18, 0.8);
+
+  /* Scrollbar */
+  --scrollbar-track: #0f172a;
+  --scrollbar-thumb: #475569;
+  --scrollbar-thumb-hover: #64748b;
+
+  /* Charts Palette */
+  --chart-grid: #334155;
+  --chart-text: #94a3b8;
+  --chart-tooltip-bg: #1e293b;
+  --chart-tooltip-text: #f8fafc;
+}
+
+/* ==========================================================================
+   GLOBAL LAYOUT & COMPATIBILITY LAYER FOR RECOVERED MODULES
+   ========================================================================== */
+html,
+body,
+.app-wrapper,
+.app-main,
+.app-content {
+  background-color: var(--bg-body) !important;
+  color: var(--text-primary) !important;
+}
+
+/* Automatic Dark & Light mapping for Tailwind utility classes in legacy/migrated views */
+[data-theme="dark"] .bg-white {
+  background-color: var(--bg-surface) !important;
+}
+
+[data-theme="dark"] .bg-gray-50,
+[data-theme="dark"] .bg-slate-50,
+[data-theme="dark"] .bg-slate-100 {
+  background-color: var(--bg-subtle) !important;
+}
+
+[data-theme="dark"] .border-gray-200,
+[data-theme="dark"] .border-gray-300,
+[data-theme="dark"] .border-slate-200,
+[data-theme="dark"] .border-slate-300 {
+  border-color: var(--border-color) !important;
+}
+
+[data-theme="dark"] .text-gray-900,
+[data-theme="dark"] .text-slate-900,
+[data-theme="dark"] .text-slate-800,
+[data-theme="dark"] .text-slate-700 {
+  color: var(--text-primary) !important;
+}
+
+[data-theme="dark"] .text-gray-500,
+[data-theme="dark"] .text-gray-600,
+[data-theme="dark"] .text-slate-500,
+[data-theme="dark"] .text-slate-600 {
+  color: var(--text-muted) !important;
+}
+
+[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
+[data-theme="dark"] select,
+[data-theme="dark"] textarea {
+  background-color: var(--input-bg) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-color) !important;
+}
+
+/* Light mode crisp borders and surfaces */
+[data-theme="light"] .bg-white {
+  background-color: #ffffff !important;
+}
+
+[data-theme="light"] .border-gray-200,
+[data-theme="light"] .border-slate-200 {
+  border-color: #e2e8f0 !important;
+}
+
+/* Light mode: Bordes de tablas y cuadrículas más oscuras y nítidas (Excel / Sheets) */
+[data-theme="light"] .table-bordered,
+[data-theme="light"] .table-bordered th,
+[data-theme="light"] .table-bordered td,
+[data-theme="light"] table.table-bordered th,
+[data-theme="light"] table.table-bordered td,
+[data-theme="light"] .sing-table th,
+[data-theme="light"] .sing-table td,
+[data-theme="light"] .sing-table-excel thead th,
+[data-theme="light"] .sing-table-excel tbody td,
+[data-theme="light"] #atencionesTable th,
+[data-theme="light"] #atencionesTable td {
+  border-color: var(--table-border, #7b8b9f) !important;
+}
+
+

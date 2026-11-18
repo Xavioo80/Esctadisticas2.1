@@ -96,7 +96,7 @@
             return {
               originalIndex: index + 1,
               cells: cells,
-              searchText: cells.join(' ').toLowerCase()
+              searchText: null // Lazy-calculated on first query
             };
           });
         }
@@ -104,6 +104,13 @@
         console.error('Error parsing dataset JSON:', e);
       }
       this.filteredRecords = [...this.allRecords];
+    }
+
+    getSearchText(item) {
+      if (!item.searchText) {
+        item.searchText = item.cells.join(' ').toLowerCase();
+      }
+      return item.searchText;
     }
 
     restoreFiltersFromStorage() {
@@ -212,7 +219,7 @@
       const activeColEntries = Object.entries(this.activeFilters).filter(([cStr]) => parseInt(cStr, 10) !== colIndex);
 
       this.allRecords.forEach(item => {
-        if (query && !item.searchText.includes(query)) return;
+        if (query && !this.getSearchText(item).includes(query)) return;
 
         for (const [cStr, allowedSet] of activeColEntries) {
           const c = parseInt(cStr, 10);
@@ -601,7 +608,7 @@
         this.filteredRecords = [...this.allRecords];
       } else {
         this.filteredRecords = this.allRecords.filter(item => {
-          if (query && !item.searchText.includes(query)) return false;
+          if (query && !this.getSearchText(item).includes(query)) return false;
 
           for (const [colIndexStr, allowedSet] of activeColFilters) {
             const c = parseInt(colIndexStr, 10);
@@ -741,9 +748,18 @@
       }
 
       if (typeof window.XLSX === 'undefined') {
-        if (window.SingApp && SingApp.toast) {
+        if (window.SingToast) {
+          SingToast.info('Cargando motor de exportación Excel...', 'Exportar');
+        } else if (window.SingApp && SingApp.toast) {
           SingApp.toast({ title: 'Cargando', message: 'Cargando módulo de exportación Excel...', type: 'info' });
         }
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+        s.onload = () => this.exportXLSX();
+        s.onerror = () => {
+          if (window.SingToast) SingToast.error('No se pudo cargar el motor Excel.', 'Error');
+        };
+        document.head.appendChild(s);
         return;
       }
 

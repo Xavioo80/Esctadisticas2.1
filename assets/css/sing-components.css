@@ -2294,20 +2294,28 @@ tr:hover .zero-fade,
   pointer-events: none;
 }
 
-/* ── 3. Modales Glassmorphism, Escala Suave y Focus Rings ───────────────── */
-.modal-backdrop.show {
-  backdrop-filter: blur(8px) !important;
-  -webkit-backdrop-filter: blur(8px) !important;
-  background-color: var(--modal-backdrop-bg) !important;
+/* ── 3. Modales Glassmorphism, Animación Suave y Focus Rings ───────────────── */
+.modal.fade {
+  transition: opacity 0.24s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
 .modal.fade .modal-dialog {
-  transform: scale(0.96);
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+  transform: scale(0.92) translateY(-24px) !important;
+  opacity: 0 !important;
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.24s ease !important;
 }
 
 .modal.show .modal-dialog {
-  transform: scale(1);
+  transform: scale(1) translateY(0) !important;
+  opacity: 1 !important;
+}
+
+.modal-backdrop.show {
+  opacity: 0.65 !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  background-color: var(--modal-backdrop-bg, rgba(11, 17, 32, 0.72)) !important;
+  transition: opacity 0.24s ease !important;
 }
 
 .modal-sticky-header {
@@ -2411,83 +2419,106 @@ textarea:focus-visible,
   line-height: 1.4;
 }
 
-/* ── 6. Sistema de Toasts Modernos (SingToast) ─────────────────────────── */
+/* ── 6. Sistema de Toasts Modernos en la Parte Superior Derecha (Top-Right) ─────────────────────────── */
 #sing-toast-container {
   position: fixed;
-  bottom: 24px;
-  right: 24px;
-  z-index: 99999;
+  top: 20px;
+  right: 20px;
+  z-index: 999999;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   pointer-events: none;
+  max-width: calc(100vw - 32px);
 }
 
 .sing-toast {
   pointer-events: auto;
   min-width: 320px;
-  max-width: 420px;
-  background: var(--bg-surface-elevated, #1e293b);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md, 12px);
-  box-shadow: var(--shadow-lg);
-  padding: 12px 16px;
+  max-width: 440px;
+  border-radius: var(--radius-md, 10px);
+  box-shadow: 0 12px 30px -4px rgba(0, 0, 0, 0.35), 0 4px 12px rgba(0, 0, 0, 0.15);
+  padding: 14px 18px;
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 14px;
   position: relative;
   overflow: hidden;
-  transform: translateY(20px);
+  transform: translateX(120%);
   opacity: 0;
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease, margin-top 0.25s ease;
+  color: #ffffff;
 }
 
 .sing-toast.show {
-  transform: translateY(0);
+  transform: translateX(0);
   opacity: 1;
 }
 
-.sing-toast-icon {
-  font-size: 1.25rem;
-  flex-shrink: 0;
-  margin-top: 1px;
+/* Estilos de Toasts por Tipo (Inspirados en Sing App Notifications) */
+.sing-toast.success {
+  background: linear-gradient(135deg, #0d9488 0%, #14b8a6 100%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.sing-toast.info {
+  background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.sing-toast.warning {
+  background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.sing-toast.danger {
+  background: linear-gradient(135deg, #e11d48 0%, #dc2626 100%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
-.sing-toast-icon.success { color: var(--color-success); }
-.sing-toast-icon.info { color: var(--color-info); }
-.sing-toast-icon.warning { color: var(--color-warning); }
-.sing-toast-icon.danger { color: var(--color-danger); }
+.sing-toast-icon {
+  font-size: 1.45rem;
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
 .sing-toast-body {
   flex: 1;
+  min-width: 0;
 }
 
 .sing-toast-title {
-  font-size: 0.85rem;
+  font-size: 0.92rem;
   font-weight: 700;
-  color: var(--text-primary);
-  margin-bottom: 2px;
+  color: #ffffff;
+  margin-bottom: 3px;
+  letter-spacing: -0.01em;
 }
 
 .sing-toast-message {
-  font-size: 0.76rem;
-  color: var(--text-secondary);
-  line-height: 1.35;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.92);
+  line-height: 1.4;
+  word-break: break-word;
 }
 
 .sing-toast-close {
   background: transparent;
   border: none;
-  color: var(--text-muted);
+  color: rgba(255, 255, 255, 0.75);
   cursor: pointer;
   padding: 0;
-  font-size: 1rem;
+  font-size: 1.25rem;
   line-height: 1;
-  transition: color var(--transition-fast);
+  transition: color var(--transition-fast), transform var(--transition-fast);
+  margin-top: -2px;
+  margin-right: -4px;
 }
 
 .sing-toast-close:hover {
-  color: var(--text-primary);
+  color: #ffffff;
+  transform: scale(1.15);
 }
 
 .sing-toast-progress {
@@ -2496,17 +2527,50 @@ textarea:focus-visible,
   left: 0;
   height: 3px;
   width: 100%;
-  background-color: var(--color-primary);
+  background-color: rgba(255, 255, 255, 0.45);
   animation: singToastCountdown linear forwards;
 }
-
-.sing-toast.success .sing-toast-progress { background-color: var(--color-success); }
-.sing-toast.danger .sing-toast-progress { background-color: var(--color-danger); }
-.sing-toast.warning .sing-toast-progress { background-color: var(--color-warning); }
 
 @keyframes singToastCountdown {
   from { width: 100%; }
   to { width: 0%; }
+}
+
+/* ── Toolbar Responsiva de Acciones Sing App (Botones Apilables) ─────────── */
+.sing-toolbar-responsive {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  width: 100% !important;
+}
+
+.sing-toolbar-responsive .btn {
+  border-radius: var(--radius-sm, 6px) !important;
+  margin: 0 !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+@media (max-width: 768px) {
+  .sing-toolbar-responsive {
+    gap: 5px !important;
+  }
+  .sing-toolbar-responsive .btn {
+    font-size: 0.78rem !important;
+    padding: 0.35rem 0.6rem !important;
+    flex: 1 1 calc(50% - 5px) !important;
+    min-width: 120px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .sing-toolbar-responsive .btn {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+  }
 }
 
 /* ── 7. Paleta de Comandos Global (Command Palette - Ctrl + K) ─────────── */
@@ -2697,6 +2761,58 @@ textarea:focus-visible,
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
 }
+
+/* ==========================================================================
+   SING APP INSTANT TOP LOADER & SIDEBAR NAVIGATION FEEDBACK (<10ms)
+   ========================================================================== */
+#sing-instant-progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0%;
+  background: linear-gradient(90deg, #3b82f6, #06b6d4, #10b981);
+  box-shadow: 0 0 12px rgba(6, 182, 212, 0.8), 0 0 6px rgba(59, 130, 246, 0.6);
+  z-index: 99999999;
+  pointer-events: none;
+  opacity: 0;
+  transition: width 0.22s cubic-bezier(0.1, 0.85, 0.25, 1), opacity 0.15s ease;
+}
+
+#sing-instant-progress-bar.is-active {
+  opacity: 1 !important;
+  width: 82% !important;
+}
+
+#sing-instant-progress-bar.is-finished {
+  width: 100% !important;
+  opacity: 0 !important;
+  transition: width 0.1s ease, opacity 0.24s ease 0.1s !important;
+}
+
+/* Sidebar Navigating Active Feedback (<10ms user visual confirmation) */
+.sidebar-link.is-navigating {
+  background: var(--sidebar-item-active-bg, rgba(77, 124, 254, 0.18)) !important;
+  color: var(--color-primary, #3b82f6) !important;
+  position: relative;
+}
+
+.sidebar-link.is-navigating .nav-icon {
+  animation: singNavIconPulse 0.55s infinite alternate ease-in-out !important;
+  color: var(--color-primary, #3b82f6) !important;
+}
+
+@keyframes singNavIconPulse {
+  0% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  100% {
+    transform: scale(1.22);
+    filter: drop-shadow(0 0 8px var(--color-primary, #3b82f6));
+  }
+}
+
 
 
 

@@ -189,17 +189,87 @@
       }
     });
 
-    // Click Ripple Micro-interaction for all sidebar links
+    // ------------------------------------------------------------------------
+    // INSTANT NAVIGATION & PREFETCHING FOR ALL SIDEBAR LINKS (<10ms FEEDBACK)
+    // ------------------------------------------------------------------------
+    const progressBar = document.getElementById('sing-instant-progress-bar');
+    const prefetchedUrls = new Set();
+
+    function prefetchUrl(url) {
+      if (!url || url.startsWith('javascript:') || url.startsWith('#') || url.includes('/logout') || url.includes('export')) {
+        return;
+      }
+      if (prefetchedUrls.has(url)) return;
+      prefetchedUrls.add(url);
+
+      // Speculative <link rel="prefetch">
+      try {
+        const link = document.createElement('link');
+        link.rel = 'prefetch';
+        link.href = url;
+        link.as = 'document';
+        document.head.appendChild(link);
+      } catch (e) {}
+
+      // Background fetch to warm HTTP cache
+      if (window.fetch) {
+        fetch(url, { priority: 'low', credentials: 'same-origin' }).catch(() => {});
+      }
+    }
+
+    function startInstantProgress(linkElement) {
+      if (progressBar) {
+        progressBar.classList.remove('is-finished');
+        progressBar.style.width = '0%';
+        progressBar.style.opacity = '1';
+        void progressBar.offsetWidth; // Force reflow
+        progressBar.classList.add('is-active');
+      }
+      if (linkElement) {
+        document.querySelectorAll('.sidebar-link.is-navigating').forEach(el => el.classList.remove('is-navigating'));
+        linkElement.classList.add('is-navigating');
+      }
+    }
+
+    // Attach hover & touch speculative prefetch + instant navigation trigger
     const allSidebarLinks = document.querySelectorAll('.sidebar-link');
     allSidebarLinks.forEach(link => {
+      const href = link.getAttribute('href');
+      const isNavigable = href && !href.startsWith('javascript:') && !href.startsWith('#');
+
+      if (isNavigable) {
+        // Prefetch on hover (desktop) or touchstart (mobile)
+        link.addEventListener('mouseenter', () => prefetchUrl(href), { passive: true });
+        link.addEventListener('pointerenter', () => prefetchUrl(href), { passive: true });
+        link.addEventListener('touchstart', () => prefetchUrl(href), { passive: true });
+
+        // Immediate visual feedback on mouse press (<10ms)
+        link.addEventListener('pointerdown', function (e) {
+          if (e.button === 0) {
+            startInstantProgress(this);
+          }
+        });
+      }
+
       link.addEventListener('click', function (e) {
         createRippleEffect(e, this);
+        if (isNavigable && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && e.button === 0) {
+          startInstantProgress(this);
+        }
         if (sidebarMenu) {
           SafeStorage.setSession('sing_sidebar_scroll', sidebarMenu.scrollTop.toString());
         }
-        // Click ripple and save scroll
       });
     });
+
+    // When the new page finishes loading, gracefully finish progress bar
+    if (progressBar) {
+      progressBar.classList.add('is-finished');
+      setTimeout(() => {
+        progressBar.classList.remove('is-active', 'is-finished');
+        progressBar.style.width = '0%';
+      }, 400);
+    }
   }
 
   /**
