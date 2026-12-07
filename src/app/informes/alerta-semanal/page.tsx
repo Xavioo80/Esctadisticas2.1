@@ -71,15 +71,16 @@ export default function AlertaSemanalPage() {
   const [modalDetails, setModalDetails] = useState<CaseDetail[]>([]);
   const [modalSummaryByDay, setModalSummaryByDay] = useState<Record<string, number>>({});
 
-  const fetchData = useCallback(async (silent = false, overrideAno?: string, overrideMes?: string) => {
+  const fetchData = useCallback(async (silent = false, overrideAno?: string, overrideMes?: string, overrideSe?: number) => {
     if (!silent) setLoading(true);
     try {
       const params = new URLSearchParams();
       const a = overrideAno || selectedAno;
       const m = overrideMes || selectedMes;
+      const s = overrideSe !== undefined ? overrideSe : selectedSe;
       if (a) params.set('ano', a);
       if (m) params.set('mes', m);
-      if (selectedSe) params.set('se', String(selectedSe));
+      if (s) params.set('se', String(s));
 
       const res = await fetch(`/api/informes/alerta-semanal?${params.toString()}`);
       const data = await res.json();
@@ -89,9 +90,9 @@ export default function AlertaSemanalPage() {
         setMeses(data.meses || []);
         setSemanas(data.semanas || []);
 
-        if (data.selectedAno) setSelectedAno(data.selectedAno);
-        if (data.selectedMes) setSelectedMes(data.selectedMes);
-        if (data.selectedSe) setSelectedSe(data.selectedSe);
+        if (data.selectedAno && data.selectedAno !== selectedAno) setSelectedAno(data.selectedAno);
+        if (data.selectedMes && data.selectedMes !== selectedMes) setSelectedMes(data.selectedMes);
+        if (data.selectedSe && Number(data.selectedSe) !== Number(selectedSe)) setSelectedSe(Number(data.selectedSe));
 
         setRows(data.results || []);
         setColdChainStatus(data.coldChainStatus || 'NORMAL');
@@ -118,20 +119,21 @@ export default function AlertaSemanalPage() {
         const pRes = await fetch('/api/periodos');
         const pData = await pRes.json();
         if (isMounted && pData.success) {
-          const initAno = saved?.selectedAno || pData.latestYear || '2027';
+          const validAnos: string[] = Array.isArray(pData.availableYears) ? pData.availableYears.map(String) : [];
+          const initAno = (saved?.selectedAno && validAnos.includes(String(saved.selectedAno)))
+            ? String(saved.selectedAno)
+            : (pData.latestYear || validAnos[0] || String(new Date().getFullYear()));
           const initMes = saved?.selectedMes || pData.latestMonth || 'ENERO';
           setSelectedAno(initAno);
           setSelectedMes(initMes);
-          if (pData.availableYears?.length) setAnos(pData.availableYears);
+          if (validAnos.length) setAnos(validAnos);
           setFiltersReady(true);
-          fetchData(false, initAno, initMes);
           return;
         }
       } catch (e) {
         console.error('Error fetching periodos in Alerta Semanal:', e);
       }
       if (isMounted) setFiltersReady(true);
-      fetchData();
     }
     init();
     return () => { isMounted = false; };
@@ -140,7 +142,8 @@ export default function AlertaSemanalPage() {
   useEffect(() => {
     if (!filtersReady) return;
     saveFilters('cis_filters_alerta_semanal', { selectedAno, selectedMes, selectedSe });
-  }, [filtersReady, selectedAno, selectedMes, selectedSe]);
+    fetchData(false, selectedAno, selectedMes, selectedSe);
+  }, [filtersReady, selectedAno, selectedMes, selectedSe, fetchData]);
 
   // Fullscreen listener
   useEffect(() => {
