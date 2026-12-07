@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import * as XLSX from 'xlsx';
 import {
   Plus, Search, Pencil, Trash2, ClipboardList, X, Save, Download, RefreshCw, UserSearch, Calendar,
 } from 'lucide-react';
@@ -290,35 +291,28 @@ export default function Menores5Page() {
     } catch {}
   };
 
-  const handleExportCsv = () => {
+  const handleExportExcel = () => {
     if (rows.length === 0) return;
-    const header = 'Expediente,Identidad,Nombre,F.Nacimiento,Sexo,Edad,Tipo,Madre/Tutor,Telefono,Colonia,Patologia Inicial,Seguimientos,Patologias Seguimiento';
-    const lines = rows.map((r) =>
-      [
-        r.numero_expediente,
-        r.identidad || '',
-        r.nombre_completo || '',
-        fmtDate(r.fecha_nacimiento),
-        r.sexo || '',
-        r.edad ?? '',
-        r.tipo_edad || '',
-        r.nombre_madre_tutor || '',
-        r.telefono || '',
-        r.colonia || '',
-        r.patologia || '',
-        r.total_seguimientos || 0,
-        r.patologias_seguimiento || '',
-      ]
-        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
-        .join(',')
-    );
-    const blob = new Blob(['\uFEFF' + [header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `menores_5_anios_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const data = rows.map((r) => ({
+      Expediente: r.numero_expediente || '',
+      Identidad: r.identidad || '',
+      Nombre: r.nombre_completo || '',
+      'F. Nacimiento': fmtDate(r.fecha_nacimiento),
+      Sexo: r.sexo || '',
+      Edad: r.edad ?? '',
+      Tipo: r.tipo_edad || '',
+      'Madre / Tutor': r.nombre_madre_tutor || '',
+      Teléfono: r.telefono || '',
+      Colonia: r.colonia || '',
+      'Patología Inicial': r.patologia || '',
+      Seguimientos: r.total_seguimientos || 0,
+      'Patologías Seguimiento': r.patologias_seguimiento || '',
+    }));
+    const ws = XLSX.utils.json_to_sheet(data);
+    ws['!cols'] = Object.keys(data[0]).map((k) => ({ wch: Math.max(14, k.length + 6) }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Menores_5_Anios');
+    XLSX.writeFile(wb, `menores_5_anios_${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
   return (
@@ -337,10 +331,10 @@ export default function Menores5Page() {
           </span>
           <button
             type="button"
-            onClick={handleExportCsv}
-            className="h-8 px-3 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            onClick={handleExportExcel}
+            className="h-8 px-3 rounded-md border border-emerald-500/40 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
           >
-            <Download size={14} /> Exportar CSV
+            <Download size={14} /> Exportar Excel
           </button>
           <button
             type="button"

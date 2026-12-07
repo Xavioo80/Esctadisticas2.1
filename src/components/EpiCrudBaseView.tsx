@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import * as XLSX from 'xlsx';
 import { Plus, Search, Pencil, Trash2, X, Save, Download, RefreshCw, UserSearch } from 'lucide-react';
 import { showAlert, showConfirm } from '@/lib/swal';
 import { formatDateMaskLive, finalizeDateMask } from '@/app/ingresos/create/utils';
@@ -217,25 +218,22 @@ export default function EpiCrudBaseView({
     }
   };
 
-  const handleExportCsv = () => {
+  const handleExportExcel = () => {
     if (rows.length === 0) return;
-    const cols = fields.map((f) => f.key);
-    const header = fields.map((f) => `"${f.label}"`).join(',');
-    const lines = rows.map((r) =>
-      cols
-        .map((k) => {
-          const val = r[k] ?? '';
-          return `"${String(val).replace(/"/g, '""')}"`;
-        })
-        .join(',')
-    );
-    const blob = new Blob(['\uFEFF' + [header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${modulo}_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const data = rows.map((r) => {
+      const obj: Record<string, any> = {};
+      for (const f of fields) {
+        const raw = r[f.key];
+        obj[f.label] = f.type === 'date' ? (formatIsoToDisplay(raw) || '') : (raw ?? '');
+      }
+      return obj;
+    });
+    const ws = XLSX.utils.json_to_sheet(data);
+    ws['!cols'] = fields.map((f) => ({ wch: Math.max(14, Math.min(34, f.label.length + 8)) }));
+    const wb = XLSX.utils.book_new();
+    const sheetName = (modulo || 'Datos').slice(0, 31).toUpperCase();
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    XLSX.writeFile(wb, `${modulo}_${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
   const tableFields = fields.filter((f) => f.inTable !== false);
@@ -257,10 +255,10 @@ export default function EpiCrudBaseView({
           </span>
           <button
             type="button"
-            onClick={handleExportCsv}
-            className="h-8 px-3 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            onClick={handleExportExcel}
+            className="h-8 px-3 rounded-md border border-emerald-500/40 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
           >
-            <Download size={14} /> Exportar CSV
+            <Download size={14} /> Exportar Excel
           </button>
           <button
             type="button"

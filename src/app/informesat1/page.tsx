@@ -352,24 +352,7 @@ export default function InformesAt1Page() {
   };
 
   const handleExportCSV = async () => {
-    if (exporting) return;
-    setExporting(true);
-    try {
-      const exportRows = await fetchAllFilteredForExport();
-      const ws = XLSX.utils.json_to_sheet(exportRows);
-      const csv = XLSX.utils.sheet_to_csv(ws);
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `Informes_AT1_Segmentado_${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      console.error('Error exporting CSV:', err);
-    } finally {
-      setExporting(false);
-    }
+    await handleExportXLSX();
   };
 
   const handleApplyColumnFilter = (columnKey: string, selectedValues: string[] | null) => {
