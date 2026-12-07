@@ -305,7 +305,7 @@ export async function GET(request: Request) {
     const indicadoresTB = [
       {
         id: 'sintomaticos',
-        label: 'SINTOMÁTICOS RESPIRATORIOS / CASOS PRESUNTIVOS (AT2R)',
+        label: 'CASOS PRESUNTIVOS',
         dias: sintomaticosDias,
         total: sintomaticosTotal,
       },

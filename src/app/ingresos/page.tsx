@@ -1,4 +1,5 @@
 'use client';
+import { showAlert, showConfirm } from '@/lib/swal';
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -58,10 +59,24 @@ interface DiaLote {
   medicos: MedicoLote[];
 }
 
+const MESES_TITULO_MAP = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+];
+
+function toMonthTitle(raw: string): string {
+  const clean = String(raw || '').trim().toLowerCase();
+  if (!clean || clean === 'todos') return 'Todos';
+  const found = MESES_TITULO_MAP.find((m) => m.toLowerCase() === clean);
+  return found || raw;
+}
+
 export default function IngresosIndexPage() {
   const { theme, toggleTheme } = useTheme();
-  const [availableYears, setAvailableYears] = useState<string[]>(['2027', '2026', '2025', '2024']);
-  const [ano, setAno] = useState('2027');
+  const [availableYears, setAvailableYears] = useState<string[]>(['2026', '2025', '2024']);
+  const [monthsByYear, setMonthsByYear] = useState<Record<string, string[]>>({});
+  const [jornadasList, setJornadasList] = useState<string[]>(['MATUTINA', 'VESPERTINA', 'NOCTURNA', 'JORNADA EXTENDIDA', 'FIN DE SEMANA']);
+  const [ano, setAno] = useState('2026');
   const [mes, setMes] = useState('Enero');
   const [fechaEspecifica, setFechaEspecifica] = useState('');
   const [medico, setMedico] = useState('Todos los médicos');
@@ -139,11 +154,25 @@ export default function IngresosIndexPage() {
         if (data.kpis) {
           setKpis(data.kpis);
         }
-        if (data.medicosList && data.medicosList.length > 0) {
+        if (Array.isArray(data.medicosList)) {
           setMedicosList(data.medicosList);
+          if (
+            targetMedico &&
+            targetMedico !== 'Todos los médicos' &&
+            data.medicosList.length > 0 &&
+            !data.medicosList.includes(targetMedico)
+          ) {
+            setMedico('Todos los médicos');
+          }
         }
         if (data.availableYears && data.availableYears.length > 0) {
           setAvailableYears(data.availableYears);
+        }
+        if (data.monthsByYear && typeof data.monthsByYear === 'object') {
+          setMonthsByYear(data.monthsByYear);
+        }
+        if (Array.isArray(data.jornadasList) && data.jornadasList.length > 0) {
+          setJornadasList(data.jornadasList);
         }
       }
     } catch (error) {
@@ -382,8 +411,19 @@ export default function IngresosIndexPage() {
             <select
               value={ano}
               onChange={(e) => {
-                setAno(e.target.value);
-                fetchDatosReales(e.target.value, mes, fechaEspecifica, medico, jornada);
+                const nextAno = e.target.value;
+                const monthsForYear = (monthsByYear[nextAno] || []).map(toMonthTitle);
+                const nextMes =
+                  nextAno === 'Todos'
+                    ? mes
+                    : monthsForYear.length > 0 && mes !== 'Todos' && !monthsForYear.includes(mes)
+                    ? monthsForYear[monthsForYear.length - 1]
+                    : mes;
+                setAno(nextAno);
+                setMes(nextMes);
+                setFechaEspecifica('');
+                setMedico('Todos los médicos');
+                fetchDatosReales(nextAno, nextMes, '', 'Todos los médicos', jornada);
               }}
               className="h-[34px] bg-[var(--input-bg)] border border-[var(--input-border)] text-[var(--input-text)] rounded-[3px] text-xs font-normal px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all shadow-xs cursor-pointer"
             >
@@ -394,40 +434,58 @@ export default function IngresosIndexPage() {
             </select>
           </div>
 
-          {/* Filtro: MES */}
+          {/* Filtro: MES (en cascada según Año) */}
           <div className="flex flex-col gap-1">
             <label className="text-[10px] font-semibold tracking-wider uppercase text-[var(--text-muted)]">Mes</label>
             <select
               value={mes}
               onChange={(e) => {
-                setMes(e.target.value);
-                fetchDatosReales(ano, e.target.value, fechaEspecifica, medico, jornada);
+                const nextMes = e.target.value;
+                setMes(nextMes);
+                setFechaEspecifica('');
+                setMedico('Todos los médicos');
+                fetchDatosReales(ano, nextMes, '', 'Todos los médicos', jornada);
               }}
               className="h-[34px] bg-[var(--input-bg)] border border-[var(--input-border)] text-[var(--input-text)] rounded-[3px] text-xs font-normal px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all shadow-xs cursor-pointer"
             >
-              <option value="Enero">Enero</option>
-              <option value="Febrero">Febrero</option>
-              <option value="Marzo">Marzo</option>
-              <option value="Abril">Abril</option>
-              <option value="Mayo">Mayo</option>
-              <option value="Junio">Junio</option>
-              <option value="Julio">Julio</option>
-              <option value="Agosto">Agosto</option>
-              <option value="Septiembre">Septiembre</option>
-              <option value="Octubre">Octubre</option>
-              <option value="Noviembre">Noviembre</option>
-              <option value="Diciembre">Diciembre</option>
+              {(() => {
+                const availableForYear =
+                  ano !== 'Todos' && monthsByYear[ano]?.length
+                    ? monthsByYear[ano].map(toMonthTitle)
+                    : MESES_TITULO_MAP;
+                const list = availableForYear.includes(mes) || mes === 'Todos'
+                  ? availableForYear
+                  : [...availableForYear, mes];
+                return list.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ));
+              })()}
               <option value="Todos">Todos los meses</option>
             </select>
           </div>
 
-          {/* Filtro: FECHA ESPECÍFICA */}
+          {/* Filtro: FECHA ESPECÍFICA (sincroniza Año, Mes y tabla automáticamente) */}
           <div className="flex flex-col gap-1">
             <label className="text-[10px] font-semibold tracking-wider uppercase text-[var(--text-muted)]">Fecha Específica</label>
             <input
               type="date"
               value={fechaEspecifica}
-              onChange={(e) => setFechaEspecifica(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setFechaEspecifica(val);
+                if (val && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
+                  const [yPart, mPart] = val.split('-');
+                  const monthIdx = parseInt(mPart, 10) - 1;
+                  const nextMes = MESES_TITULO_MAP[monthIdx] || mes;
+                  setAno(yPart);
+                  setMes(nextMes);
+                  setExpandedDates((prev) => (prev.includes(val) ? prev : [...prev, val]));
+                  fetchDatosReales(yPart, nextMes, val, 'Todos los médicos', jornada);
+                  setMedico('Todos los médicos');
+                } else {
+                  fetchDatosReales(ano, mes, '', medico, jornada);
+                }
+              }}
               className="h-[34px] bg-[var(--input-bg)] border border-[var(--input-border)] text-[var(--input-text)] rounded-[3px] text-xs font-normal px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all shadow-xs cursor-pointer"
             />
           </div>
@@ -494,9 +552,9 @@ export default function IngresosIndexPage() {
               className="h-[34px] bg-[var(--input-bg)] border border-[var(--input-border)] text-[var(--input-text)] rounded-[3px] text-xs font-normal px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all shadow-xs cursor-pointer"
             >
               <option value="Todas las jornadas">Todas las jornadas</option>
-              <option value="MATUTINA">MATUTINA</option>
-              <option value="VESPERTINA">VESPERTINA</option>
-              <option value="FIN DE SEMANA">FIN DE SEMANA</option>
+              {jornadasList.map((j) => (
+                <option key={j} value={j}>{j}</option>
+              ))}
             </select>
           </div>
 
@@ -725,7 +783,7 @@ export default function IngresosIndexPage() {
                                   <button
                                     type="button"
                                     onClick={async () => {
-                                      if (!confirm(`¿Eliminar todos los registros de ${med.medico} en la fecha ${dia.fechaFormateada} (${med.atenciones} atenciones)? Esta acción es permanente.`)) return;
+                                      if (!(await showConfirm(`¿Eliminar todos los registros de ${med.medico} en la fecha ${dia.fechaFormateada} (${med.atenciones} atenciones)? Esta acción es permanente.`))) return;
                                       try {
                                         const res = await fetch('/api/ingresos/eliminar-grupo', {
                                           method: 'POST',
@@ -734,13 +792,13 @@ export default function IngresosIndexPage() {
                                         });
                                         const d = await res.json();
                                         if (d.success) {
-                                          alert(d.message);
+                                          showAlert(d.message);
                                           fetchDatosReales();
                                         } else {
-                                          alert(d.message || 'Error al eliminar');
+                                          showAlert(d.message || 'Error al eliminar');
                                         }
                                       } catch (err) {
-                                        alert('Error de conexión');
+                                        showAlert('Error de conexión');
                                       }
                                     }}
                                     className="w-7 h-7 flex items-center justify-center rounded-[3px] border border-[var(--border-color)] bg-[var(--bg-surface-elevated)] hover:bg-rose-500/10 text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-500/30 transition-all shadow-2xs cursor-pointer"
@@ -796,7 +854,7 @@ export default function IngresosIndexPage() {
                                       <button
                                         type="button"
                                         onClick={async () => {
-                                          if (!confirm(`¿Eliminar solo el Envío #${sub.envioNum} de ${med.medico} (${sub.atenciones} atenciones)?`)) return;
+                                          if (!(await showConfirm(`¿Eliminar solo el Envío #${sub.envioNum} de ${med.medico} (${sub.atenciones} atenciones)?`))) return;
                                           try {
                                             const res = await fetch('/api/ingresos/eliminar-grupo', {
                                               method: 'POST',
@@ -805,13 +863,13 @@ export default function IngresosIndexPage() {
                                             });
                                             const d = await res.json();
                                             if (d.success) {
-                                              alert(d.message);
+                                              showAlert(d.message);
                                               fetchDatosReales();
                                             } else {
-                                              alert(d.message || 'Error al eliminar envío');
+                                              showAlert(d.message || 'Error al eliminar envío');
                                             }
                                           } catch {
-                                            alert('Error de conexión');
+                                            showAlert('Error de conexión');
                                           }
                                         }}
                                         className="w-7 h-7 flex items-center justify-center rounded border border-[var(--border-color)] bg-[var(--bg-surface)] hover:bg-rose-500/10 text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
@@ -851,7 +909,7 @@ export default function IngresosIndexPage() {
           <span className="opacity-40">•</span>
           <button
             type="button"
-            onClick={() => alert('Soporte Técnico: Sistema Estadísticas 1.7')}
+            onClick={() => showAlert('Soporte Técnico: Sistema Estadísticas 1.7')}
             className="hover:text-blue-500 transition-colors font-normal cursor-pointer"
           >
             Soporte Técnico

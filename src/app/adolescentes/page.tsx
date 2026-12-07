@@ -1,4 +1,5 @@
 'use client';
+import { showAlert } from '@/lib/swal';
 
 import React from 'react';
 import { usePersistedState } from '@/hooks/usePersistedFilters';
@@ -50,7 +51,7 @@ export default function AdolescentesPage() {
         </div>
 
         <button
-          onClick={() => alert('Abriendo formulario de evaluación de adolescente...')}
+          onClick={() => showAlert('Abriendo formulario de evaluación de adolescente...')}
           className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-500/20 transition-all hover:scale-105"
         >
           <Plus size={16} />
@@ -123,7 +124,7 @@ export default function AdolescentesPage() {
                 <td className="py-3 px-4 font-mono text-slate-400">{item.ultimo_control}</td>
                 <td className="py-3 px-4 text-right">
                   <button
-                    onClick={() => alert(`Historial clínico de ${item.nombre_completo}`)}
+                    onClick={() => showAlert(`Historial clínico de ${item.nombre_completo}`)}
                     className="text-xs text-blue-400 hover:underline font-semibold"
                   >
                     Ver Controles

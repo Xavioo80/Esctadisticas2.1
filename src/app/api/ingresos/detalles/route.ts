@@ -57,31 +57,40 @@ export async function GET(request: Request) {
 
     const rawRegistros = await queryDatabase<any>(sql, queryParams);
 
+    const formatDbDateToDisplay = (raw: any): { display: string; iso: string } => {
+      if (!raw) return { display: '', iso: '' };
+      if (raw instanceof Date && !isNaN(raw.getTime())) {
+        const y = raw.getFullYear();
+        const m = String(raw.getMonth() + 1).padStart(2, '0');
+        const d = String(raw.getDate()).padStart(2, '0');
+        if (y < 1900) return { display: '', iso: '' };
+        return { display: `${d}/${m}/${y}`, iso: `${y}-${m}-${d}` };
+      }
+      const s = String(raw).trim();
+      const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (isoMatch) {
+        return { display: `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`, iso: `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}` };
+      }
+      const dmyMatch = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (dmyMatch) {
+        const d = dmyMatch[1].padStart(2, '0');
+        const m = dmyMatch[2].padStart(2, '0');
+        return { display: `${d}/${m}/${dmyMatch[3]}`, iso: `${dmyMatch[3]}-${m}-${d}` };
+      }
+      const parsed = new Date(s);
+      if (!isNaN(parsed.getTime()) && parsed.getFullYear() >= 1900) {
+        const y = parsed.getFullYear();
+        const m = String(parsed.getMonth() + 1).padStart(2, '0');
+        const d = String(parsed.getDate()).padStart(2, '0');
+        return { display: `${d}/${m}/${y}`, iso: `${y}-${m}-${d}` };
+      }
+      return { display: '', iso: '' };
+    };
+
     // Formatear registros para el spreadsheet
     const registros = rawRegistros.map((item: any, idx: number) => {
-      let fDisplay = '';
-      if (item.fecha) {
-        let fStr = String(item.fecha);
-        if (fStr.includes('T')) fStr = fStr.split('T')[0];
-        if (fStr.includes('-')) {
-          const p = fStr.split('-');
-          if (p.length === 3) fDisplay = `${p[2].padStart(2, '0')}/${p[1].padStart(2, '0')}/${p[0]}`;
-        } else {
-          fDisplay = fStr;
-        }
-      }
-
-      let fNacDisplay = '';
-      if (item.fecha_nacimiento) {
-        let fnStr = String(item.fecha_nacimiento);
-        if (fnStr.includes('T')) fnStr = fnStr.split('T')[0];
-        if (fnStr.includes('-')) {
-          const p = fnStr.split('-');
-          if (p.length === 3) fNacDisplay = `${p[2].padStart(2, '0')}/${p[1].padStart(2, '0')}/${p[0]}`;
-        } else {
-          fNacDisplay = fnStr;
-        }
-      }
+      const fParsed = formatDbDateToDisplay(item.fecha);
+      const fnParsed = formatDbDateToDisplay(item.fecha_nacimiento);
 
       // Convertir nulos en strings vacíos
       const rowClean: Record<string, any> = {};
@@ -93,9 +102,9 @@ export async function GET(request: Request) {
         ...rowClean,
         id: item.id,
         numero: item.numero || idx + 1,
-        fecha: fDisplay,
-        fecha_iso: item.fecha ? String(item.fecha).split('T')[0] : fecha,
-        fecha_nacimiento: fNacDisplay,
+        fecha: fParsed.display,
+        fecha_iso: fParsed.iso || fecha,
+        fecha_nacimiento: fnParsed.display,
       };
     });
 

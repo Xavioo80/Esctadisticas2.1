@@ -22,12 +22,12 @@ interface MorbilidadRow {
 
 export default function MorbilidadPage() {
   const [loading, setLoading] = useState<boolean>(true);
-  const [anos, setAnos] = useState<string[]>(['2027', '2026', '2025', '2024']);
+  const [anos, setAnos] = useState<string[]>(['2026', '2025', '2024']);
   const [meses, setMeses] = useState<string[]>([]);
   const [jornadas, setJornadas] = useState<string[]>([]);
 
-  const [selectedAno, setSelectedAno] = useState<string>('2027');
-  const [selectedMes, setSelectedMes] = useState<string>('ENERO');
+  const [selectedAno, setSelectedAno] = useState<string>('2026');
+  const [selectedMes, setSelectedMes] = useState<string>('DICIEMBRE');
   const [selectedJornada, setSelectedJornada] = useState<string>('TODAS');
 
   const [rows, setRows] = useState<MorbilidadRow[]>([]);
@@ -63,8 +63,8 @@ export default function MorbilidadPage() {
         setMeses(data.meses || []);
         setJornadas(data.jornadas || []);
 
-        if (!overrideAno && data.selectedAno) setSelectedAno(data.selectedAno);
-        if (!overrideMes && data.selectedMes) setSelectedMes(data.selectedMes);
+        if (data.selectedAno && data.selectedAno !== selectedAno) setSelectedAno(data.selectedAno);
+        if (data.selectedMes && data.selectedMes !== selectedMes) setSelectedMes(data.selectedMes);
 
         setRows(data.finalData || []);
         setTotalGeneral(data.totalGeneral || {});
@@ -102,11 +102,20 @@ export default function MorbilidadPage() {
         const pRes = await fetch('/api/periodos');
         const pData = await pRes.json();
         if (isMounted && pData.success) {
-          const initAno = saved?.selectedAno || pData.latestYear || '2027';
-          const initMes = saved?.selectedMes || pData.latestMonth || 'ENERO';
+          const validYears: string[] = pData.availableYears || [];
+          const savedAnoVal = saved?.selectedAno && (validYears.length === 0 || validYears.includes(saved.selectedAno))
+            ? saved.selectedAno
+            : null;
+          const initAno = savedAnoVal || pData.latestYear || validYears[0] || '2026';
+          const validMonths: string[] = (pData.monthsByYear?.[initAno] || []).map((m: string) => m.toUpperCase());
+          const savedMesNorm = saved?.selectedMes ? saved.selectedMes.toUpperCase() : '';
+          const savedMesVal = savedMesNorm && (validMonths.length === 0 || validMonths.includes(savedMesNorm))
+            ? savedMesNorm
+            : null;
+          const initMes = savedMesVal || (pData.latestMonth || 'DICIEMBRE').toUpperCase();
           setSelectedAno(initAno);
           setSelectedMes(initMes);
-          if (pData.availableYears?.length) setAnos(pData.availableYears);
+          if (validYears.length) setAnos(validYears);
           setFiltersReady(true);
           fetchData(false, initAno, initMes);
           return;

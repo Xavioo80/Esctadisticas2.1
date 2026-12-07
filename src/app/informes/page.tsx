@@ -1,4 +1,5 @@
 'use client';
+import { showAlert } from '@/lib/swal';
 
 import React from 'react';
 import {
@@ -108,14 +109,14 @@ export default function InformesPage() {
 
             <div className="flex items-center gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
               <button
-                onClick={() => alert(`Descargando ${inf.codigo} en Excel...`)}
+                onClick={() => showAlert(`Descargando ${inf.codigo} en Excel...`)}
                 className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-all"
               >
                 <Download size={14} />
                 Excel (.xlsx)
               </button>
               <button
-                onClick={() => alert(`Generando versión imprimible de ${inf.codigo}...`)}
+                onClick={() => showAlert(`Generando versión imprimible de ${inf.codigo}...`)}
                 className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold border text-slate-300 hover:text-white transition-all"
                 style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-subtle)' }}
               >

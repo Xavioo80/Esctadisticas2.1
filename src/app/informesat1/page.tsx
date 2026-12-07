@@ -281,10 +281,18 @@ export default function InformesAt1Page() {
     const p = new URLSearchParams();
     p.set('action', 'filterValues');
     p.set('col', colKey);
+    if (selectedYears.length > 0) p.set('anos', selectedYears.join(','));
+    if (selectedMonths.length > 0) p.set('meses', selectedMonths.join(','));
+    if (search.trim()) p.set('search', search.trim());
+    const otherFilters = { ...columnFilters };
+    delete otherFilters[colKey];
+    if (Object.keys(otherFilters).length > 0) {
+      p.set('colFilters', JSON.stringify(otherFilters));
+    }
     const res = await fetch(`/api/informesat1?${p.toString()}`);
     const json = await res.json();
     return json.success && Array.isArray(json.values) ? json.values : [];
-  }, []);
+  }, [selectedYears, selectedMonths, search, columnFilters]);
 
   // Manejador para abrir el Modal de Edición solo de Diagnóstico
   const handleOpenEdit = (fila: FilaInformesAt1) => {
@@ -476,6 +484,7 @@ export default function InformesAt1Page() {
       prev.map((r) => (r.id === recordId ? { ...r, [field]: formattedDate } : r))
     );
 
+    const targetFila = filas.find((r) => r.id === recordId);
     try {
       const res = await fetch('/api/informesat1', {
         method: 'POST',
@@ -483,6 +492,7 @@ export default function InformesAt1Page() {
         body: JSON.stringify({
           action: 'update-date',
           id: recordId,
+          registro_id: targetFila?.registro_id,
           field,
           date: formattedDate,
         }),

@@ -20,11 +20,16 @@ export async function DELETE(
       );
     }
 
-    // Opcionalmente eliminar de informes relacionados si existieran
+    // Eliminar de informes y notificaciones_svs relacionados si existieran
     try {
       await queryDatabase('DELETE FROM informes WHERE registro_id = ?', [regId]);
     } catch {
       // Ignorar si la tabla no existe o no tiene relación
+    }
+    try {
+      await queryDatabase('DELETE FROM notificaciones_svs WHERE registro_id = ?', [regId]);
+    } catch {
+      // Ignorar si no existe
     }
 
     const result: any = await queryDatabase(

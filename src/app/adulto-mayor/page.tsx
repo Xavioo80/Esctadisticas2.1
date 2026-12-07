@@ -1,4 +1,5 @@
 'use client';
+import { showAlert } from '@/lib/swal';
 
 import React from 'react';
 import { usePersistedState } from '@/hooks/usePersistedFilters';
@@ -50,7 +51,7 @@ export default function AdultoMayorPage() {
         </div>
 
         <button
-          onClick={() => alert('Abriendo Cédula de Evaluación Geriátrica Integral...')}
+          onClick={() => showAlert('Abriendo Cédula de Evaluación Geriátrica Integral...')}
           className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-500/20 transition-all hover:scale-105"
         >
           <Plus size={16} />
@@ -129,7 +130,7 @@ export default function AdultoMayorPage() {
                 </td>
                 <td className="py-3 px-4 text-right">
                   <button
-                    onClick={() => alert(`Cédula completa de ${item.nombre}`)}
+                    onClick={() => showAlert(`Cédula completa de ${item.nombre}`)}
                     className="text-xs text-blue-400 hover:underline font-semibold"
                   >
                     Ver Cédula

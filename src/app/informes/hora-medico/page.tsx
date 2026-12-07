@@ -1,4 +1,5 @@
 'use client';
+import { showAlert } from '@/lib/swal';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
@@ -339,7 +340,7 @@ export default function HoraMedicoPage() {
   const toggleFullScreen = () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(err => {
-        alert(`Error: ${err.message}`);
+        showAlert(`Error: ${err.message}`);
       });
     } else {
       if (document.exitFullscreen) {
@@ -802,10 +803,10 @@ export default function HoraMedicoPage() {
 
                     return (
                       <tr key={jName} className="font-normal bg-slate-100/70 dark:bg-slate-800/70">
-                        <td className="sticky left-0 bg-slate-200 dark:bg-slate-800 font-normal border border-slate-300 dark:border-slate-700 p-1">
+                        <td className="sticky left-0 z-20 bg-slate-200 dark:bg-slate-800 font-normal border border-slate-300 dark:border-slate-700 p-1">
                           {jIdx + 1}
                         </td>
-                        <td className="sticky left-[30px] bg-slate-200 dark:bg-slate-800 text-left pl-2 font-normal uppercase border border-slate-300 dark:border-slate-700 p-1">
+                        <td className="sticky left-[30px] z-20 bg-slate-200 dark:bg-slate-800 text-left pl-2 font-normal uppercase border border-slate-300 dark:border-slate-700 p-1">
                           TOTAL JORNADA {jName}
                         </td>
                         <td className="border border-slate-300 dark:border-slate-700 p-1 font-normal">{Math.round(jTotals.acuerdo)}</td>
@@ -916,7 +917,7 @@ export default function HoraMedicoPage() {
 
                   return (
                     <tr>
-                      <td colSpan={2} className="sticky left-0 bg-slate-300 dark:bg-slate-700 text-right pr-3 font-normal border border-slate-400 dark:border-slate-600 p-1.5">
+                      <td colSpan={2} className="sticky left-0 z-20 bg-slate-300 dark:bg-slate-700 text-right pr-3 font-normal border border-slate-400 dark:border-slate-600 p-1.5">
                         {isTotalJornadas ? 'TOTAL REGIONAL (TODAS LAS JORNADAS)' : `TOTAL JORNADA ${jornada}`}
                       </td>
                       <td className="border border-slate-400 dark:border-slate-600 p-1 font-normal">{Math.round(grand.acuerdo)}</td>

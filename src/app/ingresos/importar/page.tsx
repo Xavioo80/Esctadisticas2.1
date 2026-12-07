@@ -1,4 +1,5 @@
 'use client';
+import { showAlert, showConfirm } from '@/lib/swal';
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
@@ -215,7 +216,7 @@ export default function RegistrosExcelPage() {
 
   // Delete Record
   const handleDeleteRecord = async (id: number) => {
-    if (!confirm('¿Está seguro de eliminar este registro importado?')) return;
+    if (!(await showConfirm('¿Está seguro de eliminar este registro importado?'))) return;
     try {
       const res = await fetch(`/api/ingresos/importar?id=${id}`, { method: 'DELETE' });
       const data = await res.json();
@@ -236,7 +237,7 @@ export default function RegistrosExcelPage() {
         body: JSON.stringify({ action: 'sincronizar_pacientes' }),
       });
       const data = await res.json();
-      alert(data.message || 'Pacientes sincronizados');
+      showAlert(data.message || 'Pacientes sincronizados');
     } catch (e) {
       console.error(e);
     }
@@ -342,7 +343,7 @@ export default function RegistrosExcelPage() {
         setWizardStep(2);
       } catch (err) {
         console.error('Error reading excel:', err);
-        alert('Error al leer el archivo Excel. Asegúrese de que tenga formato tabular válido.');
+        showAlert('Error al leer el archivo Excel. Asegúrese de que tenga formato tabular válido.');
       }
     };
     reader.readAsBinaryString(file);

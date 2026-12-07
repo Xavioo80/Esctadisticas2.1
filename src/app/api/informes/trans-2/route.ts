@@ -143,8 +143,8 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
 
-    let ano = searchParams.get('ano') || '';
-    let mes = searchParams.get('mes') || '';
+    let ano = (searchParams.get('ano') || '').trim();
+    let mes = (searchParams.get('mes') || '').trim().toUpperCase();
 
     const cachedPeriodos = await getCachedPeriodos();
     const anos = cachedPeriodos.anos;

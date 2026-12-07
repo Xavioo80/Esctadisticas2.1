@@ -18,9 +18,37 @@ function AppShell({ children }: { children: React.ReactNode }) {
   const { sidebarCollapsed, setSidebarCollapsed } = useGlobalConfig();
   const [sidebarHovered, setSidebarHovered] = React.useState(false);
 
-  // Cierre automático de sesión tras 10 minutos de inactividad del usuario
+  // Cierre automático de sesión tras 10 minutos de inactividad del usuario (configurable en Personalización)
+  const [idleTimeoutEnabled, setIdleTimeoutEnabled] = React.useState(true);
+
   useEffect(() => {
-    if (pathname === '/login') return;
+    const readIdleSetting = () => {
+      try {
+        const cookieMatch = document.cookie.match(/(?:^|;\s*)sing_idle_timeout_enabled=([^;]+)/);
+        if (cookieMatch) {
+          setIdleTimeoutEnabled(cookieMatch[1] !== '0');
+          return;
+        }
+        const stored = localStorage.getItem('sing_idle_timeout_enabled');
+        if (stored !== null) {
+          setIdleTimeoutEnabled(stored !== '0');
+          return;
+        }
+      } catch {}
+      setIdleTimeoutEnabled(true);
+    };
+
+    readIdleSetting();
+    window.addEventListener('cis-idle-setting-changed', readIdleSetting);
+    window.addEventListener('storage', readIdleSetting);
+    return () => {
+      window.removeEventListener('cis-idle-setting-changed', readIdleSetting);
+      window.removeEventListener('storage', readIdleSetting);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (pathname === '/login' || !idleTimeoutEnabled) return;
 
     let timer: ReturnType<typeof setTimeout> | null = null;
     let loggingOut = false;
@@ -28,12 +56,20 @@ function AppShell({ children }: { children: React.ReactNode }) {
     const triggerInactivityLogout = async () => {
       if (loggingOut) return;
       loggingOut = true;
+      const currentTarget =
+        typeof window !== 'undefined'
+          ? `${window.location.pathname}${window.location.search || ''}`
+          : pathname;
       try {
         await fetch('/api/auth/me', { method: 'POST' });
       } catch {
         // ignore network errors during timeout logout
       }
-      router.replace('/login?expired=1');
+      const redirectParam =
+        currentTarget && currentTarget !== '/' && currentTarget !== '/login'
+          ? `&redirect=${encodeURIComponent(currentTarget)}`
+          : '';
+      router.replace(`/login?expired=1${redirectParam}`);
       router.refresh();
     };
 
@@ -57,7 +93,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
       if (timer) clearTimeout(timer);
       events.forEach((ev) => window.removeEventListener(ev, resetTimer));
     };
-  }, [pathname, router]);
+  }, [pathname, router, idleTimeoutEnabled]);
 
   // Interceptor global de sesión expirada (401) o cambio obligatorio (403) en llamadas API
   useEffect(() => {
@@ -76,7 +112,12 @@ function AppShell({ children }: { children: React.ReactNode }) {
         if (isApiCall && !isAuthEndpoint && !redirecting) {
           if (response.status === 401) {
             redirecting = true;
-            router.replace('/login?expired=1');
+            const currentTarget = `${window.location.pathname}${window.location.search || ''}`;
+            const redirectParam =
+              currentTarget && currentTarget !== '/' && currentTarget !== '/login'
+                ? `&redirect=${encodeURIComponent(currentTarget)}`
+                : '';
+            router.replace(`/login?expired=1${redirectParam}`);
             router.refresh();
           } else if (response.status === 403) {
             const cloned = response.clone();
@@ -106,7 +147,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
   const isSidebarExpanded = !sidebarCollapsed || sidebarHovered;
 
   return (
-    <div className="h-screen max-h-screen overflow-hidden flex print:h-auto print:max-h-none print:overflow-visible print:block">
+    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden flex print:h-auto print:max-h-none print:overflow-visible print:block">
       {/* Sidebar Navigation */}
       <React.Suspense fallback={null}>
         <Sidebar
@@ -119,7 +160,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Application Area */}
       <div
         id="app-main-shell"
-        className="flex-1 flex flex-col min-w-0 h-screen max-h-screen overflow-hidden transition-[margin-left] duration-75 ease-out max-lg:!ml-0 print:m-0 print:p-0 print:h-auto print:max-h-none print:overflow-visible print:w-full print:block"
+        className="flex-1 flex flex-col min-w-0 h-[100dvh] max-h-[100dvh] overflow-hidden transition-[margin-left] duration-75 ease-out max-lg:!ml-0 print:m-0 print:p-0 print:h-auto print:max-h-none print:overflow-visible print:w-full print:block"
         style={{
           marginLeft: isSidebarExpanded
             ? 'var(--sidebar-width, 260px)'
@@ -129,7 +170,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
         <Navbar />
         <main
           suppressHydrationWarning
-          className="flex-1 p-2 sm:p-3 flex flex-col min-h-0 overflow-hidden print:p-0 print:m-0 print:h-auto print:max-h-none print:overflow-visible print:w-full print:block"
+          className="flex-1 p-1.5 sm:p-3 flex flex-col min-h-0 overflow-y-auto overflow-x-hidden lg:overflow-hidden print:p-0 print:m-0 print:h-auto print:max-h-none print:overflow-visible print:w-full print:block"
         >
           <div
             className="w-full h-full flex flex-col min-h-0 mx-auto transition-all duration-300"
@@ -155,6 +196,7 @@ export function ClientProviders({ children }: { children: React.ReactNode }) {
         {!isAuthPage && <TableCrosshairManager />}
         {!isAuthPage && <TableFloatingCustomizer />}
         {!isAuthPage && <GlobalSettingsDrawer />}
+        {/* Menú contextual personalizado deshabilitado en versión web para mantener click derecho nativo */}
         <AppShell>{children}</AppShell>
       </GlobalConfigProvider>
     </ThemeProvider>

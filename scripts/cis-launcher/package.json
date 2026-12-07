@@ -1,0 +1,15 @@
+{
+  "name": "cis-launcher",
+  "version": "1.0.0",
+  "description": "Inicializador y consola de control para proyectos locales CIS (Estadísticas 2.0, Club del Diabético, ESFAM, Vacunación y UTA)",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "dev": "tsc && node dist/server.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.0.0"
+  }
+}

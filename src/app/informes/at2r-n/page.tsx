@@ -930,13 +930,13 @@ export default function At2rNPage() {
               return (
                 <tr key={rIdx} className={`${rowClass} transition-colors group`}>
                   {/* N° Column */}
-                  <td className="sticky left-0 z-10 sticky-col-num border-r border-slate-300 dark:border-slate-700 py-1 px-1.5 text-center font-bold text-[10px] text-slate-400 group-hover:bg-blue-100/40 dark:group-hover:bg-blue-900/40">
+                  <td className="sticky left-0 z-20 sticky-col-num bg-white dark:bg-slate-900 border-r border-slate-300 dark:border-slate-700 py-1 px-1.5 text-center font-bold text-[10px] text-slate-400 group-hover:bg-blue-50 dark:group-hover:bg-[#172554]">
                     {rIdx + 1}
                   </td>
 
                   {/* Concepto Column (Sticky left, wraps long text into 2+ lines) */}
                   <td
-                    className="sticky left-9 z-10 sticky-col-first cell-wrap border-r border-slate-300 dark:border-slate-700 px-2.5 py-1 text-left font-medium text-slate-800 dark:text-slate-100 text-[11px] w-[230px] max-w-[250px] leading-tight group-hover:bg-blue-100/40 dark:group-hover:bg-blue-900/40"
+                    className="sticky left-9 z-20 sticky-col-first cell-wrap bg-white dark:bg-slate-900 border-r border-slate-300 dark:border-slate-700 px-2.5 py-1 text-left font-medium text-slate-800 dark:text-slate-100 text-[11px] w-[230px] max-w-[250px] leading-tight group-hover:bg-blue-50 dark:group-hover:bg-[#172554]"
                     title={row.label}
                   >
                     {row.label}

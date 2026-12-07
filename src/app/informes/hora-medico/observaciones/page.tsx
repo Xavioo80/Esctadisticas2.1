@@ -1,4 +1,5 @@
 'use client';
+import { showAlert } from '@/lib/swal';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
@@ -213,7 +214,7 @@ export default function ObservacionesHoraMedicoPage() {
   const toggleFullScreen = () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(err => {
-        alert(`Error activando pantalla completa: ${err.message}`);
+        showAlert(`Error activando pantalla completa: ${err.message}`);
       });
     } else {
       if (document.exitFullscreen) {

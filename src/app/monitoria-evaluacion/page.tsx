@@ -1,4 +1,5 @@
 'use client';
+import { showConfirm } from '@/lib/swal';
 
 import React, { useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
@@ -202,7 +203,7 @@ export default function MonitoriaEvaluacionPage() {
   };
 
   const handleDeleteMeta = async (id: number) => {
-    if (!confirm('¿Eliminar este parámetro de meta?')) return;
+    if (!(await showConfirm('¿Eliminar este parámetro de meta?'))) return;
     setSaving(true);
     try {
       const res = await fetch(`/api/monitoria-evaluacion?id=${id}`, { method: 'DELETE' });
@@ -783,7 +784,7 @@ export default function MonitoriaEvaluacionPage() {
                       <tr>
                         <td
                           colSpan={36}
-                          className="sticky left-0 bg-slate-200/80 dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 px-3 py-1 text-left font-black text-[10.5px] uppercase tracking-wider text-slate-800 dark:text-slate-100"
+                          className="sticky left-0 z-20 bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-3 py-1 text-left font-black text-[10.5px] uppercase tracking-wider text-slate-800 dark:text-slate-100"
                         >
                           {sec.seccion}
                         </td>

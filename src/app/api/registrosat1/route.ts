@@ -1,7 +1,31 @@
 import { NextResponse } from 'next/server';
-import { queryDatabase, getCachedPeriodos } from '@/lib/db';
+import { queryDatabase, getCachedPeriodos, getDbPool, invalidateMetadataCache } from '@/lib/db';
 import { buildColumnFilterSql, getDistinctColumnExpr } from '@/lib/at1SqlFilters';
 import { requireSession } from '@/lib/auth';
+
+const MESES_ES = [
+  'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO',
+  'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE',
+];
+
+function normalizeSqlDate(val: unknown): string | null {
+  if (val === null || val === undefined) return null;
+  const s = String(val).trim();
+  if (!s || s === '-') return null;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  if (s.includes('/')) {
+    const parts = s.split('/');
+    if (parts.length === 3) {
+      const d = parts[0].padStart(2, '0');
+      const m = parts[1].padStart(2, '0');
+      const y = parts[2].trim();
+      if (/^\d{4}$/.test(y) && /^\d{2}$/.test(m) && /^\d{2}$/.test(d)) {
+        return `${y}-${m}-${d}`;
+      }
+    }
+  }
+  return null;
+}
 
 const ALLOWED_REGISTROS_FILTER_COLS = new Set([
   'numero', 'cm', 'medico', 'prof', 'fecha', 'se', 'exp', 'identidad',
@@ -55,8 +79,9 @@ export async function GET(request: Request) {
         fParams.push(...fAnos);
       }
       if (fMeses.length > 0 && !fMeses.includes('Todos')) {
-        fWhere.push(`mes IN (${fMeses.map(() => '?').join(',')})`);
-        fParams.push(...fMeses);
+        const upperMeses = fMeses.map((m) => m.trim().toUpperCase());
+        fWhere.push(`mes IN (${upperMeses.map(() => '?').join(',')})`);
+        fParams.push(...upperMeses);
       }
       if (fSearch.trim()) {
         fWhere.push(`(
@@ -288,19 +313,90 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { action } = body;
 
-    // 1. Acción: updateFull (Actualización integral de fila con todos los campos y 7 diagnósticos)
+    // 1. Acción: updateFull (Actualización integral preservando campos no enviados)
     if (action === 'update-full' && body.id) {
-      let dbDate = body.fecha;
-      if (dbDate && dbDate.includes('/')) {
-        const parts = dbDate.split('/');
-        if (parts.length === 3) dbDate = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+      const db = getDbPool();
+      const [existingRows] = await db.query<any[]>(
+        `SELECT * FROM registros_globales WHERE id = ? LIMIT 1`,
+        [body.id]
+      );
+      const existing = existingRows?.[0];
+      if (!existing) {
+        return NextResponse.json({ success: false, message: 'Registro no encontrado.' }, { status: 404 });
       }
 
-      let dbNacDate = body.fecha_nacimiento;
-      if (dbNacDate && dbNacDate.includes('/')) {
-        const parts = dbNacDate.split('/');
-        if (parts.length === 3) dbNacDate = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+      const pick = (key: string, fallback: any = '') =>
+        body[key] !== undefined ? body[key] : existing[key] ?? fallback;
+
+      const dbDate = normalizeSqlDate(pick('fecha', null));
+      const dbNacDate = normalizeSqlDate(pick('fecha_nacimiento', null));
+
+      let resolvedAno = String(pick('ano', '') || '').trim();
+      let resolvedMes = String(pick('mes', '') || '').trim().toUpperCase();
+      if (dbDate && /^\d{4}-\d{2}-\d{2}$/.test(dbDate)) {
+        const [yStr, mStr] = dbDate.split('-');
+        const mIdx = parseInt(mStr, 10) - 1;
+        if (!resolvedAno || body.fecha !== undefined) resolvedAno = yStr;
+        if ((!resolvedMes || body.fecha !== undefined) && mIdx >= 0 && mIdx < 12) {
+          resolvedMes = MESES_ES[mIdx];
+        }
       }
+
+      const merged = {
+        numero: pick('numero', '0'),
+        cm: pick('cm', ''),
+        medico: pick('medico', ''),
+        prof: pick('prof', ''),
+        fecha: dbDate,
+        se: pick('se', ''),
+        exp: pick('exp', ''),
+        identidad: pick('identidad', ''),
+        nombre_paciente: pick('nombre_paciente', ''),
+        telefono: pick('telefono', ''),
+        fecha_nacimiento: dbNacDate,
+        etnia: pick('etnia', 'MESTIZO'),
+        sexo: pick('sexo', ''),
+        edad: pick('edad', ''),
+        tipo: pick('tipo', ''),
+        rango: pick('rango', ''),
+        rango_2: pick('rango_2', ''),
+        rango_3: pick('rango_3', ''),
+        rango_4: pick('rango_4', ''),
+        rango_5: pick('rango_5', ''),
+        cond: pick('cond', ''),
+        cod_col: pick('cod_col', ''),
+        colonia: pick('colonia', ''),
+        cod_1: pick('cod_1', ''),
+        diagnostico_1: pick('diagnostico_1', ''),
+        cond_1: pick('cond_1', ''),
+        sg: pick('sg', ''),
+        cod_2: pick('cod_2', ''),
+        diagnostico_2: pick('diagnostico_2', ''),
+        cond_2: pick('cond_2', ''),
+        cod_3: pick('cod_3', ''),
+        diagnostico_3: pick('diagnostico_3', ''),
+        cond_3: pick('cond_3', ''),
+        cod_4: pick('cod_4', ''),
+        diagnostico_4: pick('diagnostico_4', ''),
+        cond_4: pick('cond_4', ''),
+        cod_5: pick('cod_5', ''),
+        diagnostico_5: pick('diagnostico_5', ''),
+        cond_5: pick('cond_5', ''),
+        cod_6: pick('cod_6', ''),
+        diagnostico_6: pick('diagnostico_6', ''),
+        cond_6: pick('cond_6', ''),
+        cod_7: pick('cod_7', ''),
+        diagnostico_7: pick('diagnostico_7', ''),
+        cond_7: pick('cond_7', ''),
+        referido_a: pick('referido_a', ''),
+        referido_de: pick('referido_de', ''),
+        pg_emb: pick('pg_emb', ''),
+        jornada: pick('jornada', ''),
+        sm: pick('sm', ''),
+        sg2: pick('sg2', ''),
+        ano: resolvedAno,
+        mes: resolvedMes,
+      };
 
       const sql = `
         UPDATE registros_globales
@@ -319,78 +415,79 @@ export async function POST(request: Request) {
             ano = ?, mes = ?
         WHERE id = ?
       `;
-      await queryDatabase(sql, [
-        body.numero || 0,
-        body.cm || '',
-        body.medico || '',
-        body.prof || '',
-        dbDate || null,
-        body.se || 0,
-        body.exp || '',
-        body.identidad || '',
-        body.nombre_paciente || '',
-        body.telefono || '',
-        dbNacDate || null,
-        body.etnia || '',
-        body.sexo || '',
-        body.edad || 0,
-        body.tipo || '',
-        body.rango || '',
-        body.rango_2 || '',
-        body.rango_3 || '',
-        body.rango_4 || '',
-        body.rango_5 || '',
-        body.cond || '',
-        body.cod_col || '',
-        body.colonia || '',
-        body.cod_1 || '',
-        body.diagnostico_1 || '',
-        body.cond_1 || '',
-        body.sg || '',
-        body.cod_2 || '',
-        body.diagnostico_2 || '',
-        body.cond_2 || '',
-        body.cod_3 || '',
-        body.diagnostico_3 || '',
-        body.cond_3 || '',
-        body.cod_4 || '',
-        body.diagnostico_4 || '',
-        body.cond_4 || '',
-        body.cod_5 || '',
-        body.diagnostico_5 || '',
-        body.cond_5 || '',
-        body.cod_6 || '',
-        body.diagnostico_6 || '',
-        body.cond_6 || '',
-        body.cod_7 || '',
-        body.diagnostico_7 || '',
-        body.cond_7 || '',
-        body.referido_a || '',
-        body.referido_de || '',
-        body.pg_emb || '',
-        body.jornada || '',
-        body.sm || '',
-        body.sg2 || '',
-        body.ano || '',
-        body.mes || '',
+      await db.query(sql, [
+        merged.numero ?? '',
+        merged.cm ?? '',
+        merged.medico ?? '',
+        merged.prof ?? '',
+        merged.fecha,
+        merged.se ?? '',
+        merged.exp ?? '',
+        merged.identidad ?? '',
+        merged.nombre_paciente ?? '',
+        merged.telefono ?? '',
+        merged.fecha_nacimiento,
+        merged.etnia ?? '',
+        merged.sexo ?? '',
+        merged.edad ?? '',
+        merged.tipo ?? '',
+        merged.rango ?? '',
+        merged.rango_2 ?? '',
+        merged.rango_3 ?? '',
+        merged.rango_4 ?? '',
+        merged.rango_5 ?? '',
+        merged.cond ?? '',
+        merged.cod_col ?? '',
+        merged.colonia ?? '',
+        merged.cod_1 ?? '',
+        merged.diagnostico_1 ?? '',
+        merged.cond_1 ?? '',
+        merged.sg ?? '',
+        merged.cod_2 ?? '',
+        merged.diagnostico_2 ?? '',
+        merged.cond_2 ?? '',
+        merged.cod_3 ?? '',
+        merged.diagnostico_3 ?? '',
+        merged.cond_3 ?? '',
+        merged.cod_4 ?? '',
+        merged.diagnostico_4 ?? '',
+        merged.cond_4 ?? '',
+        merged.cod_5 ?? '',
+        merged.diagnostico_5 ?? '',
+        merged.cond_5 ?? '',
+        merged.cod_6 ?? '',
+        merged.diagnostico_6 ?? '',
+        merged.cond_6 ?? '',
+        merged.cod_7 ?? '',
+        merged.diagnostico_7 ?? '',
+        merged.cond_7 ?? '',
+        merged.referido_a ?? '',
+        merged.referido_de ?? '',
+        merged.pg_emb ?? '',
+        merged.jornada ?? '',
+        merged.sm ?? '',
+        merged.sg2 ?? '',
+        merged.ano,
+        merged.mes,
         body.id,
       ]);
+      invalidateMetadataCache();
 
       // Sincronizar en cascada con la tabla `informes`
       try {
-        await queryDatabase('DELETE FROM informes WHERE registro_id = ?', [body.id]);
+        await db.query('DELETE FROM informes WHERE registro_id = ?', [body.id]);
         const diags = [
-          { index: 1, cod: body.cod_1, diag: body.diagnostico_1, cond: body.cond_1 },
-          { index: 2, cod: body.cod_2, diag: body.diagnostico_2, cond: body.cond_2 },
-          { index: 3, cod: body.cod_3, diag: body.diagnostico_3, cond: body.cond_3 },
-          { index: 4, cod: body.cod_4, diag: body.diagnostico_4, cond: body.cond_4 },
-          { index: 5, cod: body.cod_5, diag: body.diagnostico_5, cond: body.cond_5 },
-          { index: 6, cod: body.cod_6, diag: body.diagnostico_6, cond: body.cond_6 },
-          { index: 7, cod: body.cod_7, diag: body.diagnostico_7, cond: body.cond_7 },
+          { index: 1, cod: merged.cod_1, diag: merged.diagnostico_1, cond: merged.cond_1 },
+          { index: 2, cod: merged.cod_2, diag: merged.diagnostico_2, cond: merged.cond_2 },
+          { index: 3, cod: merged.cod_3, diag: merged.diagnostico_3, cond: merged.cond_3 },
+          { index: 4, cod: merged.cod_4, diag: merged.diagnostico_4, cond: merged.cond_4 },
+          { index: 5, cod: merged.cod_5, diag: merged.diagnostico_5, cond: merged.cond_5 },
+          { index: 6, cod: merged.cod_6, diag: merged.diagnostico_6, cond: merged.cond_6 },
+          { index: 7, cod: merged.cod_7, diag: merged.diagnostico_7, cond: merged.cond_7 },
         ];
         for (const d of diags) {
           if (d.cod || d.diag) {
-            await queryDatabase(`
+            await db.query(`
               INSERT INTO informes (
                 id, registro_id, diag_index, ano, mes, numero, cm, medico, prof, fecha, se,
                 exp, identidad, nombre_paciente, telefono, fecha_nacimiento, etnia, sexo,
@@ -399,11 +496,11 @@ export async function POST(request: Request) {
                 pg_emb, jornada, sm, sg2, created_at, updated_at
               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
             `, [
-              `${body.id}_${d.index}`, body.id, d.index, body.ano || '', body.mes || '', body.numero || 0, body.cm || '', body.medico || '', body.prof || '', dbDate || null, body.se || 0,
-              body.exp || '', body.identidad || '', body.nombre_paciente || '', body.telefono || '', dbNacDate || null, body.etnia || '', body.sexo || '',
-              body.edad || 0, body.tipo || '', body.rango || '', body.rango_2 || '', body.rango_3 || '', body.rango_4 || '', body.rango_5 || '', body.cond || '', body.cod_col || '',
-              body.colonia || '', d.cod || '', d.diag || '', d.cond || '', body.sg || '', body.referido_a || '', body.referido_de || '',
-              body.pg_emb || '', body.jornada || '', body.sm || '', body.sg2 || ''
+              `${body.id}_${d.index}`, body.id, d.index, merged.ano || '', merged.mes || '', merged.numero || 0, merged.cm || '', merged.medico || '', merged.prof || '', merged.fecha || null, merged.se || 0,
+              merged.exp || '', merged.identidad || '', merged.nombre_paciente || '', merged.telefono || '', merged.fecha_nacimiento || null, merged.etnia || '', merged.sexo || '',
+              merged.edad || 0, merged.tipo || '', merged.rango || '', merged.rango_2 || '', merged.rango_3 || '', merged.rango_4 || '', merged.rango_5 || '', merged.cond || '', merged.cod_col || '',
+              merged.colonia || '', d.cod || '', d.diag || '', d.cond || '', merged.sg || '', merged.referido_a || '', merged.referido_de || '',
+              merged.pg_emb || '', merged.jornada || '', merged.sm || '', merged.sg2 || ''
             ]);
           }
         }
@@ -411,7 +508,7 @@ export async function POST(request: Request) {
         console.warn('Advertencia al sincronizar tabla informes:', errInf);
       }
 
-      return NextResponse.json({ success: true, message: 'Registro actualizado correctamente' });
+      return NextResponse.json({ success: true, message: 'Registro actualizado correctamente', record: { id: body.id, ...merged } });
     }
 
     // 2. Acción: update-diagnostico
@@ -424,26 +521,36 @@ export async function POST(request: Request) {
       const colDiag = `diagnostico_${slotNum}`;
       const sql = `UPDATE registros_globales SET ${colCod} = ?, ${colDiag} = ? WHERE id = ?`;
       await queryDatabase(sql, [String(body.cod || ''), String(body.diagnostico || ''), body.id]);
+      try {
+        await queryDatabase(
+          `UPDATE informes SET cod = ?, diagnostico = ?, updated_at = NOW() WHERE registro_id = ? AND diag_index = ?`,
+          [String(body.cod || ''), String(body.diagnostico || ''), body.id, slotNum]
+        );
+      } catch {}
       return NextResponse.json({ success: true, message: 'Diagnóstico actualizado' });
     }
 
     // 3. Acción: update-date (Actualización directa de fecha o fecha de nacimiento)
-    if (action === 'update-date' && body.id && body.field && body.date) {
+    if (action === 'update-date' && body.id && body.field) {
       if (body.field === 'fecha' || body.field === 'fecha_nacimiento') {
-        let dbDate = body.date;
-        if (dbDate.includes('/')) {
-          const parts = dbDate.split('/');
-          if (parts.length === 3) {
-            dbDate = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
-          }
-        }
-        await queryDatabase(`UPDATE registros_globales SET ${body.field} = ? WHERE id = ?`, [dbDate, body.id]);
-        if (body.field === 'fecha') {
+        const db = getDbPool();
+        const dbDate = normalizeSqlDate(body.date);
+        if (body.field === 'fecha' && dbDate && /^\d{4}-\d{2}-\d{2}$/.test(dbDate)) {
+          const [yStr, mStr] = dbDate.split('-');
+          const mIdx = parseInt(mStr, 10) - 1;
+          const mesNombre = mIdx >= 0 && mIdx < 12 ? MESES_ES[mIdx] : '';
+          await db.query(
+            `UPDATE registros_globales SET fecha = ?, ano = ?, mes = ? WHERE id = ?`,
+            [dbDate, yStr, mesNombre, body.id]
+          );
           try {
-            await queryDatabase(`UPDATE informes SET fecha = ? WHERE registro_id = ?`, [dbDate, body.id]);
+            await db.query(`UPDATE informes SET fecha = ?, ano = ?, mes = ? WHERE registro_id = ?`, [dbDate, yStr, mesNombre, body.id]);
           } catch {}
+        } else {
+          await db.query(`UPDATE registros_globales SET ${body.field} = ? WHERE id = ?`, [dbDate, body.id]);
         }
-        return NextResponse.json({ success: true, message: 'Fecha actualizada correctamente' });
+        invalidateMetadataCache();
+        return NextResponse.json({ success: true, message: 'Fecha actualizada correctamente', dbDate });
       }
     }
 

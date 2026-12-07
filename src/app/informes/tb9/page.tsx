@@ -287,7 +287,7 @@ export default function TB9Page() {
           TB9 - Tuberculosis y Sintomáticos • {mes} {ano}
         </h1>
         <p className="text-[10px] text-slate-600">
-          Control Sanitario de Rangos Etarios • Jornada: {jornada}
+          Rangos Etarios • Jornada: {jornada}
           {selectedRangos.length > 0 ? ` • Rangos: ${selectedRangos.join(', ')}` : ''}
         </p>
       </div>
@@ -303,7 +303,7 @@ export default function TB9Page() {
               TB9 - Tuberculosis y Sintomáticos
             </h1>
             <p className="text-[10.5px] font-semibold text-[var(--text-muted)] uppercase tracking-wider leading-none">
-              Control Sanitario de Rangos Etarios • {mes} {ano}
+              Etarios • {mes} {ano}
             </p>
           </div>
         </div>
@@ -357,11 +357,10 @@ export default function TB9Page() {
             <button
               type="button"
               onClick={() => setIsRangoDropdownOpen((prev) => !prev)}
-              className={`h-7 px-2.5 rounded-[3px] border text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-all ${
-                selectedRangos.length > 0
+              className={`h-7 px-2.5 rounded-[3px] border text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-all ${selectedRangos.length > 0
                   ? 'bg-sky-600 border-sky-500 text-white'
                   : 'border-[var(--border-color)] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-primary)]'
-              }`}
+                }`}
               title="Filtrar múltiples rangos etarios"
             >
               <Filter size={11} />
@@ -395,11 +394,10 @@ export default function TB9Page() {
                     return (
                       <label
                         key={r}
-                        className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer transition-colors ${
-                          checked
+                        className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer transition-colors ${checked
                             ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300 font-semibold'
                             : 'hover:bg-[var(--bg-surface-hover)] text-[var(--text-primary)]'
-                        }`}
+                          }`}
                       >
                         <input
                           type="checkbox"
@@ -408,11 +406,10 @@ export default function TB9Page() {
                           className="sr-only"
                         />
                         <span
-                          className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
-                            checked
+                          className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${checked
                               ? 'bg-sky-600 border-sky-600 text-white'
                               : 'border-slate-400 dark:border-slate-600'
-                          }`}
+                            }`}
                         >
                           {checked && <Check size={11} strokeWidth={3} />}
                         </span>
@@ -490,7 +487,7 @@ export default function TB9Page() {
           <table className="w-max min-w-full border-collapse text-[11px] select-text table-crosshair table-custom-font">
             <thead className="sticky top-0 z-30 bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)]">
               <tr className="border-b-2 border-[var(--border-color)]">
-                <th className="sticky left-0 z-40 bg-[var(--bg-surface-elevated)] w-56 min-w-56 px-3 py-2 border-r-2 border-[var(--border-color)] text-left font-bold text-[11px] tracking-wide uppercase shadow-xs">
+                <th className="sticky left-0 z-40 bg-slate-100 dark:bg-[#0f172a] w-56 min-w-56 px-3 py-2 border-r-2 border-[var(--border-color)] text-left font-bold text-[11px] tracking-wide uppercase shadow-[4px_0_8px_-2px_rgba(0,0,0,0.18)]">
                   Rango de Edad (TB9)
                 </th>
 
@@ -501,11 +498,10 @@ export default function TB9Page() {
                     return (
                       <th
                         key={d}
-                        className={`w-9 min-w-9 px-1 py-1 text-center border-r border-[var(--border-subtle)] ${
-                          dObj?.esFinDeSemana
+                        className={`w-9 min-w-9 px-1 py-1 text-center border-r border-[var(--border-subtle)] ${dObj?.esFinDeSemana
                             ? 'bg-amber-500/10 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
                             : 'bg-[var(--bg-surface)]'
-                        }`}
+                          }`}
                       >
                         <span className="block text-[11px] font-extrabold leading-none">{d}</span>
                         <span className="block text-[8.5px] opacity-80 leading-tight mt-0.5">{dObj?.letra}</span>
@@ -514,7 +510,7 @@ export default function TB9Page() {
                   });
                 })}
 
-                <th className="sticky right-0 z-40 bg-[var(--bg-surface-elevated)] w-24 min-w-24 px-2 py-2 border-l-2 border-[var(--border-color)] text-center font-bold text-[11px] uppercase bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 shadow-xs">
+                <th className="sticky right-0 z-40 bg-emerald-100 dark:bg-[#0d332a] w-24 min-w-24 px-2 py-2 border-l-2 border-[var(--border-color)] text-center font-bold text-[11px] uppercase text-emerald-800 dark:text-emerald-200 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.18)]">
                   Total Mes
                 </th>
               </tr>
@@ -524,9 +520,9 @@ export default function TB9Page() {
               {filas.map((f) => (
                 <tr
                   key={f.rango}
-                  className="hover:bg-blue-500/5 dark:hover:bg-blue-500/10 transition-colors"
+                  className="group hover:bg-blue-500/5 dark:hover:bg-blue-500/10 transition-colors"
                 >
-                  <td className="sticky left-0 z-20 bg-[var(--bg-surface)] hover:bg-inherit px-3 py-2 border-r-2 border-[var(--border-color)] font-bold text-[11.5px] text-[var(--text-primary)] shadow-xs">
+                  <td className="sticky left-0 z-20 bg-white dark:bg-[#0f172a] group-hover:bg-[#eef4ff] dark:group-hover:bg-[#172554] px-3 py-2 border-r-2 border-[var(--border-color)] font-bold text-[11.5px] text-[var(--text-primary)] shadow-[4px_0_8px_-2px_rgba(0,0,0,0.18)]">
                     {f.rango}
                   </td>
 
@@ -538,9 +534,8 @@ export default function TB9Page() {
                       return (
                         <td
                           key={d}
-                          className={`px-1 py-1 text-center font-mono text-[11px] border-r border-[var(--border-subtle)] ${
-                            dObj?.esFinDeSemana ? 'bg-amber-500/5' : ''
-                          } ${val ? 'font-bold text-[var(--text-primary)]' : 'text-[var(--text-muted)] opacity-30'}`}
+                          className={`px-1 py-1 text-center font-mono text-[11px] border-r border-[var(--border-subtle)] ${dObj?.esFinDeSemana ? 'bg-amber-500/5' : ''
+                            } ${val ? 'font-bold text-[var(--text-primary)]' : 'text-[var(--text-muted)] opacity-30'}`}
                         >
                           {val || '-'}
                         </td>
@@ -548,7 +543,7 @@ export default function TB9Page() {
                     });
                   })}
 
-                  <td className="sticky right-0 z-20 bg-[var(--bg-surface)] hover:bg-inherit px-2 py-1 text-center font-mono font-black text-xs text-emerald-700 dark:text-emerald-300 border-l-2 border-[var(--border-color)] bg-emerald-500/5 shadow-xs">
+                  <td className="sticky right-0 z-20 bg-emerald-50 dark:bg-[#0b2922] group-hover:bg-emerald-100 dark:group-hover:bg-[#113c32] px-2 py-1 text-center font-mono font-black text-xs text-emerald-700 dark:text-emerald-300 border-l-2 border-[var(--border-color)] shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.18)]">
                     {f.total}
                   </td>
                 </tr>
@@ -557,7 +552,7 @@ export default function TB9Page() {
 
             <tfoot className="bg-[var(--bg-surface-elevated)] border-t-2 border-[var(--border-color)] text-[var(--text-primary)] font-bold text-[11px] shadow-sm">
               <tr>
-                <td className="sticky left-0 z-30 bg-[var(--bg-surface-elevated)] px-3 py-2 border-r-2 border-[var(--border-color)] uppercase tracking-wider text-xs">
+                <td className="sticky left-0 z-30 bg-slate-100 dark:bg-[#0f172a] px-3 py-2 border-r-2 border-[var(--border-color)] uppercase tracking-wider text-xs shadow-[4px_0_8px_-2px_rgba(0,0,0,0.2)]">
                   TOTAL GENERAL
                 </td>
 
@@ -573,7 +568,7 @@ export default function TB9Page() {
                   ));
                 })}
 
-                <td className="sticky right-0 z-30 bg-[var(--bg-surface-elevated)] px-2 py-2 text-center font-mono font-black text-sm text-emerald-600 dark:text-emerald-400 border-l-2 border-[var(--border-color)] bg-emerald-500/15">
+                <td className="sticky right-0 z-30 bg-emerald-100 dark:bg-[#0d332a] px-2 py-2 text-center font-mono font-black text-sm text-emerald-700 dark:text-emerald-300 border-l-2 border-[var(--border-color)] shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.2)]">
                   {granTotal}
                 </td>
               </tr>
@@ -583,7 +578,7 @@ export default function TB9Page() {
                   key={ind.id}
                   className="border-t border-[var(--border-color)] bg-amber-500/5 dark:bg-amber-500/10 hover:bg-amber-500/10 transition-colors"
                 >
-                  <td className="sticky left-0 z-30 bg-[var(--bg-surface-elevated)] px-3 py-2 border-r-2 border-[var(--border-color)] text-[10.5px] font-bold text-amber-800 dark:text-amber-300">
+                  <td className="sticky left-0 z-30 bg-amber-50 dark:bg-[#241b0c] px-3 py-2 border-r-2 border-[var(--border-color)] text-[10.5px] font-bold text-amber-800 dark:text-amber-300 shadow-[4px_0_8px_-2px_rgba(0,0,0,0.2)]">
                     <div>{ind.label}</div>
                     {ind.id === 'tuberculosis' && (ind.nuevos !== undefined || ind.subsiguientes !== undefined) && (
                       <div className="text-[9.5px] font-medium text-[var(--text-muted)]">
@@ -600,9 +595,8 @@ export default function TB9Page() {
                       return (
                         <td
                           key={d}
-                          className={`px-1 py-1 text-center font-mono text-[11px] border-r border-[var(--border-subtle)] ${
-                            dObj?.esFinDeSemana ? 'bg-amber-500/10' : ''
-                          } ${val ? 'font-extrabold text-amber-700 dark:text-amber-300' : 'text-[var(--text-muted)] opacity-30'}`}
+                          className={`px-1 py-1 text-center font-mono text-[11px] border-r border-[var(--border-subtle)] ${dObj?.esFinDeSemana ? 'bg-amber-500/10' : ''
+                            } ${val ? 'font-extrabold text-amber-700 dark:text-amber-300' : 'text-[var(--text-muted)] opacity-30'}`}
                         >
                           {val || '-'}
                         </td>
@@ -610,7 +604,7 @@ export default function TB9Page() {
                     });
                   })}
 
-                  <td className="sticky right-0 z-30 bg-[var(--bg-surface-elevated)] px-2 py-1.5 text-center font-mono font-black text-xs text-amber-700 dark:text-amber-300 border-l-2 border-[var(--border-color)] bg-amber-500/15">
+                  <td className="sticky right-0 z-30 bg-amber-100 dark:bg-[#33240d] px-2 py-1.5 text-center font-mono font-black text-xs text-amber-700 dark:text-amber-300 border-l-2 border-[var(--border-color)] shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.2)]">
                     {ind.total}
                   </td>
                 </tr>
@@ -635,11 +629,10 @@ export default function TB9Page() {
               </div>
               {comparativaTotales && (
                 <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                    comparativaTotales.cuadra
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${comparativaTotales.cuadra
                       ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                       : 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30'
-                  }`}
+                    }`}
                 >
                   {comparativaTotales.cuadra ? (
                     <>
@@ -680,11 +673,10 @@ export default function TB9Page() {
                       <td className="px-4 py-2 text-right font-mono text-[var(--text-secondary)]">{row.at2rnNuevos}</td>
                       <td className="px-4 py-2 text-right font-mono text-[var(--text-secondary)]">{row.at2rnSubs}</td>
                       <td
-                        className={`px-4 py-2 text-right font-mono font-bold ${
-                          row.cuadra
+                        className={`px-4 py-2 text-right font-mono font-bold ${row.cuadra
                             ? 'text-emerald-600 dark:text-emerald-400'
                             : 'text-rose-600 dark:text-rose-400'
-                        }`}
+                          }`}
                       >
                         {row.diferencia > 0 ? `+${row.diferencia}` : row.diferencia}
                       </td>
@@ -713,11 +705,10 @@ export default function TB9Page() {
                       <td className="px-4 py-2 text-right font-mono text-[var(--text-secondary)]">{comparativaTotales.at2rnNuevos}</td>
                       <td className="px-4 py-2 text-right font-mono text-[var(--text-secondary)]">{comparativaTotales.at2rnSubs}</td>
                       <td
-                        className={`px-4 py-2 text-right font-mono ${
-                          comparativaTotales.cuadra
+                        className={`px-4 py-2 text-right font-mono ${comparativaTotales.cuadra
                             ? 'text-emerald-600 dark:text-emerald-400'
                             : 'text-rose-600 dark:text-rose-400'
-                        }`}
+                          }`}
                       >
                         {comparativaTotales.diferencia > 0 ? `+${comparativaTotales.diferencia}` : comparativaTotales.diferencia}
                       </td>

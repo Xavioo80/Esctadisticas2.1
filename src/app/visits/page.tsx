@@ -1,4 +1,5 @@
 'use client';
+import { showAlert } from '@/lib/swal';
 
 import React from 'react';
 import {
@@ -50,7 +51,7 @@ export default function VisitsPage() {
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => alert('Aplicando filtro de periodo...')}
+            onClick={() => showAlert('Aplicando filtro de periodo...')}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-500/20 transition-all hover:scale-105"
           >
             <Calendar size={15} />

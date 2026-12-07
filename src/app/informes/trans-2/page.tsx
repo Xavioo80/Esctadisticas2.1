@@ -1,4 +1,5 @@
 'use client';
+import { showAlert } from '@/lib/swal';
 
 import React, { useState, useEffect, useCallback, useTransition } from 'react';
 import { readSavedFilters, saveFilters } from '@/hooks/usePersistedFilters';
@@ -166,7 +167,7 @@ export default function Trans2Page() {
     });
 
     navigator.clipboard.writeText(text).then(() => {
-      alert('¡Datos copiados al portapapeles para Excel!');
+      showAlert('¡Datos copiados al portapapeles para Excel!');
     });
   };
 
@@ -370,7 +371,7 @@ export default function Trans2Page() {
                       <tr>
                         <td
                           colSpan={2 + semanasMes.length * 4 + 1}
-                          className="sticky left-0 bg-[#facc15] dark:bg-amber-600 text-black dark:text-white text-xs font-black uppercase text-left px-3 py-1.5 shadow-sm"
+                          className="sticky left-0 z-20 bg-[#facc15] dark:bg-amber-600 text-black dark:text-white text-xs font-black uppercase text-left px-3 py-1.5 shadow-sm"
                         >
                           {section.title}
                         </td>
@@ -384,7 +385,7 @@ export default function Trans2Page() {
                             key={row.id}
                             className="hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 text-xs transition"
                           >
-                            <td className="sticky left-0 z-10 bg-slate-50 dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 px-2 py-1 text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                            <td className="sticky left-0 z-20 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-2 py-1 text-[10px] text-slate-500 dark:text-slate-400 font-mono">
                               {row.code}
                             </td>
                             <td className="sticky left-[70px] z-10 bg-white dark:bg-slate-900 border-r-2 border-l border-y border-slate-400 dark:border-slate-700 px-3 py-1 text-left font-semibold text-slate-800 dark:text-slate-200">

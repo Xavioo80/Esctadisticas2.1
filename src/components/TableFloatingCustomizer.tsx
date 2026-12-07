@@ -1,4 +1,5 @@
 'use client';
+import { showConfirm } from '@/lib/swal';
 
 import React, { useState, useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
@@ -167,8 +168,8 @@ export default function TableFloatingCustomizer() {
     };
   }, []);
 
-  const handleApplyToAll = () => {
-    if (confirm(`¿Desea aplicar el diseño actual (${activeTableMeta.name}) a todas las demás tablas del sistema?`)) {
+  const handleApplyToAll = async () => {
+    if ((await showConfirm(`¿Desea aplicar el diseño actual (${activeTableMeta.name}) a todas las demás tablas del sistema?`))) {
       applyToAllTables();
       setCopiedSuccess(true);
       setTimeout(() => setCopiedSuccess(false), 2500);

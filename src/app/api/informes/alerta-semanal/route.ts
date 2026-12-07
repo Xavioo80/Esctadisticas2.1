@@ -53,16 +53,16 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
 
-    let ano = searchParams.get('ano') || '';
-    let mes = searchParams.get('mes') || '';
+    let ano = (searchParams.get('ano') || '').trim();
+    let mes = (searchParams.get('mes') || '').trim().toUpperCase();
     let seStr = searchParams.get('se') || '';
 
     const cachedPeriodos = await getCachedPeriodos();
     const anos = cachedPeriodos.anos;
-    if (!ano && anos.length > 0) ano = anos[0];
+    if ((!ano || (anos.length > 0 && !anos.includes(ano))) && anos.length > 0) ano = anos[0];
 
     const meses = cachedPeriodos.mesesPorAno[ano] || ['ENERO'];
-    if (!mes && meses.length > 0) mes = meses[meses.length - 1];
+    if ((!mes || (meses.length > 0 && !meses.includes(mes))) && meses.length > 0) mes = meses[meses.length - 1];
 
     // Get available semanas for this ano and mes
     const whereSeConditions = ['ano = ?'];

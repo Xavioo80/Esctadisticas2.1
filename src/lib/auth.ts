@@ -5,7 +5,9 @@ import { queryDatabase } from './db';
 import { User } from '@/types/models';
 import {
   SESSION_COOKIE,
+  IDLE_TIMEOUT_COOKIE,
   SESSION_IDLE_SECONDS,
+  SESSION_EXTENDED_SECONDS,
   signSessionToken,
   verifySessionToken,
 } from './session-token';
@@ -14,13 +16,11 @@ export { SESSION_COOKIE, SESSION_IDLE_SECONDS };
 
 export async function ensureAuthSecuritySchema() {
   try {
+    // Limpiar cualquier contraseña heredada en texto plano por seguridad (solo se usa hash bcrypt)
     const passCol = await queryDatabase<any>(`SHOW COLUMNS FROM users LIKE 'password_plain'`);
-    if (passCol.length === 0) {
-      await queryDatabase(`ALTER TABLE users ADD COLUMN password_plain VARCHAR(255) NULL AFTER password`);
+    if (passCol.length > 0) {
+      await queryDatabase(`UPDATE users SET password_plain = NULL WHERE password_plain IS NOT NULL`);
     }
-    await queryDatabase(
-      `UPDATE users SET password_plain = 'password' WHERE password_plain IS NULL OR password_plain = ''`
-    );
   } catch {
     // ignore if restricted
   }
@@ -29,11 +29,7 @@ export async function ensureAuthSecuritySchema() {
     const mustCol = await queryDatabase<any>(`SHOW COLUMNS FROM users LIKE 'must_change_password'`);
     if (mustCol.length === 0) {
       await queryDatabase(
-        `ALTER TABLE users ADD COLUMN must_change_password TINYINT(1) NOT NULL DEFAULT 0 AFTER password_plain`
-      );
-      // Cuentas existentes con contraseña por defecto 'password' deben cambiarla en su primer acceso
-      await queryDatabase(
-        `UPDATE users SET must_change_password = 1 WHERE COALESCE(NULLIF(password_plain, ''), 'password') = 'password'`
+        `ALTER TABLE users ADD COLUMN must_change_password TINYINT(1) NOT NULL DEFAULT 0 AFTER password`
       );
     }
   } catch {
@@ -82,20 +78,26 @@ export async function setAuthSession(user: Partial<User>) {
     user.mustChangePassword ?? (Number(user.must_change_password || 0) === 1)
   );
 
-  const token = await signSessionToken({
-    id: Number(user.id || 0),
-    name: String(user.name || ''),
-    email: String(user.email || ''),
-    role: String(user.role || 'usuario'),
-    mustChangePassword: mustChange,
-  });
+  const idleDisabled = cookieStore.get(IDLE_TIMEOUT_COOKIE)?.value === '0';
+  const maxAgeSeconds = idleDisabled ? SESSION_EXTENDED_SECONDS : SESSION_IDLE_SECONDS;
+
+  const token = await signSessionToken(
+    {
+      id: Number(user.id || 0),
+      name: String(user.name || ''),
+      email: String(user.email || ''),
+      role: String(user.role || 'usuario'),
+      mustChangePassword: mustChange,
+    },
+    maxAgeSeconds * 1000
+  );
 
   cookieStore.set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.COOKIE_SECURE === 'true',
     sameSite: 'lax',
     path: '/',
-    maxAge: SESSION_IDLE_SECONDS, // 10 minutos
+    maxAge: maxAgeSeconds,
   });
 }
 

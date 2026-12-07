@@ -177,7 +177,7 @@ export function Navbar() {
             }
           }}
           title="Expandir o ocultar menú lateral"
-          className="hidden md:flex lg:hidden items-center justify-center w-9 h-9 rounded-lg border transition-all hover:bg-slate-500/10 shadow-xs cursor-pointer shrink-0"
+          className="flex lg:hidden items-center justify-center w-9 h-9 rounded-lg border transition-all hover:bg-slate-500/10 shadow-xs cursor-pointer shrink-0"
           style={{
             borderColor: 'var(--border-color)',
             backgroundColor: 'var(--bg-surface-elevated)',
@@ -267,12 +267,12 @@ export function Navbar() {
         )}
       </div>
 
-      {/* Accesos Rápidos del Header: Registros AT1, Informes AT1, Ingresos AT1, Nuevo Registro e Informes */}
-      <nav aria-label="Accesos rápidos" className="flex items-center gap-1.5 shrink-0">
+      {/* Accesos Rápidos del Header: compactos en móvil para evitar desbordamiento */}
+      <nav aria-label="Accesos rápidos" className="flex items-center gap-1 sm:gap-1.5 shrink-0">
         <Link
           href="/tables"
           title="Registros AT1"
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs ${
+          className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs ${
             pathname === '/tables' || pathname?.startsWith('/tables/')
               ? 'bg-emerald-600 text-white border-emerald-600'
               : 'border-[var(--border-color)] bg-[var(--bg-surface-elevated)] hover:bg-emerald-500/10 text-[var(--text-primary)] hover:border-emerald-500/40'
@@ -285,7 +285,7 @@ export function Navbar() {
         <Link
           href="/informesat1"
           title="Informes AT1"
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs ${
+          className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs ${
             pathname === '/informesat1' || pathname?.startsWith('/informesat1/')
               ? 'bg-sky-600 text-white border-sky-600'
               : 'border-[var(--border-color)] bg-[var(--bg-surface-elevated)] hover:bg-sky-500/10 text-[var(--text-primary)] hover:border-sky-500/40'
@@ -298,7 +298,7 @@ export function Navbar() {
         <Link
           href="/ingresos"
           title="Ingresos AT1"
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs ${
+          className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs ${
             pathname === '/ingresos'
               ? 'bg-cyan-600 text-white border-cyan-600'
               : 'border-[var(--border-color)] bg-[var(--bg-surface-elevated)] hover:bg-cyan-500/10 text-[var(--text-primary)] hover:border-cyan-500/40'
@@ -311,7 +311,7 @@ export function Navbar() {
         <Link
           href="/ingresos/create"
           title="Nuevo Registro AT1"
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs ${
+          className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs ${
             pathname === '/ingresos/create'
               ? 'bg-emerald-600 text-white border-emerald-600'
               : 'border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
@@ -322,7 +322,7 @@ export function Navbar() {
         </Link>
 
         {/* Lista desplegable de Informes */}
-        <div className="relative">
+        <div className="relative hidden sm:block">
           <button
             type="button"
             onClick={() => {
@@ -395,7 +395,7 @@ export function Navbar() {
           <Link
             href="/customization"
             title="Vista de Personalización General del Sistema"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 font-semibold text-xs transition-all shadow-xs"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 font-semibold text-xs transition-all shadow-xs"
           >
             <Palette size={15} className="text-indigo-500" />
             <span className="hidden lg:inline">Personalización</span>

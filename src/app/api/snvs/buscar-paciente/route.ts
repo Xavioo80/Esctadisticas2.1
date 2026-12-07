@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { queryDatabase } from '@/lib/db';
+import { requireSession } from '@/lib/auth';
+import { querySnvsDaemon } from '@/lib/snvs-daemon';
 
 export async function GET(request: NextRequest) {
+  const auth = await requireSession();
+  if (!auth.ok) return auth.response;
   return handleSearch(request);
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await requireSession();
+  if (!auth.ok) return auth.response;
   return handleSearch(request);
 }
 
@@ -76,10 +82,10 @@ async function handleSearch(request: NextRequest) {
     try {
       const sqlRg = `
         SELECT * FROM registros_globales 
-        WHERE exp = ? OR exp = ? OR identidad = ? OR identidad = ?
+        WHERE exp IN (?, ?) OR identidad IN (?, ?, ?)
         ORDER BY id DESC LIMIT 1
       `;
-      const rgRows = await queryDatabase<any>(sqlRg, [identidadRaw, cleanDni, identidadRaw, cleanDni]);
+      const rgRows = await queryDatabase<any>(sqlRg, [identidadRaw, cleanDni, identidadRaw, formattedDni, cleanDni]);
       if (rgRows.length > 0) {
         rgMatch = rgRows[0];
         if (rgMatch.nombre_paciente && !rgMatch.nombre_paciente.toUpperCase().startsWith('PACIENTE DE')) {
@@ -110,10 +116,10 @@ async function handleSearch(request: NextRequest) {
     try {
       const sqlAd = `
         SELECT * FROM adolescentes 
-        WHERE numero_identidad = ? OR numero_identidad = ? OR no_expediente = ?
+        WHERE numero_identidad IN (?, ?, ?) OR no_expediente = ?
         ORDER BY id DESC LIMIT 1
       `;
-      const adRows = await queryDatabase<any>(sqlAd, [identidadRaw, cleanDni, identidadRaw]);
+      const adRows = await queryDatabase<any>(sqlAd, [identidadRaw, formattedDni, cleanDni, identidadRaw]);
       if (adRows.length > 0) {
         const ad = adRows[0];
         if (ad.nombre_completo && !ad.nombre_completo.toUpperCase().startsWith('PACIENTE DE')) {
@@ -145,10 +151,10 @@ async function handleSearch(request: NextRequest) {
       const sqlAm = `
         SELECT id, expediente, nombre_completo, dni, edad, direccion, colonia, telefono
         FROM datos_adulto_mayor 
-        WHERE dni IN (?, ?) OR expediente = ?
+        WHERE dni IN (?, ?, ?) OR expediente = ?
         ORDER BY id DESC LIMIT 1
       `;
-      const amRows = await queryDatabase<any>(sqlAm, [identidadRaw, cleanDni, identidadRaw]);
+      const amRows = await queryDatabase<any>(sqlAm, [identidadRaw, formattedDni, cleanDni, identidadRaw]);
       if (amRows.length > 0) {
         const am = amRows[0];
         if (am.nombre_completo && !am.nombre_completo.toUpperCase().startsWith('PACIENTE DE')) {
@@ -175,39 +181,30 @@ async function handleSearch(request: NextRequest) {
       console.warn('Error querying datos_adulto_mayor:', e);
     }
 
-    // 5. Intentar consultar Demonio Local SNVS/SESAL (http://127.0.0.1:9099/buscar)
+    // 5. Consultar Demonio Local SNVS/SESAL (auto-arranca :9099 si no está corriendo)
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 1600);
-      const sesalRes = await fetch(`http://127.0.0.1:9099/buscar?identidad=${encodeURIComponent(cleanDni || identidadRaw)}`, {
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-
-      if (sesalRes.ok) {
-        const sesalJson = await sesalRes.json();
-        const dataObj = sesalJson.data || sesalJson;
-        if (dataObj && (dataObj.nombre_completo || dataObj.nombres)) {
-          const nombreFinal = dataObj.nombre_completo || `${dataObj.nombres || ''} ${dataObj.apellidos || ''}`.trim();
-          const resObj = {
-            success: true,
-            no_documento: dataObj.no_documento || formattedDni,
-            expediente: dataObj.expediente || identidadRaw,
-            nombre_completo: nombreFinal,
-            fecha_nacimiento: dataObj.fecha_nacimiento || '',
-            edad: dataObj.edad ?? rgMatch?.edad ?? '-',
-            sexo: dataObj.sexo ?? rgMatch?.sexo ?? '-',
-            telefono: dataObj.telefono || '-',
-            colonia: dataObj.colonia || rgMatch?.colonia || '-',
-            direccion: dataObj.direccion || rgMatch?.colonia || '-',
-            departamento: dataObj.departamento || 'FRANCISCO MORAZAN',
-            municipio: dataObj.municipio || 'DISTRITO CENTRAL',
-            cod_municipio: dataObj.cod_municipio || '0801',
-            origen: 'sesal_snvs_daemon',
-          };
-          autoSavePaciente(resObj, cleanDni);
-          return NextResponse.json(resObj);
-        }
+      const snvsRes = await querySnvsDaemon(cleanDni || identidadRaw);
+      const dataObj = snvsRes.data;
+      if (dataObj && (dataObj.nombre_completo || dataObj.nombres)) {
+        const nombreFinal = dataObj.nombre_completo || `${dataObj.nombres || ''} ${dataObj.apellidos || ''}`.trim();
+        const resObj = {
+          success: true,
+          no_documento: dataObj.no_documento || formattedDni,
+          expediente: dataObj.expediente || identidadRaw,
+          nombre_completo: nombreFinal,
+          fecha_nacimiento: dataObj.fecha_nacimiento || '',
+          edad: dataObj.edad ?? rgMatch?.edad ?? '-',
+          sexo: dataObj.sexo ?? rgMatch?.sexo ?? '-',
+          telefono: dataObj.telefono || '-',
+          colonia: dataObj.colonia || rgMatch?.colonia || '-',
+          direccion: dataObj.direccion || rgMatch?.colonia || '-',
+          departamento: dataObj.departamento || 'FRANCISCO MORAZAN',
+          municipio: dataObj.municipio || 'DISTRITO CENTRAL',
+          cod_municipio: dataObj.cod_municipio || '0801',
+          origen: 'sesal_snvs_daemon',
+        };
+        autoSavePaciente(resObj, cleanDni);
+        return NextResponse.json(resObj);
       }
     } catch {
       // Daemon not listening or timeout, continue to fallback

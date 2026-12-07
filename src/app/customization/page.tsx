@@ -58,6 +58,39 @@ export default function CustomizationPage() {
   const [slideTitle, setSlideTitle] = useState('Bienvenido.');
   const [slideSubtitle, setSlideSubtitle] = useState('Sistema de Información Estadística y Vigilancia Epidemiológica');
   const [slideUrl, setSlideUrl] = useState('');
+  const [idleTimeoutEnabled, setIdleTimeoutEnabled] = useState(true);
+
+  useEffect(() => {
+    try {
+      const cookieMatch = document.cookie.match(/(?:^|;\s*)sing_idle_timeout_enabled=([^;]+)/);
+      if (cookieMatch) {
+        setIdleTimeoutEnabled(cookieMatch[1] !== '0');
+        return;
+      }
+      const stored = localStorage.getItem('sing_idle_timeout_enabled');
+      if (stored !== null) {
+        setIdleTimeoutEnabled(stored !== '0');
+      }
+    } catch {}
+  }, []);
+
+  const handleToggleIdleTimeout = (enabled: boolean) => {
+    setIdleTimeoutEnabled(enabled);
+    try {
+      localStorage.setItem('sing_idle_timeout_enabled', enabled ? '1' : '0');
+      document.cookie = `sing_idle_timeout_enabled=${enabled ? '1' : '0'}; path=/; max-age=31536000; SameSite=Lax`;
+      window.dispatchEvent(new Event('cis-idle-setting-changed'));
+    } catch {}
+    Swal.fire({
+      icon: 'success',
+      title: enabled ? 'Modo de espera (10 min) activado' : 'Modo de espera desactivado',
+      text: enabled
+        ? 'La sesión se cerrará tras 10 minutos de inactividad y volverá a la misma página al reingresar.'
+        : 'La sesión permanecerá abierta sin cierre automático por inactividad.',
+      timer: 2200,
+      showConfirmButton: false,
+    });
+  };
 
   const loadSlides = async () => {
     setSlidesLoading(true);
@@ -224,6 +257,55 @@ export default function CustomizationPage() {
 
       {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Card Seguridad: Modalidad de Espera de 10 minutos */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs lg:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-semibold text-slate-800 dark:text-white">
+                  Modalidad de Espera por Inactividad (10 minutos)
+                </h2>
+                <span
+                  className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full ${
+                    idleTimeoutEnabled
+                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                  }`}
+                >
+                  {idleTimeoutEnabled ? 'Activada' : 'Desactivada'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                {idleTimeoutEnabled
+                  ? 'Cierra la sesión automáticamente tras 10 minutos sin actividad. Al volver a iniciar sesión, regresarás automáticamente a la misma página donde estabas.'
+                  : 'El cierre automático por inactividad está desactivado. La sesión permanecerá abierta de forma continua.'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => handleToggleIdleTimeout(!idleTimeoutEnabled)}
+            className={`relative inline-flex h-7 w-14 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+              idleTimeoutEnabled ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
+            }`}
+            role="switch"
+            aria-checked={idleTimeoutEnabled}
+            title="Activar o desactivar cierre automático de sesión tras 10 minutos"
+          >
+            <span
+              className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                idleTimeoutEnabled ? 'translate-x-7' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+
         {/* Card 0: Adaptabilidad y Resolución de Pantalla (Full Width) */}
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs lg:col-span-2 relative overflow-hidden">
           <div className="absolute -right-6 -top-6 w-32 h-32 bg-blue-500/5 rounded-full blur-2xl pointer-events-none" />

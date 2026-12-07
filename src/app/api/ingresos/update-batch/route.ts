@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
-import { queryDatabase } from '@/lib/db';
+import { queryDatabase, invalidateMetadataCache } from '@/lib/db';
 import { requireSession } from '@/lib/auth';
+import { syncRegistroToInformes } from '@/lib/sync-informes';
+import { finalizeDateMask, parseDateString } from '@/app/ingresos/create/utils';
 
 export async function POST(request: Request) {
   try {
@@ -53,18 +55,49 @@ export async function POST(request: Request) {
             let val = row[campo];
 
             if (campo === 'fecha' && val) {
-              // Convertir DD/MM/YYYY o DD-MM-YYYY a YYYY-MM-DD
-              if (typeof val === 'string' && val.includes('/')) {
-                const p = val.split('/');
+              const norm = finalizeDateMask(String(val), { isBirthDate: false });
+              if (norm.includes('/')) {
+                const p = norm.split('/');
                 if (p.length === 3) val = `${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
-              } else if (typeof val === 'string' && val.includes('-') && val.split('-')[0].length === 2) {
-                const p = val.split('-');
-                if (p.length === 3) val = `${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
+              } else if (/^\d{4}-\d{2}-\d{2}/.test(norm)) {
+                val = norm.slice(0, 10);
+              } else {
+                const dObj = new Date(String(val));
+                if (!isNaN(dObj.getTime()) && dObj.getFullYear() >= 1900) {
+                  val = `${dObj.getFullYear()}-${String(dObj.getMonth() + 1).padStart(2, '0')}-${String(dObj.getDate()).padStart(2, '0')}`;
+                } else {
+                  continue; // Nunca sobrescribir fecha con valor inválido (evita 0000-00-00)
+                }
+              }
+              const parsed = parseDateString(norm);
+              if (parsed) {
+                if (!('ano' in row)) {
+                  updateFields.push('ano = ?');
+                  updateParams.push(parsed.ano);
+                }
+                if (!('mes' in row)) {
+                  updateFields.push('mes = ?');
+                  updateParams.push(parsed.mes);
+                }
+                if (!('se' in row)) {
+                  updateFields.push('se = ?');
+                  updateParams.push(parsed.se);
+                }
               }
             } else if (campo === 'fecha_nacimiento' && val) {
-              if (typeof val === 'string' && val.includes('/')) {
-                const p = val.split('/');
+              const norm = finalizeDateMask(String(val), { isBirthDate: true });
+              if (norm.includes('/')) {
+                const p = norm.split('/');
                 if (p.length === 3) val = `${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
+              } else if (/^\d{4}-\d{2}-\d{2}/.test(norm)) {
+                val = norm.slice(0, 10);
+              } else {
+                const dObj = new Date(String(val));
+                if (!isNaN(dObj.getTime()) && dObj.getFullYear() >= 1900) {
+                  val = `${dObj.getFullYear()}-${String(dObj.getMonth() + 1).padStart(2, '0')}-${String(dObj.getDate()).padStart(2, '0')}`;
+                } else {
+                  val = null;
+                }
               }
             } else if (['edad', 'se', 'ano', 'numero'].includes(campo)) {
               val = val === '' || val === null || isNaN(Number(val)) ? null : Number(val);
@@ -82,6 +115,16 @@ export async function POST(request: Request) {
           const updateSql = `UPDATE registros_globales SET ${updateFields.join(', ')} WHERE id = ?`;
           await queryDatabase(updateSql, updateParams);
           updatedCount++;
+
+          // Sincronizar hacia tabla `informes` (Informes AT1)
+          try {
+            const freshRows = await queryDatabase<any>('SELECT * FROM registros_globales WHERE id = ? LIMIT 1', [id]);
+            if (freshRows.length > 0) {
+              await syncRegistroToInformes(Number(id), freshRows[0]);
+            }
+          } catch (syncInfErr) {
+            console.warn('[Sync Informes Warning in UpdateBatch]:', syncInfErr);
+          }
 
           // Sincronizar paciente si hay DNI
           if (row.identidad) {
@@ -136,6 +179,10 @@ export async function POST(request: Request) {
         message: 'No se pudieron actualizar los registros',
         errors,
       }, { status: 400 });
+    }
+
+    if (updatedCount > 0) {
+      invalidateMetadataCache();
     }
 
     return NextResponse.json({

@@ -1,4 +1,5 @@
 'use client';
+import { showAlert, showConfirm } from '@/lib/swal';
 
 import React, { useState, useEffect, useMemo } from 'react';
 import * as XLSX from 'xlsx';
@@ -104,14 +105,14 @@ export function ExcelTable() {
 
   // Eliminación de registro individual
   const handleDeleteIndividual = async (id: number) => {
-    if (!confirm(`¿Está seguro de eliminar el registro #${id}?`)) return;
+    if (!(await showConfirm(`¿Está seguro de eliminar el registro #${id}?`))) return;
     try {
       const res = await fetch(`/api/registrosat1?id=${id}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.success) {
         fetchRegistros();
       } else {
-        alert(data.message || 'Error al eliminar');
+        showAlert(data.message || 'Error al eliminar');
       }
     } catch (err) {
       console.error(err);
@@ -121,7 +122,7 @@ export function ExcelTable() {
   // Eliminación masiva
   const handleDeleteMultiple = async () => {
     if (selectedIds.length === 0) return;
-    if (!confirm(`¿Confirma la eliminación permanente de ${selectedIds.length} registros seleccionados?`)) return;
+    if (!(await showConfirm(`¿Confirma la eliminación permanente de ${selectedIds.length} registros seleccionados?`))) return;
     try {
       const res = await fetch('/api/registrosat1', {
         method: 'POST',
@@ -155,7 +156,7 @@ export function ExcelTable() {
         setEditingItem(null);
         fetchRegistros();
       } else {
-        alert(data.message || 'Error al actualizar');
+        showAlert(data.message || 'Error al actualizar');
       }
     } catch (err) {
       console.error(err);

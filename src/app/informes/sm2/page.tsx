@@ -1,4 +1,5 @@
 'use client';
+import { showAlert } from '@/lib/swal';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { readSavedFilters, saveFilters } from '@/hooks/usePersistedFilters';
@@ -128,7 +129,7 @@ export default function SM2Page() {
     });
 
     navigator.clipboard.writeText(text).then(() => {
-      alert('¡Datos del informe SM2 copiados al portapapeles!');
+      showAlert('¡Datos del informe SM2 copiados al portapapeles!');
     });
   };
 
@@ -317,7 +318,7 @@ export default function SM2Page() {
                     key={row.n}
                     className="hover:bg-teal-50/30 dark:hover:bg-teal-950/10 text-xs transition"
                   >
-                    <td className="sticky left-0 z-10 bg-slate-50 dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-bold text-slate-500 dark:text-slate-400">
+                    <td className="sticky left-0 z-20 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-bold text-slate-500 dark:text-slate-400">
                       {row.n}
                     </td>
                     <td className="sticky left-[40px] z-10 bg-white dark:bg-slate-900 border-r-2 border-l border-y border-slate-400 dark:border-slate-700 px-3 py-1.5 text-left font-semibold text-slate-800 dark:text-slate-200">
@@ -374,7 +375,7 @@ export default function SM2Page() {
                 <tr>
                   <td
                     colSpan={2}
-                    className="sticky left-0 bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 px-3 py-2 text-right uppercase tracking-wider"
+                    className="sticky left-0 z-20 bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-700 px-3 py-2 text-right uppercase tracking-wider"
                   >
                     TOTALES
                   </td>

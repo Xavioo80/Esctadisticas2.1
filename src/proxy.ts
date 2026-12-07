@@ -2,7 +2,9 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import {
   SESSION_COOKIE,
+  IDLE_TIMEOUT_COOKIE,
   SESSION_IDLE_SECONDS,
+  SESSION_EXTENDED_SECONDS,
   refreshSessionToken,
   verifySessionToken,
 } from '@/lib/session-token';
@@ -27,6 +29,7 @@ export async function proxy(request: NextRequest) {
   if (
     pathname.startsWith('/_next') ||
     pathname.startsWith('/uploads') ||
+    pathname.startsWith('/api/uploads') ||
     pathname === '/favicon.ico' ||
     pathname === '/robots.txt' ||
     pathname === '/sitemap.xml' ||
@@ -39,7 +42,10 @@ export async function proxy(request: NextRequest) {
   const isPublicAuthRoute =
     pathname === '/login' ||
     pathname === '/api/auth/login' ||
-    (pathname === '/api/login-settings' && request.method === 'GET');
+    (pathname === '/api/login-settings' && request.method === 'GET') ||
+    (pathname === '/api/excel-transfer' &&
+      Boolean(process.env.AUTH_SECRET?.trim()) &&
+      request.headers.get('x-desktop-secret')?.trim() === process.env.AUTH_SECRET?.trim());
 
   const rawCookie = request.cookies.get(SESSION_COOKIE)?.value;
   const session = await verifySessionToken(rawCookie);
@@ -73,6 +79,10 @@ export async function proxy(request: NextRequest) {
     const loginUrl = new URL('/login', request.url);
     if (rawCookie) {
       loginUrl.searchParams.set('expired', '1');
+    }
+    const currentTarget = `${pathname}${request.nextUrl.search || ''}`;
+    if (currentTarget && currentTarget !== '/' && currentTarget !== '/login') {
+      loginUrl.searchParams.set('redirect', currentTarget);
     }
     const res = NextResponse.redirect(loginUrl);
     if (rawCookie) res.cookies.delete(SESSION_COOKIE);
@@ -125,15 +135,17 @@ export async function proxy(request: NextRequest) {
     return applySecurityHeaders(NextResponse.next(), true);
   }
 
-  // Ventana deslizante de 10 minutos de inactividad: renovar cookie en cada petición activa
+  // Ventana deslizante: 10 minutos si modo espera está activo, o 30 días si está desactivado en Personalización
+  const idleDisabled = request.cookies.get(IDLE_TIMEOUT_COOKIE)?.value === '0';
+  const maxAgeSeconds = idleDisabled ? SESSION_EXTENDED_SECONDS : SESSION_IDLE_SECONDS;
   const res = NextResponse.next();
-  const refreshedToken = await refreshSessionToken(session);
+  const refreshedToken = await refreshSessionToken(session, maxAgeSeconds * 1000);
   res.cookies.set(SESSION_COOKIE, refreshedToken, {
     httpOnly: true,
     secure: process.env.COOKIE_SECURE === 'true',
     sameSite: 'lax',
     path: '/',
-    maxAge: SESSION_IDLE_SECONDS,
+    maxAge: maxAgeSeconds,
   });
 
   return applySecurityHeaders(res, isApi);

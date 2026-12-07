@@ -2,12 +2,16 @@
 
 import React, { useState, useEffect } from 'react';
 import { Layers, X, Trash2, Check, Search, Calendar, User, IdCard, Sparkles } from 'lucide-react';
+import CellDatePickerPopover from '@/components/CellDatePickerPopover';
 import { ModalIngresoState, MedicoItem, ColoniaItem, DiagnosticoItem } from './types';
 import {
   MESES_NOMBRES,
   buscarMedicoPorTexto,
   resolverTextoDiagnostico,
   parseDateString,
+  formatDateMaskLive,
+  finalizeDateMask,
+  applyFechaNacimientoToRow,
   calcularConversionEdad,
   calcularRangos,
   calcularPgEmbYSm,
@@ -66,6 +70,45 @@ export default function ModalIngresoMasivo({
 }: ModalIngresoMasivoProps) {
   const [data, setData] = useState<ModalIngresoState>(defaultModalData);
   const [loadingDni, setLoadingDni] = useState(false);
+  const [datePickerState, setDatePickerState] = useState<{
+    isOpen: boolean;
+    field: 'fecha' | 'fecha_nacimiento';
+    anchorRect: DOMRect | null;
+    initialDate: string;
+  }>({
+    isOpen: false,
+    field: 'fecha',
+    anchorRect: null,
+    initialDate: '',
+  });
+
+  const formatDateMask = (raw: string, prevValue = ''): string => {
+    const isDeleting = raw.length < prevValue.length;
+    const digits = raw.replace(/\D/g, '').slice(0, 8);
+    if (digits.length === 0) return '';
+    if (digits.length < 2) return digits;
+    if (digits.length === 2) return isDeleting ? digits : `${digits}/`;
+    if (digits.length < 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+    if (digits.length === 4) {
+      return isDeleting
+        ? `${digits.slice(0, 2)}/${digits.slice(2)}`
+        : `${digits.slice(0, 2)}/${digits.slice(2, 4)}/`;
+    }
+    return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4, 8)}`;
+  };
+
+  const handleOpenDatePicker = (
+    field: 'fecha' | 'fecha_nacimiento',
+    el: HTMLInputElement
+  ) => {
+    const rect = el.getBoundingClientRect();
+    setDatePickerState({
+      isOpen: true,
+      field,
+      anchorRect: rect,
+      initialDate: data[field] || '',
+    });
+  };
 
   useEffect(() => {
     try {
@@ -123,15 +166,24 @@ export default function ModalIngresoMasivo({
         if (found) next.cod_col = found.COD_COL;
       }
 
-      // Autocomplete Dx
-      if (String(field).startsWith('cod_')) {
+      // Autocomplete Dx (excluyendo cod_col)
+      if (String(field).startsWith('cod_') && field !== 'cod_col') {
         const num = String(field).replace('cod_', '');
         const descKey = `diagnostico_${num}` as keyof ModalIngresoState;
+        const condKey = `cond_${num}` as keyof ModalIngresoState;
         if (value) {
-          const pat = resolverTextoDiagnostico(value, diagnosticosList);
+          const upper = String(value).toUpperCase();
+          (next as any)[field] = upper;
+          const pat = resolverTextoDiagnostico(upper, diagnosticosList);
           (next as any)[descKey] = pat || 'DIAGNOSTICO NO EXISTE';
+          const dxItem = diagnosticosList.find((d) => d.codigo.toUpperCase() === upper);
+          const condDef = String(dxItem?.condicion_defecto || '').trim().toUpperCase();
+          if ((condDef === 'N' || condDef === 'S') && !(next as any)[condKey]) {
+            (next as any)[condKey] = condDef;
+          }
         } else {
           (next as any)[descKey] = '';
+          (next as any)[condKey] = '';
         }
       }
 
@@ -183,21 +235,18 @@ export default function ModalIngresoMasivo({
     }
   };
 
-  const handleCalcularEdadDesdeNacimiento = () => {
-    if (!data.fecha_nacimiento) return;
-    const p = parseDateString(data.fecha_nacimiento);
-    if (!p) return;
-    const birth = new Date(p.ano, MESES_NOMBRES.indexOf(p.mes), parseInt(p.formatted.split('/')[0], 10));
-    const now = new Date();
-    let age = now.getFullYear() - birth.getFullYear();
-    const m = now.getMonth() - birth.getMonth();
-    if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) {
-      age--;
-    }
-    if (age >= 0) {
-      updateField('edad', String(age));
-      updateField('tipo', 'A');
-    }
+  const handleCalcularEdadDesdeNacimiento = (fechaOverride?: string) => {
+    const rawTarget = fechaOverride ?? data.fecha_nacimiento;
+    if (!rawTarget) return;
+    const normalized = finalizeDateMask(rawTarget, { isBirthDate: true });
+    setData((prev) => {
+      const next: any = { ...prev, fecha_nacimiento: normalized };
+      applyFechaNacimientoToRow(next, normalized);
+      try {
+        localStorage.setItem('modalIngresoData', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
   };
 
   const handleClear = () => {
@@ -245,10 +294,19 @@ export default function ModalIngresoMasivo({
               <label className="block text-[10px] font-bold text-[var(--text-secondary)] mb-0.5">Fecha</label>
               <input
                 type="text"
+                inputMode="numeric"
+                maxLength={10}
                 value={data.fecha}
-                onChange={(e) => updateField('fecha', e.target.value)}
+                onChange={(e) => updateField('fecha', formatDateMaskLive(e.target.value, data.fecha))}
+                onBlur={() => {
+                  if (data.fecha) {
+                    updateField('fecha', finalizeDateMask(data.fecha, { isBirthDate: false }));
+                  }
+                }}
+                onDoubleClick={(e) => handleOpenDatePicker('fecha', e.currentTarget)}
                 placeholder="dd/mm/aaaa"
-                className="w-full p-1 text-xs rounded-[3px] border border-[var(--border-color)] bg-[var(--bg-body)] text-center font-mono"
+                title="Doble clic para abrir calendario o escriba dd/mm/aaaa"
+                className="w-full p-1 text-xs rounded-[3px] border border-[var(--border-color)] bg-[var(--bg-body)] text-center font-mono cursor-pointer"
               />
             </div>
             <div className="col-span-1">
@@ -384,11 +442,15 @@ export default function ModalIngresoMasivo({
               </label>
               <input
                 type="text"
+                inputMode="numeric"
+                maxLength={10}
                 value={data.fecha_nacimiento}
-                onChange={(e) => updateField('fecha_nacimiento', e.target.value)}
-                onBlur={handleCalcularEdadDesdeNacimiento}
+                onChange={(e) => updateField('fecha_nacimiento', formatDateMaskLive(e.target.value, data.fecha_nacimiento))}
+                onDoubleClick={(e) => handleOpenDatePicker('fecha_nacimiento', e.currentTarget)}
+                onBlur={() => handleCalcularEdadDesdeNacimiento()}
                 placeholder="dd/mm/aaaa"
-                className="w-full p-1 text-xs rounded-[3px] border border-[var(--border-color)] bg-[var(--bg-body)] text-center font-mono"
+                title="Doble clic para abrir calendario o escriba dd/mm/aaaa"
+                className="w-full p-1 text-xs rounded-[3px] border border-[var(--border-color)] bg-[var(--bg-body)] text-center font-mono cursor-pointer"
               />
             </div>
           </div>
@@ -562,6 +624,25 @@ export default function ModalIngresoMasivo({
           </div>
         </div>
       </div>
+
+      <CellDatePickerPopover
+        isOpen={datePickerState.isOpen}
+        anchorRect={datePickerState.anchorRect}
+        initialDate={datePickerState.initialDate}
+        onSelectDate={(formatted) => {
+          const targetField = datePickerState.field;
+          updateField(targetField, formatted);
+          if (targetField === 'fecha_nacimiento') {
+            handleCalcularEdadDesdeNacimiento(formatted);
+          }
+          setDatePickerState((prev) => ({ ...prev, isOpen: false }));
+        }}
+        onClear={() => {
+          updateField(datePickerState.field, '');
+          setDatePickerState((prev) => ({ ...prev, isOpen: false }));
+        }}
+        onClose={() => setDatePickerState((prev) => ({ ...prev, isOpen: false }))}
+      />
     </div>
   );
 }

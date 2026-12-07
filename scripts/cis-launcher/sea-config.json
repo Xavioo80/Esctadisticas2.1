@@ -1,0 +1,5 @@
+﻿{
+    "main":  "dist/bundle.cjs",
+    "disableExperimentalSEAWarning":  true,
+    "output":  "CIS-Launcher.exe"
+}

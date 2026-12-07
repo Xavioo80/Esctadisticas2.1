@@ -1,26 +1,33 @@
 import { NextResponse } from 'next/server';
 import { queryDatabase } from '@/lib/db';
+import { querySnvsDaemon } from '@/lib/snvs-daemon';
 
-function calcularEdadYTipo(fechaNacStr: string | null | undefined): { edad: string; tipo: string; fechaFmt: string } {
+function calcularEdadYTipo(fechaNacStr: string | Date | null | undefined): { edad: string; tipo: string; fechaFmt: string } {
   if (!fechaNacStr) return { edad: '', tipo: 'A', fechaFmt: '' };
 
   let d = 0, m = 0, y = 0;
-  const s = String(fechaNacStr).trim();
+  const s = fechaNacStr instanceof Date ? '' : String(fechaNacStr).trim();
 
-  // Caso YYYY-MM-DD
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
-    const parts = s.substring(0, 10).split('-');
-    y = parseInt(parts[0], 10);
-    m = parseInt(parts[1], 10) - 1;
-    d = parseInt(parts[2], 10);
-  } else if (/^\d{2}[\/\-]\d{2}[\/\-]\d{4}/.test(s)) {
-    // Caso DD/MM/YYYY
-    const parts = s.split(/[\/\-]/);
-    d = parseInt(parts[0], 10);
-    m = parseInt(parts[1], 10) - 1;
-    y = parseInt(parts[2], 10);
+  if (fechaNacStr instanceof Date && !isNaN(fechaNacStr.getTime())) {
+    y = fechaNacStr.getFullYear();
+    m = fechaNacStr.getMonth();
+    d = fechaNacStr.getDate();
   } else {
-    return { edad: '', tipo: 'A', fechaFmt: s };
+    // Caso YYYY-MM-DD
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+      const parts = s.substring(0, 10).split('-');
+      y = parseInt(parts[0], 10);
+      m = parseInt(parts[1], 10) - 1;
+      d = parseInt(parts[2], 10);
+    } else if (/^\d{2}[\/\-]\d{2}[\/\-]\d{4}/.test(s)) {
+      // Caso DD/MM/YYYY
+      const parts = s.split(/[\/\-]/);
+      d = parseInt(parts[0], 10);
+      m = parseInt(parts[1], 10) - 1;
+      y = parseInt(parts[2], 10);
+    } else {
+      return { edad: '', tipo: 'A', fechaFmt: s };
+    }
   }
 
   if (isNaN(y) || y < 1900) return { edad: '', tipo: 'A', fechaFmt: s };
@@ -92,7 +99,7 @@ export async function GET(request: Request) {
       const pacientesRows = await queryDatabase<any>(
         `SELECT * FROM pacientes 
          WHERE dni IN (?, ?, ?) OR dni_limpio = ?
-         LIMIT 1`,
+         ORDER BY id DESC LIMIT 1`,
         [identidadRaw, formattedDni, cleanDni, cleanDni]
       );
 
@@ -225,10 +232,149 @@ export async function GET(request: Request) {
       console.warn('[buscar-identidad] Error buscando en registros_globales:', e);
     }
 
+    // 4. Buscar en `adolescentes`
+    try {
+      const adRows = await queryDatabase<any>(
+        `SELECT * FROM adolescentes
+         WHERE numero_identidad IN (?, ?, ?) OR no_expediente = ?
+         ORDER BY id DESC LIMIT 1`,
+        [identidadRaw, formattedDni, cleanDni, identidadRaw]
+      );
+      if (adRows.length > 0) {
+        const a = adRows[0];
+        const nombre = a.nombre_completo ? String(a.nombre_completo).trim() : '';
+        if (nombre && !nombre.toUpperCase().startsWith('PACIENTE DE')) {
+          const calc = calcularEdadYTipo(a.fecha_nacimiento);
+          const payload = {
+            exp: a.no_expediente ? String(a.no_expediente).trim() : '',
+            nombre_paciente: nombre.toUpperCase(),
+            fecha_nacimiento: calc.fechaFmt || (a.fecha_nacimiento ? String(a.fecha_nacimiento) : ''),
+            telefono: a.numero_telefono && a.numero_telefono !== '-' ? String(a.numero_telefono) : '',
+            etnia: 'MESTIZO',
+            edad: calc.edad || (a.edad !== null && a.edad !== undefined ? String(a.edad) : ''),
+            tipo: calc.tipo || 'A',
+            sexo: normalizarSexo(a.sexo),
+            colonia: a.colonia ? String(a.colonia).toUpperCase().trim() : '',
+            cod_col: '',
+          };
+          return NextResponse.json({ success: true, encontrado: true, origen: 'adolescentes', data: payload, paciente: payload, ...payload });
+        }
+      }
+    } catch (e) {
+      console.warn('[buscar-identidad] Error buscando en adolescentes:', e);
+    }
+
+    // 5. Buscar en `datos_adulto_mayor`
+    try {
+      const amRows = await queryDatabase<any>(
+        `SELECT * FROM datos_adulto_mayor
+         WHERE dni IN (?, ?, ?) OR expediente = ?
+         ORDER BY id DESC LIMIT 1`,
+        [identidadRaw, formattedDni, cleanDni, identidadRaw]
+      );
+      if (amRows.length > 0) {
+        const am = amRows[0];
+        const nombre = am.nombre_completo ? String(am.nombre_completo).trim() : '';
+        if (nombre && !nombre.toUpperCase().startsWith('PACIENTE DE')) {
+          const payload = {
+            exp: am.expediente ? String(am.expediente).trim() : '',
+            nombre_paciente: nombre.toUpperCase(),
+            fecha_nacimiento: '',
+            telefono: am.telefono && am.telefono !== '-' ? String(am.telefono) : '',
+            etnia: 'MESTIZO',
+            edad: am.edad !== null && am.edad !== undefined ? String(am.edad) : '',
+            tipo: 'A',
+            sexo: normalizarSexo(am.sexo),
+            colonia: (am.colonia || am.direccion || '').toString().toUpperCase().trim(),
+            cod_col: '',
+          };
+          return NextResponse.json({ success: true, encontrado: true, origen: 'datos_adulto_mayor', data: payload, paciente: payload, ...payload });
+        }
+      }
+    } catch (e) {
+      console.warn('[buscar-identidad] Error buscando en datos_adulto_mayor:', e);
+    }
+
+    // 6. Consultar Demonio Local SNVS / SESAL (auto-arranca scripts/snvs/sesal_daemon.cjs en :9099)
+    let snvsOnline = false;
+    try {
+      const snvsResult = await querySnvsDaemon(cleanDni || identidadRaw);
+      snvsOnline = snvsResult.online;
+      const dataObj = snvsResult.data;
+
+      if (dataObj) {
+        const nombreFinal = (
+          dataObj?.nombre_completo ||
+          `${dataObj?.nombres || ''} ${dataObj?.apellidos || ''}`.trim()
+        ).trim();
+
+        if (nombreFinal && !nombreFinal.toUpperCase().startsWith('PACIENTE DE')) {
+          const calc = calcularEdadYTipo(dataObj.fecha_nacimiento);
+          const payload = {
+            exp: dataObj.expediente ? String(dataObj.expediente).trim() : '',
+            nombre_paciente: nombreFinal.toUpperCase(),
+            fecha_nacimiento: calc.fechaFmt || (dataObj.fecha_nacimiento ? String(dataObj.fecha_nacimiento) : ''),
+            telefono: dataObj.telefono && dataObj.telefono !== '-' ? String(dataObj.telefono) : '',
+            etnia: dataObj.etnia ? String(dataObj.etnia).toUpperCase().trim() : 'MESTIZO',
+            edad: calc.edad || (dataObj.edad !== null && dataObj.edad !== undefined && dataObj.edad !== '-' ? String(dataObj.edad) : ''),
+            tipo: calc.tipo || 'A',
+            sexo: normalizarSexo(dataObj.sexo),
+            colonia: (dataObj.colonia || dataObj.direccion || '').toString().toUpperCase().trim(),
+            cod_col: '',
+          };
+
+          // Cachear automáticamente en tabla `pacientes` para futuras consultas instantáneas
+          try {
+            const isoNac =
+              payload.fecha_nacimiento && payload.fecha_nacimiento.includes('/')
+                ? payload.fecha_nacimiento.split('/').reverse().join('-')
+                : null;
+            await queryDatabase(
+              `INSERT INTO pacientes (nombre_completo, dni, dni_limpio, expediente, fecha_nacimiento, colonia, telefono, edad, sexo)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON DUPLICATE KEY UPDATE
+                 nombre_completo = VALUES(nombre_completo),
+                 fecha_nacimiento = COALESCE(VALUES(fecha_nacimiento), fecha_nacimiento),
+                 colonia = COALESCE(VALUES(colonia), colonia),
+                 telefono = COALESCE(VALUES(telefono), telefono)`,
+              [
+                payload.nombre_paciente,
+                formattedDni,
+                cleanDni,
+                payload.exp || null,
+                isoNac,
+                payload.colonia || null,
+                payload.telefono || null,
+                Number(payload.edad) || null,
+                payload.sexo || null,
+              ]
+            );
+          } catch {
+            // non-fatal
+          }
+
+          return NextResponse.json({
+            success: true,
+            encontrado: true,
+            origen: 'snvs_daemon',
+            snvsOnline: true,
+            data: payload,
+            paciente: payload,
+            ...payload,
+          });
+        }
+      }
+    } catch {
+      // Demonio SNVS no disponible o timeout
+    }
+
     return NextResponse.json({
       success: false,
       encontrado: false,
-      message: 'Paciente no encontrado en las bases de datos locales.',
+      snvsOnline,
+      message: snvsOnline
+        ? 'Paciente no encontrado en las bases de datos locales ni en SNVS.'
+        : 'Paciente no encontrado en las bases de datos locales (servicio SNVS :9099 no activo).',
     });
   } catch (error: any) {
     console.error('[buscar-identidad API Error]:', error);

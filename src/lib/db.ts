@@ -1,4 +1,5 @@
 import mysql from 'mysql2/promise';
+import { scheduleExcelSync } from './excel-sync';
 
 const ORDEN_MESES = [
   'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO',
@@ -36,10 +37,17 @@ declare global {
 }
 
 const CACHE_TTL_MS = 60_000; // 60 seconds in-memory cache for heavy 1.22M-row metadata queries
+const REGISTROS_MUTATION_RE = /^\s*(INSERT|UPDATE|DELETE)\b[\s\S]*\bregistros_globales\b/i;
+
+function maybeTriggerExcelSync(sql: string) {
+  if (typeof sql === 'string' && REGISTROS_MUTATION_RE.test(sql)) {
+    scheduleExcelSync();
+  }
+}
 
 export function getDbPool(): mysql.Pool {
   if (!globalThis.__estadisticasDbPool) {
-    globalThis.__estadisticasDbPool = mysql.createPool({
+    const pool = mysql.createPool({
       host: process.env.DB_HOST || '127.0.0.1',
       port: Number(process.env.DB_PORT) || 3306,
       user: process.env.DB_USERNAME || process.env.DB_USER || 'root',
@@ -56,6 +64,24 @@ export function getDbPool(): mysql.Pool {
       multipleStatements: false,
       charset: 'utf8mb4',
     });
+
+    const origQuery = pool.query.bind(pool);
+    (pool as any).query = async (sql: any, values?: any) => {
+      const res = await origQuery(sql, values);
+      const sqlStr = typeof sql === 'string' ? sql : sql?.sql;
+      if (sqlStr) maybeTriggerExcelSync(sqlStr);
+      return res;
+    };
+
+    const origExecute = pool.execute.bind(pool);
+    (pool as any).execute = async (sql: any, values?: any) => {
+      const res = await origExecute(sql, values);
+      const sqlStr = typeof sql === 'string' ? sql : sql?.sql;
+      if (sqlStr) maybeTriggerExcelSync(sqlStr);
+      return res;
+    };
+
+    globalThis.__estadisticasDbPool = pool;
   }
   return globalThis.__estadisticasDbPool;
 }
@@ -96,6 +122,29 @@ export async function queryDatabase<T = any>(sql: string, params: any[] = []): P
   } catch (error) {
     console.warn('[Database Query Warning]: Using fallback data or DB connection unavailable:', error);
     return [];
+  }
+}
+
+/**
+ * Ejecuta una operación multi-tabla dentro de una transacción MySQL atómica
+ * (BEGIN -> COMMIT; ROLLBACK automático ante cualquier error).
+ */
+export async function withTransaction<T>(fn: (conn: mysql.PoolConnection) => Promise<T>): Promise<T> {
+  const pool = getDbPool();
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const result = await fn(conn);
+    await conn.commit();
+    invalidateMetadataCache();
+    return result;
+  } catch (err) {
+    try {
+      await conn.rollback();
+    } catch {}
+    throw err;
+  } finally {
+    conn.release();
   }
 }
 

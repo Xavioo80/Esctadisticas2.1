@@ -75,6 +75,7 @@ export interface DiagnosticoItem {
   patologia: string;
   categoria: string | null;
   requiere_embarazo: number | boolean | null;
+  condicion_defecto?: string | null;
 }
 
 export interface ValidacionDiagnostico {
@@ -87,6 +88,7 @@ export interface ValidacionDiagnostico {
   requiere_embarazo: number | boolean | null;
   es_pediatrico: number | boolean | null;
   es_adulto: number | boolean | null;
+  condicion_defecto?: string | null;
   notas_validacion: string | null;
 }
 

@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { queryDatabase } from '@/lib/db';
 import { getFallbackDiagnosticosStore } from '@/lib/diagnosticos-seed';
 import { requireSession } from '@/lib/auth';
+import { ensureCondicionDefectoColumn } from '@/lib/sync-informes';
 
 export async function GET(request: NextRequest) {
   try {
+    await ensureCondicionDefectoColumn();
     const { searchParams } = new URL(request.url);
     const search = (searchParams.get('search') || '').trim();
     const categoria = (searchParams.get('categoria') || '').trim();
@@ -18,6 +20,7 @@ export async function GET(request: NextRequest) {
              COALESCE(requiere_embarazo, 0) as requiere_embarazo,
              COALESCE(es_pediatrico, 0) as es_pediatrico,
              COALESCE(es_adulto, 0) as es_adulto,
+             COALESCE(condicion_defecto, '') as condicion_defecto,
              COALESCE(notas_validacion, '') as notas_validacion
       FROM diagnosticos
       WHERE 1=1
@@ -106,9 +109,10 @@ export async function GET(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    const auth = await requireSession();
+    const auth = await requireSession(['administrador']);
     if (!auth.ok) return auth.response;
 
+    await ensureCondicionDefectoColumn();
     const body = await request.json();
     const {
       id,
@@ -119,6 +123,7 @@ export async function PUT(request: NextRequest) {
       requiere_embarazo,
       es_pediatrico,
       es_adulto,
+      condicion_defecto,
       notas_validacion,
     } = body;
 
@@ -133,6 +138,8 @@ export async function PUT(request: NextRequest) {
     const rEmb = requiere_embarazo ? 1 : 0;
     const esPed = es_pediatrico ? 1 : 0;
     const esAd = es_adulto ? 1 : 0;
+    const condDefRaw = String(condicion_defecto || '').trim().toUpperCase();
+    const condDef = condDefRaw === 'N' || condDefRaw === 'S' ? condDefRaw : '';
     const notas = notas_validacion || null;
 
     await queryDatabase(
@@ -144,10 +151,11 @@ export async function PUT(request: NextRequest) {
         requiere_embarazo = ?,
         es_pediatrico = ?,
         es_adulto = ?,
+        condicion_defecto = ?,
         notas_validacion = ?,
         validaciones_actualizadas_en = NOW()
        WHERE id = ?`,
-      [eMin, eMax, tEdad, sPerm, rEmb, esPed, esAd, notas, id]
+      [eMin, eMax, tEdad, sPerm, rEmb, esPed, esAd, condDef, notas, id]
     );
 
     // Sync fallback store
@@ -182,7 +190,7 @@ export async function PUT(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const auth = await requireSession();
+    const auth = await requireSession(['administrador']);
     if (!auth.ok) return auth.response;
 
     const body = await request.json();
@@ -204,6 +212,8 @@ export async function POST(request: NextRequest) {
       const rEmb = c.requiere_embarazo ? 1 : 0;
       const esPed = c.es_pediatrico ? 1 : 0;
       const esAd = c.es_adulto ? 1 : 0;
+      const condDefRaw = String(c.condicion_defecto || '').trim().toUpperCase();
+      const condDef = condDefRaw === 'N' || condDefRaw === 'S' ? condDefRaw : '';
       const notas = c.notas_validacion || null;
 
       await queryDatabase(
@@ -215,10 +225,11 @@ export async function POST(request: NextRequest) {
           requiere_embarazo = ?,
           es_pediatrico = ?,
           es_adulto = ?,
+          condicion_defecto = ?,
           notas_validacion = ?,
           validaciones_actualizadas_en = NOW()
          WHERE id = ?`,
-        [eMin, eMax, tEdad, sPerm, rEmb, esPed, esAd, notas, c.id]
+        [eMin, eMax, tEdad, sPerm, rEmb, esPed, esAd, condDef, notas, c.id]
       );
 
       const idx = store.findIndex(d => d.id === Number(c.id));

@@ -1,4 +1,5 @@
 'use client';
+import { showAlert } from '@/lib/swal';
 
 import React, { useState, useEffect, useCallback, useTransition } from 'react';
 import { readSavedFilters, saveFilters } from '@/hooks/usePersistedFilters';
@@ -177,7 +178,7 @@ export default function SM107Page() {
     });
 
     navigator.clipboard.writeText(text).then(() => {
-      alert('¡Datos copiados al portapapeles para Excel!');
+      showAlert('¡Datos copiados al portapapeles para Excel!');
     });
   };
 
@@ -453,7 +454,7 @@ export default function SM107Page() {
                     <tr>
                       <td
                         colSpan={1 + fechasDetalle.length + 1}
-                        className="sticky left-0 bg-[#facc15] dark:bg-amber-600 text-black dark:text-white text-xs font-black uppercase text-left px-3 py-1.5 shadow-sm"
+                        className="sticky left-0 z-20 bg-[#facc15] dark:bg-amber-600 text-black dark:text-white text-xs font-black uppercase text-left px-3 py-1.5 shadow-sm"
                       >
                         ACTIVIDADES DE SALUD MENTAL
                       </td>

@@ -75,10 +75,17 @@ export default function ModalObservacionesValidacion({
                     key={errIdx}
                     className="flex items-center justify-between p-2 rounded-[3px] bg-red-500/10 border border-red-500/20 border-l-2 border-l-red-500 gap-2"
                   >
-                    <span
-                      className="text-xs text-[var(--text-primary)] font-medium leading-tight"
-                      dangerouslySetInnerHTML={{ __html: err.msg }}
-                    />
+                    <span className="text-xs text-[var(--text-primary)] font-medium leading-tight">
+                      {String(err.msg || '')
+                        .split(/(<b>.*?<\/b>)/gi)
+                        .map((part, pIdx) => {
+                          const boldMatch = part.match(/^<b>(.*?)<\/b>$/i);
+                          if (boldMatch) {
+                            return <strong key={pIdx} className="font-bold">{boldMatch[1]}</strong>;
+                          }
+                          return <React.Fragment key={pIdx}>{part}</React.Fragment>;
+                        })}
+                    </span>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"

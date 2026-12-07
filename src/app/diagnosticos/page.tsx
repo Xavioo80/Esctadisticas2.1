@@ -332,7 +332,7 @@ export default function DiagnosticosPage() {
           outline: none !important;
         }
         table.diag-compact-table {
-          font-family: var(--font-family-global, 'Outfit', 'Segoe UI', sans-serif) !important;
+          font-family: var(--font-family-global, Arial, Helvetica, sans-serif) !important;
           font-size: var(--table-font-size, 14px) !important;
           border-collapse: separate !important;
           border-spacing: 0 !important;

@@ -29,6 +29,7 @@ interface DiagnosticoCond {
   requiere_embarazo: number | boolean;
   es_pediatrico: number | boolean;
   es_adulto: number | boolean;
+  condicion_defecto?: string;
   notas_validacion: string;
 }
 
@@ -131,6 +132,7 @@ export default function CondicionamientosPage() {
       requiere_embarazo: 0,
       es_pediatrico: 0,
       es_adulto: 0,
+      condicion_defecto: '',
       notas_validacion: '',
     };
 
@@ -357,6 +359,9 @@ export default function CondicionamientosPage() {
               <th className="py-2 px-3 text-center w-28 font-bold border-r border-slate-200 dark:border-slate-700">
                 Sexo
               </th>
+              <th className="py-2 px-3 text-center w-32 font-bold border-r border-slate-200 dark:border-slate-700" title="Valor automático de Condición (N/S) al escribir este código en Ingresos">
+                Cond. Defecto
+              </th>
               <th className="py-2 px-3 text-center w-36 font-bold">
                 Acciones
               </th>
@@ -365,7 +370,7 @@ export default function CondicionamientosPage() {
           <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
             {filteredDiagnosticos.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-12 text-center text-slate-400">
+                <td colSpan={8} className="py-12 text-center text-slate-400">
                   No se encontraron diagnósticos con los filtros aplicados.
                 </td>
               </tr>
@@ -473,6 +478,19 @@ export default function CondicionamientosPage() {
                         <option value="ambos">Ambos</option>
                         <option value="H">Masculino</option>
                         <option value="M">Femenino</option>
+                      </select>
+                    </td>
+
+                    {/* Condición por Defecto (Vacío / N / S) */}
+                    <td className="py-1.5 px-2 text-center border-r border-slate-200 dark:border-slate-800">
+                      <select
+                        value={d.condicion_defecto || ''}
+                        onChange={e => handleFieldChange(d.id, 'condicion_defecto', e.target.value)}
+                        className="h-7 text-xs font-semibold rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 px-1.5 outline-none"
+                      >
+                        <option value="">Vacío (Manual)</option>
+                        <option value="N">N (Nuevo)</option>
+                        <option value="S">S (Subs.)</option>
                       </select>
                     </td>
 

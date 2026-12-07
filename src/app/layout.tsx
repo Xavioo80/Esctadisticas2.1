@@ -17,12 +17,7 @@ export default function RootLayout({
   return (
     <html lang="es" suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&family=Poppins:wght@300;400;500;600;700&family=Roboto:wght@300;400;500;700&family=Lexend:wght@300;400;500;600;700&family=Fira+Code:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
-          rel="stylesheet"
-        />
+        <link rel="stylesheet" href="/fonts/fonts.css" />
         {/* Anti-FOUC Theme & Sidebar Customization Script */}
         <script
           dangerouslySetInnerHTML={{
@@ -168,10 +163,10 @@ export default function RootLayout({
                   var titleFw = weightMap[cfg.sidebarGroupTitleFontWeight] || '600';
                   var itemFs = cfg.sidebarItemFontSize || '14px';
 
-                  var rawFont = (cfg.fontFamily || 'Outfit').replace(/['"]/g, '').split(',')[0].trim();
+                  var rawFont = (cfg.fontFamily || 'Arial').replace(/['"]/g, '').split(',')[0].trim();
                   var fontStack = (rawFont.indexOf('sans-serif') !== -1 || rawFont.indexOf('monospace') !== -1)
-                    ? (cfg.fontFamily || 'Outfit')
-                    : ("'" + rawFont + "', sans-serif");
+                    ? (cfg.fontFamily || 'Arial')
+                    : ("'" + rawFont + "', Arial, Helvetica, sans-serif");
                   root.style.setProperty('--font-family-global', fontStack);
 
                   var scalePx = parseInt(cfg.fontSizeScale || '16px', 10) || cfg.fontSizeBase || 16;

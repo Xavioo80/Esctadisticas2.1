@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { queryDatabase } from '@/lib/db';
-import { ensureAuthSecuritySchema, getAuthSession } from '@/lib/auth';
+import { ensureAuthSecuritySchema, requireSession } from '@/lib/auth';
 
 export interface UserRow {
   id: number;
@@ -99,18 +99,17 @@ async function ensureUsersAndRolesSchema() {
 }
 
 async function requireAdminSession() {
-  const session = await getAuthSession();
-  if (!session || !session.id) {
-    return { ok: false as const, status: 401, message: 'Sesión no iniciada o expirada.' };
-  }
-  if (String(session.role || '').toLowerCase() !== 'administrador') {
+  const auth = await requireSession(['administrador']);
+  if (!auth.ok) {
     return {
       ok: false as const,
-      status: 403,
-      message: 'Acceso denegado: solo el rol Administrador puede gestionar usuarios y roles.',
+      status: auth.response.status,
+      message: auth.response.status === 401
+        ? 'Sesión no iniciada o expirada.'
+        : 'Acceso denegado: solo el rol Administrador puede gestionar usuarios y roles.',
     };
   }
-  return { ok: true as const, session };
+  return { ok: true as const, session: auth.session };
 }
 
 export async function GET() {
@@ -121,7 +120,7 @@ export async function GET() {
     }
     await ensureUsersAndRolesSchema();
     const users = await queryDatabase<UserRow>(
-      `SELECT id, name, email, role, COALESCE(NULLIF(password_plain, ''), 'password') AS password_plain, COALESCE(must_change_password, 0) AS must_change_password, created_at, updated_at FROM users ORDER BY id ASC`
+      `SELECT id, name, email, role, COALESCE(must_change_password, 0) AS must_change_password, created_at, updated_at FROM users ORDER BY id ASC`
     );
     const roles = await queryDatabase<RoleRow>(
       `SELECT id, slug, nombre, descripcion, permisos, color FROM roles_catalogo ORDER BY id ASC`
@@ -224,8 +223,8 @@ export async function POST(request: NextRequest) {
     const hashed = (await bcrypt.hash(password, 10)).replace(/^\$2a\$/, '$2y$');
     await queryDatabase(
       `INSERT INTO users (name, email, password, password_plain, must_change_password, role, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 1, ?, NOW(), NOW())`,
-      [name, email, hashed, password, role]
+       VALUES (?, ?, ?, NULL, 1, ?, NOW(), NOW())`,
+      [name, email, hashed, role]
     );
 
     return NextResponse.json({ success: true, message: 'Usuario creado correctamente.' });
@@ -271,8 +270,8 @@ export async function PUT(request: NextRequest) {
     if (cleanPass) {
       const hashed = (await bcrypt.hash(cleanPass, 10)).replace(/^\$2a\$/, '$2y$');
       await queryDatabase(
-        `UPDATE users SET name = ?, email = ?, role = ?, password = ?, password_plain = ?, must_change_password = CASE WHEN ? = 'password' THEN 1 ELSE 0 END, updated_at = NOW() WHERE id = ?`,
-        [name, email, role, hashed, cleanPass, cleanPass, id]
+        `UPDATE users SET name = ?, email = ?, role = ?, password = ?, password_plain = NULL, must_change_password = CASE WHEN ? = 'password' THEN 1 ELSE 0 END, updated_at = NOW() WHERE id = ?`,
+        [name, email, role, hashed, cleanPass, id]
       );
     } else {
       await queryDatabase(

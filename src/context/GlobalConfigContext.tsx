@@ -678,7 +678,7 @@ export interface GlobalUIConfig {
 }
 
 export const DEFAULT_UI_CONFIG: GlobalUIConfig = {
-  fontFamily: 'Outfit',
+  fontFamily: 'Arial',
   fontSizeTitle: 22,
   fontSizeSubtitle: 13,
   fontSizeBase: 16,

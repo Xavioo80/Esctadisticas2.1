@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
-import { queryDatabase, getLocalIsoDate, getLocalSqlTimestamp } from '@/lib/db';
+import { withTransaction, getLocalIsoDate, getLocalSqlTimestamp } from '@/lib/db';
 import { requireSession } from '@/lib/auth';
+import { syncRegistroToInformes } from '@/lib/sync-informes';
+import { finalizeDateMask } from '@/app/ingresos/create/utils';
 
 const mesesNombres = [
   'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO',
@@ -38,161 +40,141 @@ export async function POST(request: Request) {
     }
 
     const batchCreatedAt = getLocalSqlTimestamp();
-    let savedCount = 0;
 
-    for (let index = 0; index < rows.length; index++) {
-      const row = rows[index];
-      const hasBasicData = !!(row.fecha || row.medico || row.cm || row.nombre_paciente || row.identidad);
-      if (!hasBasicData) continue;
+    const savedCount = await withTransaction(async (conn) => {
+      let count = 0;
+      for (let index = 0; index < rows.length; index++) {
+        const row = rows[index];
+        const hasBasicData = !!(row.fecha || row.medico || row.cm || row.nombre_paciente || row.identidad);
+        if (!hasBasicData) continue;
 
-      // Normalizar fecha YYYY-MM-DD
-      let fechaFormatted = row.fecha || getLocalIsoDate();
-      if (typeof fechaFormatted === 'string' && fechaFormatted.includes('/')) {
-        const parts = fechaFormatted.split('/');
-        if (parts.length === 3) {
-          fechaFormatted = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+        let fechaFormatted = row.fecha ? finalizeDateMask(String(row.fecha), { isBirthDate: false }) : getLocalIsoDate();
+        if (typeof fechaFormatted === 'string' && fechaFormatted.includes('/')) {
+          const parts = fechaFormatted.split('/');
+          if (parts.length === 3) {
+            fechaFormatted = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+          }
         }
-      }
 
-      // Normalizar fecha nacimiento
-      let fechaNacFormatted: string | null = row.fecha_nacimiento || null;
-      if (typeof fechaNacFormatted === 'string' && fechaNacFormatted.includes('/')) {
-        const parts = fechaNacFormatted.split('/');
-        if (parts.length === 3) {
-          fechaNacFormatted = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+        let fechaNacFormatted: string | null = row.fecha_nacimiento
+          ? finalizeDateMask(String(row.fecha_nacimiento), { isBirthDate: true })
+          : null;
+        if (typeof fechaNacFormatted === 'string' && fechaNacFormatted.includes('/')) {
+          const parts = fechaNacFormatted.split('/');
+          if (parts.length === 3) {
+            fechaNacFormatted = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+          }
         }
-      }
 
-      const d = new Date(fechaFormatted + 'T12:00:00');
-      const ano = !isNaN(d.getFullYear()) ? d.getFullYear() : (row.ano || 2026);
-      const mes = !isNaN(d.getMonth()) ? mesesNombres[d.getMonth()] : (row.mes || 'OCTUBRE');
-      const se = row.se || getEpidemWeek(fechaFormatted);
+        const d = new Date(fechaFormatted + 'T12:00:00');
+        const ano = !isNaN(d.getFullYear()) ? d.getFullYear() : (row.ano || 2026);
+        const mes = !isNaN(d.getMonth()) ? mesesNombres[d.getMonth()] : (row.mes || 'OCTUBRE');
+        const se = row.se || getEpidemWeek(fechaFormatted);
 
-      const sql = `
-        INSERT INTO registros_globales (
-          ano, mes, numero, cm, medico, prof, fecha, se, exp, identidad,
-          nombre_paciente, telefono, fecha_nacimiento, etnia, sexo, edad, tipo,
-          rango, rango_2, rango_3, rango_4, rango_5, cond, cod_col, colonia,
-          cod_1, diagnostico_1, cond_1,
-          cod_2, diagnostico_2, cond_2,
-          cod_3, diagnostico_3, cond_3,
-          cod_4, diagnostico_4, cond_4,
-          cod_5, diagnostico_5, cond_5,
-          cod_6, diagnostico_6, cond_6,
-          cod_7, diagnostico_7, cond_7,
-          sg, sg2, referido_a, referido_de, pg_emb, jornada, sm, user_id, created_at
-        ) VALUES (
-          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-          ?, ?, ?, ?, ?, ?, ?,
-          ?, ?, ?, ?, ?, ?, ?, ?,
-          ?, ?, ?,
-          ?, ?, ?,
-          ?, ?, ?,
-          ?, ?, ?,
-          ?, ?, ?,
-          ?, ?, ?,
-          ?, ?, ?,
-          ?, ?, ?, ?, ?, ?, ?, ?, ?
-        )
-      `;
+        const sql = `
+          INSERT INTO registros_globales (
+            ano, mes, numero, cm, medico, prof, fecha, se, exp, identidad,
+            nombre_paciente, telefono, fecha_nacimiento, etnia, sexo, edad, tipo,
+            rango, rango_2, rango_3, rango_4, rango_5, cond, cod_col, colonia,
+            cod_1, diagnostico_1, cond_1,
+            cod_2, diagnostico_2, cond_2,
+            cod_3, diagnostico_3, cond_3,
+            cod_4, diagnostico_4, cond_4,
+            cod_5, diagnostico_5, cond_5,
+            cod_6, diagnostico_6, cond_6,
+            cod_7, diagnostico_7, cond_7,
+            sg, sg2, referido_a, referido_de, pg_emb, jornada, sm, user_id, created_at
+          ) VALUES (
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+            ?, ?, ?, ?, ?, ?, ?,
+            ?, ?, ?, ?, ?, ?, ?, ?,
+            ?, ?, ?,
+            ?, ?, ?,
+            ?, ?, ?,
+            ?, ?, ?,
+            ?, ?, ?,
+            ?, ?, ?,
+            ?, ?, ?,
+            ?, ?, ?, ?, ?, ?, ?, ?, ?
+          )
+        `;
 
-      const params = [
-        ano,
-        mes,
-        row.numero || (index + 1),
-        row.cm || '',
-        row.medico || '',
-        row.prof || 'MÉDICO GENERAL',
-        fechaFormatted,
-        se,
-        row.exp || '',
-        row.identidad || '',
-        row.nombre_paciente || '',
-        row.telefono || '',
-        fechaNacFormatted,
-        row.etnia || 'MESTIZO',
-        row.sexo || 'M',
-        Number(row.edad) || 0,
-        row.tipo || 'A',
-        row.rango || '',
-        row.rango_2 || '',
-        row.rango_3 || '',
-        row.rango_4 || '',
-        row.rango_5 || '',
-        row.cond || 'N',
-        row.cod_col || '',
-        row.colonia || '',
-        row.cod_1 || '',
-        row.diagnostico_1 || '',
-        row.cond_1 || '',
-        row.cod_2 || '',
-        row.diagnostico_2 || '',
-        row.cond_2 || '',
-        row.cod_3 || '',
-        row.diagnostico_3 || '',
-        row.cond_3 || '',
-        row.cod_4 || '',
-        row.diagnostico_4 || '',
-        row.cond_4 || '',
-        row.cod_5 || '',
-        row.diagnostico_5 || '',
-        row.cond_5 || '',
-        row.cod_6 || '',
-        row.diagnostico_6 || '',
-        row.cond_6 || '',
-        row.cod_7 || '',
-        row.diagnostico_7 || '',
-        row.cond_7 || '',
-        row.sg || '',
-        row.sg2 || '',
-        row.referido_a || '',
-        row.referido_de || '',
-        row.pg_emb || 'POBLACIONGENERAL',
-        row.jornada || 'MATUTINA',
-        row.sm || '',
-        session?.id || null,
-        batchCreatedAt
-      ];
+        const params = [
+          ano, mes, row.numero || (index + 1), row.cm || '', row.medico || '',
+          row.prof || 'MÉDICO GENERAL', fechaFormatted, se, row.exp || '', row.identidad || '',
+          row.nombre_paciente || '', row.telefono || '', fechaNacFormatted, row.etnia || 'MESTIZO',
+          row.sexo || 'M', Number(row.edad) || 0, row.tipo || 'A',
+          row.rango || '', row.rango_2 || '', row.rango_3 || '', row.rango_4 || '', row.rango_5 || '',
+          row.cond || '', row.cod_col || '', row.colonia || '',
+          row.cod_1 || '', row.diagnostico_1 || '', row.cond_1 || '',
+          row.cod_2 || '', row.diagnostico_2 || '', row.cond_2 || '',
+          row.cod_3 || '', row.diagnostico_3 || '', row.cond_3 || '',
+          row.cod_4 || '', row.diagnostico_4 || '', row.cond_4 || '',
+          row.cod_5 || '', row.diagnostico_5 || '', row.cond_5 || '',
+          row.cod_6 || '', row.diagnostico_6 || '', row.cond_6 || '',
+          row.cod_7 || '', row.diagnostico_7 || '', row.cond_7 || '',
+          row.sg || '', row.sg2 || '', row.referido_a || '', row.referido_de || '',
+          row.pg_emb || 'POBLACIONGENERAL', row.jornada || 'MATUTINA', row.sm || '',
+          session?.id || null, batchCreatedAt
+        ];
 
-      await queryDatabase(sql, params);
-      savedCount++;
+        const [insertRes]: any = await conn.query(sql, params);
+        const insertId = Number(insertRes?.insertId || 0);
+        count++;
 
-      // Sincronizar paciente en catálogo de pacientes si tiene DNI
-      if (row.identidad) {
-        const cleanDni = String(row.identidad).replace(/\D/g, '');
-        if (cleanDni.length >= 5 && row.nombre_paciente && !row.nombre_paciente.toUpperCase().startsWith('PACIENTE DE')) {
-          const formattedDni = cleanDni.length === 13
-            ? `${cleanDni.substring(0, 4)}-${cleanDni.substring(4, 8)}-${cleanDni.substring(8)}`
-            : row.identidad;
+        if (insertId > 0) {
+          await syncRegistroToInformes(
+            insertId,
+            {
+              ano, mes, numero: row.numero || (index + 1), cm: row.cm || '', medico: row.medico || '',
+              prof: row.prof || 'MÉDICO GENERAL', fecha: fechaFormatted, se, exp: row.exp || '',
+              identidad: row.identidad || '', nombre_paciente: row.nombre_paciente || '',
+              telefono: row.telefono || '', fecha_nacimiento: fechaNacFormatted,
+              etnia: row.etnia || 'MESTIZO', sexo: row.sexo || 'M', edad: Number(row.edad) || 0,
+              tipo: row.tipo || 'A', rango: row.rango || '', rango_2: row.rango_2 || '',
+              rango_3: row.rango_3 || '', rango_4: row.rango_4 || '', rango_5: row.rango_5 || '',
+              cond: row.cond || '', cod_col: row.cod_col || '', colonia: row.colonia || '',
+              cod_1: row.cod_1 || '', diagnostico_1: row.diagnostico_1 || '', cond_1: row.cond_1 || '',
+              cod_2: row.cod_2 || '', diagnostico_2: row.diagnostico_2 || '', cond_2: row.cond_2 || '',
+              cod_3: row.cod_3 || '', diagnostico_3: row.diagnostico_3 || '', cond_3: row.cond_3 || '',
+              cod_4: row.cod_4 || '', diagnostico_4: row.diagnostico_4 || '', cond_4: row.cond_4 || '',
+              cod_5: row.cod_5 || '', diagnostico_5: row.diagnostico_5 || '', cond_5: row.cond_5 || '',
+              cod_6: row.cod_6 || '', diagnostico_6: row.diagnostico_6 || '', cond_6: row.cond_6 || '',
+              cod_7: row.cod_7 || '', diagnostico_7: row.diagnostico_7 || '', cond_7: row.cond_7 || '',
+              sg: row.sg || '', sg2: row.sg2 || '', referido_a: row.referido_a || '',
+              referido_de: row.referido_de || '', pg_emb: row.pg_emb || 'POBLACIONGENERAL',
+              jornada: row.jornada || 'MATUTINA', sm: row.sm || '',
+            },
+            conn
+          );
+        }
 
-          try {
-            await queryDatabase(
+        if (row.identidad) {
+          const cleanDni = String(row.identidad).replace(/\D/g, '');
+          if (cleanDni.length >= 5 && row.nombre_paciente && !row.nombre_paciente.toUpperCase().startsWith('PACIENTE DE')) {
+            const formattedDni = cleanDni.length === 13
+              ? `${cleanDni.substring(0, 4)}-${cleanDni.substring(4, 8)}-${cleanDni.substring(8)}`
+              : row.identidad;
+            await conn.query(
               `INSERT INTO pacientes (nombre_completo, dni, dni_limpio, expediente, fecha_nacimiento, colonia, telefono, edad, sexo)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-               ON DUPLICATE KEY UPDATE 
+               ON DUPLICATE KEY UPDATE
                  nombre_completo = VALUES(nombre_completo),
                  expediente = COALESCE(VALUES(expediente), expediente),
                  fecha_nacimiento = COALESCE(VALUES(fecha_nacimiento), fecha_nacimiento),
                  colonia = COALESCE(VALUES(colonia), colonia),
                  telefono = COALESCE(VALUES(telefono), telefono)`,
               [
-                row.nombre_paciente,
-                formattedDni,
-                cleanDni,
-                row.exp || null,
-                fechaNacFormatted,
-                row.colonia || null,
-                row.telefono || null,
-                Number(row.edad) || null,
-                row.sexo || null
+                row.nombre_paciente, formattedDni, cleanDni, row.exp || null,
+                fechaNacFormatted, row.colonia || null, row.telefono || null,
+                Number(row.edad) || null, row.sexo || null,
               ]
             );
-          } catch (syncErr) {
-            console.warn('[Sync Paciente Warning]:', syncErr);
           }
         }
       }
-    }
+      return count;
+    });
 
     return NextResponse.json({
       success: true,

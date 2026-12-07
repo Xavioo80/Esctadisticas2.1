@@ -1,4 +1,5 @@
 'use client';
+import { showAlert } from '@/lib/swal';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { readSavedFilters, saveFilters } from '@/hooks/usePersistedFilters';
@@ -177,7 +178,7 @@ export default function SM307Page() {
     });
 
     navigator.clipboard.writeText(text).then(() => {
-      alert('¡Datos copiados al portapapeles para Excel!');
+      showAlert('¡Datos copiados al portapapeles para Excel!');
     });
   };
 
@@ -426,7 +427,7 @@ export default function SM307Page() {
                       <tr key={`sec-${row.seccion}`}>
                         <td
                           colSpan={2 + 40}
-                          className="sticky left-0 bg-[#facc15] dark:bg-amber-600 text-black dark:text-white text-xs font-black uppercase text-left px-3 py-1.5 shadow-sm"
+                          className="sticky left-0 z-20 bg-[#facc15] dark:bg-amber-600 text-black dark:text-white text-xs font-black uppercase text-left px-3 py-1.5 shadow-sm"
                         >
                           {row.seccion}
                         </td>

@@ -196,6 +196,52 @@ export default function PacientesPage() {
 
           <button
             type="button"
+            onClick={async () => {
+              const r = await fetch('/api/pacientes/resync', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'recalcular_edades' }),
+              });
+              const j = await r.json();
+              Swal.fire({ icon: j.success ? 'success' : 'error', title: 'Recalcular Edades', text: j.message || 'Listo' });
+              if (j.success) fetchPacientes();
+            }}
+            className="h-8 flex items-center gap-1 px-2.5 rounded-lg text-xs font-bold border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-all cursor-pointer"
+            title="Recalcular edades desde fecha de nacimiento"
+          >
+            Recalcular Edades
+          </button>
+
+          <button
+            type="button"
+            onClick={async () => {
+              const { value: dni } = await Swal.fire({
+                title: 'Consultar y Sincronizar desde SNVS / SESAL',
+                input: 'text',
+                inputPlaceholder: 'Ej. 0801-1990-12345',
+                showCancelButton: true,
+                confirmButtonText: 'Consultar SESAL',
+                cancelButtonText: 'Cancelar',
+              });
+              if (!dni) return;
+              Swal.fire({ title: 'Consultando SNVS / SESAL...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+              const r = await fetch('/api/pacientes/resync', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'resync', dni }),
+              });
+              const j = await r.json();
+              Swal.fire({ icon: j.success ? 'success' : 'warning', title: j.success ? 'Sincronizado' : 'Aviso', text: j.message });
+              if (j.success) fetchPacientes();
+            }}
+            className="h-8 flex items-center gap-1 px-2.5 rounded-lg text-xs font-bold border border-indigo-500/40 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 transition-all cursor-pointer"
+            title="Buscar DNI en portal SNVS / SESAL y guardar en BD"
+          >
+            Buscar en SNVS
+          </button>
+
+          <button
+            type="button"
             onClick={handleOpenCreate}
             className="h-8 flex items-center gap-1.5 px-3 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-sm transition-all cursor-pointer"
           >

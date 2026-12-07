@@ -153,7 +153,14 @@ export default function LoginPage() {
         return;
       }
 
-      router.push('/');
+      const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+      const rawRedirect = params?.get('redirect') || '/';
+      const safeRedirect =
+        rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && !rawRedirect.startsWith('/login')
+          ? rawRedirect
+          : '/';
+
+      router.push(safeRedirect);
       router.refresh();
     } catch (err: any) {
       setError(err.message || 'Ocurrió un error al iniciar sesión');
@@ -185,7 +192,14 @@ export default function LoginPage() {
         throw new Error(data.message || 'No se pudo actualizar la contraseña.');
       }
 
-      router.push('/');
+      const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+      const rawRedirect = params?.get('redirect') || '/';
+      const safeRedirect =
+        rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && !rawRedirect.startsWith('/login')
+          ? rawRedirect
+          : '/';
+
+      router.push(safeRedirect);
       router.refresh();
     } catch (err: any) {
       setError(err.message || 'Error al actualizar la contraseña.');

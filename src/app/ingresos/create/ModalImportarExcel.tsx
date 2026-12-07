@@ -1,4 +1,5 @@
 'use client';
+import { showAlert } from '@/lib/swal';
 
 import React, { useState, useRef } from 'react';
 import { FileSpreadsheet, Upload, X, Check, AlertTriangle, Eye, ArrowRight } from 'lucide-react';
@@ -58,7 +59,7 @@ export default function ModalImportarExcel({
       setSelectedSheet(firstSheet);
       readSheetData(wb, firstSheet);
     } catch (err: any) {
-      alert('Error leyendo archivo Excel: ' + err.message);
+      showAlert('Error leyendo archivo Excel: ' + err.message);
     } finally {
       setLoading(false);
     }
@@ -197,7 +198,7 @@ export default function ModalImportarExcel({
       onImportComplete(mappedRows);
       onClose();
     } catch (err: any) {
-      alert('Error importando registros: ' + err.message);
+      showAlert('Error importando registros: ' + err.message);
     } finally {
       setLoading(false);
     }

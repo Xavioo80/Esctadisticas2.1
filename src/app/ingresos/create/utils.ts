@@ -105,11 +105,143 @@ function getCategoriaRango3(e: number) { if (e < 1) return 0; if (e < 5) return 
 function getCategoriaRango4(e: number) { if (e < 1) return 0; if (e < 5) return 1; if (e < 10) return 2; if (e < 15) return 3; if (e < 20) return 4; if (e < 25) return 5; if (e < 30) return 6; if (e < 50) return 7; return 8; }
 function getCategoriaRango5(e: number) { if (e < 5) return 0; if (e < 15) return 1; return 2; }
 
+/**
+ * Máscara flexible de fecha en vivo:
+ * - Acepta separadores '-' o '/' y permite 1 dígito en día o mes sin cero a la izquierda (ej. "5-" -> "05/", "05/3-" -> "05/03/").
+ * - Acepta escritura continua de dígitos (ej. "050326" -> "05/03/26" o "05032026" -> "05/03/2026").
+ * - Permite año de 2 o 4 dígitos (normalizado a 4 dígitos al salir del campo con finalizeDateMask).
+ */
+export function formatDateMaskLive(raw: string, prevValue = ''): string {
+  const input = String(raw || '');
+  if (!input.trim()) return '';
+  const isDeleting = input.length < prevValue.length;
+
+  // Si ya viene en formato ISO YYYY-MM-DD completo (ej. pegado o desde input date)
+  const isoMatch = input.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoMatch) {
+    return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+  }
+
+  // Si el usuario está usando separadores '-' o '/'
+  if (/[-/]/.test(input)) {
+    const cleaned = input.replace(/-/g, '/').replace(/[^\d/]/g, '').replace(/\/{2,}/g, '/');
+    const parts = cleaned.split('/');
+    let day = (parts[0] || '').slice(0, 2);
+    let month = (parts[1] || '').slice(0, 2);
+    const year = (parts[2] || '').slice(0, 4);
+
+    if (parts.length === 2) {
+      // Ej: "5/" -> "05/" (cuando escribe separador después de 1 dígito)
+      if (!isDeleting && day.length === 1 && month === '') {
+        day = day.padStart(2, '0');
+      }
+      if (!isDeleting && month.length === 2) {
+        return `${day}/${month}/`;
+      }
+      return `${day}/${month}`;
+    }
+
+    if (parts.length >= 3) {
+      if (!isDeleting && day.length === 1) day = day.padStart(2, '0');
+      if (!isDeleting && month.length === 1 && year === '') month = month.padStart(2, '0');
+      else if (month.length === 1 && year.length > 0) month = month.padStart(2, '0');
+      return `${day}/${month}/${year}`;
+    }
+
+    return day;
+  }
+
+  // Escritura continua solo dígitos
+  const digits = input.replace(/\D/g, '').slice(0, 8);
+  if (digits.length === 0) return '';
+  if (digits.length < 2) return digits;
+  if (digits.length === 2) return isDeleting ? digits : `${digits}/`;
+  if (digits.length < 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  if (digits.length === 4) {
+    return isDeleting
+      ? `${digits.slice(0, 2)}/${digits.slice(2)}`
+      : `${digits.slice(0, 2)}/${digits.slice(2, 4)}/`;
+  }
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4, 8)}`;
+}
+
+/**
+ * Normaliza una fecha escrita manualmente al salir del campo (onBlur / Enter / guardar).
+ * Soporta: "5-3-26", "5/3/2026", "050326", "05032026", "2026-03-05".
+ * Convierte años de 2 dígitos a 4 dígitos (respetando siglo para fecha de nacimiento vs consulta).
+ */
+export function finalizeDateMask(raw: string, options?: { isBirthDate?: boolean }): string {
+  const input = String(raw || '').trim();
+  if (!input) return '';
+
+  let d = 0;
+  let m = 0;
+  let y = 0;
+
+  // ISO YYYY-MM-DD
+  const iso = input.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (iso) {
+    y = parseInt(iso[1], 10);
+    m = parseInt(iso[2], 10);
+    d = parseInt(iso[3], 10);
+  } else if (/[-/]/.test(input)) {
+    const parts = input.replace(/-/g, '/').split('/').map((p) => p.replace(/\D/g, ''));
+    if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return input;
+    d = parseInt(parts[0], 10);
+    m = parseInt(parts[1], 10);
+    const yStr = parts[2];
+    if (yStr.length === 2) {
+      const yy = parseInt(yStr, 10);
+      const currentYear = new Date().getFullYear();
+      if (options?.isBirthDate) {
+        y = 2000 + yy <= currentYear ? 2000 + yy : 1900 + yy;
+      } else {
+        y = yy <= 50 ? 2000 + yy : 1900 + yy;
+      }
+    } else if (yStr.length === 4) {
+      y = parseInt(yStr, 10);
+    } else {
+      return input;
+    }
+  } else {
+    const digits = input.replace(/\D/g, '');
+    if (digits.length === 6) {
+      d = parseInt(digits.slice(0, 2), 10);
+      m = parseInt(digits.slice(2, 4), 10);
+      const yy = parseInt(digits.slice(4, 6), 10);
+      const currentYear = new Date().getFullYear();
+      if (options?.isBirthDate) {
+        y = 2000 + yy <= currentYear ? 2000 + yy : 1900 + yy;
+      } else {
+        y = yy <= 50 ? 2000 + yy : 1900 + yy;
+      }
+    } else if (digits.length === 8) {
+      d = parseInt(digits.slice(0, 2), 10);
+      m = parseInt(digits.slice(2, 4), 10);
+      y = parseInt(digits.slice(4, 8), 10);
+    } else {
+      return input;
+    }
+  }
+
+  if (isNaN(d) || isNaN(m) || isNaN(y) || d < 1 || d > 31 || m < 1 || m > 12 || y < 1900 || y > 2100) {
+    return input;
+  }
+
+  return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${String(y).padStart(4, '0')}`;
+}
+
 export function calcularRangos(row: { edad: string | number; tipo: string; rango?: string; rango_2?: string; rango_3?: string; rango_4?: string; rango_5?: string }) {
-  if (!row.edad || !row.tipo) return;
-  const edad = parseFloat(String(row.edad));
+  const edad = parseFloat(String(row.edad ?? ''));
   const tipo = (row.tipo || '').toUpperCase();
-  if (isNaN(edad)) return;
+  if (!row.edad || !tipo || isNaN(edad) || edad <= 0) {
+    row.rango = '';
+    row.rango_2 = '';
+    row.rango_3 = '';
+    row.rango_4 = '';
+    row.rango_5 = '';
+    return;
+  }
 
   let edadEnAnios = edad;
   if (tipo === 'M') edadEnAnios = edad / 12;
@@ -397,7 +529,8 @@ export function detectarEmbarazo(row: any, diagnosticosList: DiagnosticoItem[] =
  */
 export function applyFechaNacimientoToRow(row: any, rawFechaNac: string) {
   if (!rawFechaNac) return;
-  const clean = rawFechaNac.replace(/\D/g, '');
+  const normalized = finalizeDateMask(rawFechaNac, { isBirthDate: true });
+  const clean = normalized.replace(/\D/g, '');
   if (clean.length !== 8) return;
 
   const d = parseInt(clean.substring(0, 2), 10);
@@ -477,26 +610,40 @@ export function applyIngresoCellMutation(
   clearPatient?: boolean;
   warning?: string;
 } {
-  const row = { ...prevRow, [field]: value };
+  const prevVal = String((prevRow as any)?.[field] ?? '');
+  const effectiveValue =
+    field === 'fecha' || field === 'fecha_nacimiento'
+      ? formatDateMaskLive(value, prevVal)
+      : value;
+  const row = { ...prevRow, [field]: effectiveValue };
   let lookupDni: string | undefined;
   let clearPatient = false;
   let warning: string | undefined;
 
-  if (field === 'fecha' && value) {
-    const parsed = parseDateString(value);
-    if (parsed) {
-      row.fecha = parsed.formatted;
-      row.ano = parsed.ano;
-      row.mes = parsed.mes;
-      row.se = parsed.se;
-    }
-    if (row.fecha_nacimiento) {
-      applyFechaNacimientoToRow(row, String(row.fecha_nacimiento));
+  if (field === 'fecha') {
+    const digits = effectiveValue.replace(/\D/g, '');
+    if (digits.length === 8) {
+      const parsed = parseDateString(effectiveValue);
+      if (parsed) {
+        row.fecha = parsed.formatted;
+        row.ano = parsed.ano;
+        row.mes = parsed.mes;
+        row.se = parsed.se;
+      }
+      if (row.fecha_nacimiento) {
+        applyFechaNacimientoToRow(row, String(row.fecha_nacimiento));
+      }
+    } else if (digits.length === 0) {
+      row.ano = '';
+      row.mes = '';
+      row.se = '';
     }
   }
 
-  if (field === 'fecha_nacimiento' && value) {
-    applyFechaNacimientoToRow(row, value);
+  if (field === 'fecha_nacimiento' && effectiveValue) {
+    if (effectiveValue.replace(/\D/g, '').length === 8) {
+      applyFechaNacimientoToRow(row, effectiveValue);
+    }
   }
 
   if (field === 'cm' && value) {
@@ -617,26 +764,31 @@ export function applyIngresoCellMutation(
       row[field] = upper;
       const pat = resolverTextoDiagnostico(upper, deps.diagnosticosList);
       row[diagKey] = pat || 'DIAGNOSTICO NO EXISTE';
-      if (!row[condKey]) row[condKey] = 'N';
 
-      if (deps.validacionesList && deps.validacionesList.length > 0) {
-        const regla = deps.validacionesList.find((v) => v.codigo === upper);
-        if (regla) {
-          const nomDx = regla.patologia || pat || `Dx ${upper}`;
-          if (row.sexo && regla.sexo_permitido && regla.sexo_permitido !== 'ambos') {
-            if (regla.sexo_permitido === 'M' && row.sexo === 'H') {
-              warning = `Inconsistencia: ${nomDx} es exclusivo para PACIENTES MUJERES`;
-            } else if (regla.sexo_permitido === 'H' && row.sexo === 'M') {
-              warning = `Inconsistencia: ${nomDx} es exclusivo para PACIENTES HOMBRES`;
-            }
+      // Asignar cond_k SOLO si la tabla de condicionamientos define condicion_defecto ('N' o 'S')
+      const regla = deps.validacionesList?.find((v) => v.codigo.toUpperCase() === upper);
+      const dxItem = deps.diagnosticosList.find((d) => d.codigo.toUpperCase() === upper);
+      const condDef = String(regla?.condicion_defecto || dxItem?.condicion_defecto || '').trim().toUpperCase();
+      if ((condDef === 'N' || condDef === 'S') && !row[condKey]) {
+        row[condKey] = condDef;
+      }
+
+      if (regla) {
+        const nomDx = regla.patologia || pat || `Dx ${upper}`;
+        if (row.sexo && regla.sexo_permitido && regla.sexo_permitido !== 'ambos') {
+          if (regla.sexo_permitido === 'M' && row.sexo === 'H') {
+            warning = `Inconsistencia: ${nomDx} es exclusivo para PACIENTES MUJERES`;
+          } else if (regla.sexo_permitido === 'H' && row.sexo === 'M') {
+            warning = `Inconsistencia: ${nomDx} es exclusivo para PACIENTES HOMBRES`;
           }
-          if (!warning && regla.requiere_embarazo && row.pg_emb !== 'EMBARAZADA') {
-            warning = `${nomDx} requiere condición de EMBARAZADA`;
-          }
+        }
+        if (!warning && regla.requiere_embarazo && row.pg_emb !== 'EMBARAZADA') {
+          warning = `${nomDx} requiere condición de EMBARAZADA`;
         }
       }
     } else {
       row[diagKey] = '';
+      row[condKey] = '';
     }
   }
 
@@ -648,4 +800,259 @@ export function applyIngresoCellMutation(
   calcularPgEmbYSm(row, deps.diagnosticosList);
 
   return { row, lookupDni, clearPatient, warning };
+}
+
+export function applyDateBlurToRow(prevRow: any, field: 'fecha' | 'fecha_nacimiento'): any {
+  const rawVal = String(prevRow?.[field] || '').trim();
+  if (!rawVal) return prevRow;
+  const normalized = finalizeDateMask(rawVal, { isBirthDate: field === 'fecha_nacimiento' });
+  const row = { ...prevRow, [field]: normalized };
+  if (field === 'fecha') {
+    const parsed = parseDateString(normalized);
+    if (parsed) {
+      row.fecha = parsed.formatted;
+      row.ano = parsed.ano;
+      row.mes = parsed.mes;
+      row.se = parsed.se;
+    }
+    if (row.fecha_nacimiento) {
+      applyFechaNacimientoToRow(row, String(row.fecha_nacimiento));
+    }
+  } else if (field === 'fecha_nacimiento') {
+    applyFechaNacimientoToRow(row, normalized);
+  }
+  return row;
+}
+
+export function validateIngresoRows(
+  rows: any[],
+  validacionesList: ValidacionDiagnostico[]
+): Array<{ fila: number; index: number; errores: { msg: string; field: string }[] }> {
+  const observaciones: Array<{ fila: number; index: number; errores: { msg: string; field: string }[] }> = [];
+
+  rows.forEach((fila, index) => {
+    if (!isRowNotEmpty(fila)) return;
+    const errores: { msg: string; field: string }[] = [];
+
+    if (!fila.fecha) errores.push({ msg: 'Falta la <b>FECHA</b> en esta atención', field: 'fecha' });
+    if (!fila.medico && !fila.cm) errores.push({ msg: 'Falta asignar el <b>MÉDICO</b> responsable', field: 'medico' });
+
+    const tieneEdad = fila.edad !== undefined && fila.edad !== null && String(fila.edad).trim() !== '';
+    const tieneAlgunDiag = Array.from({ length: 20 }, (_, i) => i + 1).some(
+      (k) => String(fila[`cod_${k}`] || '').trim() !== '' || String(fila[`diagnostico_${k}`] || '').trim() !== ''
+    );
+
+    if (tieneEdad) {
+      if (!fila.tipo || !['A', 'M', 'D'].includes(String(fila.tipo).trim().toUpperCase())) {
+        errores.push({ msg: 'Si hay <b>EDAD</b>, el campo <b>TIPO</b> (A, M o D) es obligatorio', field: 'tipo' });
+      }
+      if (!fila.cond || !['N', 'S'].includes(String(fila.cond).trim().toUpperCase())) {
+        errores.push({ msg: 'Si hay <b>EDAD</b>, el campo <b>COND</b> (N o S) es obligatorio', field: 'cond' });
+      }
+      if (!tieneAlgunDiag) {
+        errores.push({ msg: 'Si hay <b>EDAD</b>, debe ingresar obligatoriamente al menos un <b>DIAGNÓSTICO (COD_1)</b>', field: 'cod_1' });
+      }
+    } else if (!fila.cond) {
+      errores.push({ msg: 'El campo <b>COND</b> es obligatorio (N o S)', field: 'cond' });
+    }
+
+    for (let k = 1; k <= 20; k++) {
+      const cod = fila[`cod_${k}`];
+      const cond = fila[`cond_${k}`];
+
+      if (cod && !cond) {
+        errores.push({ msg: `El Dx <b>${cod}</b> no tiene Condición (COND_${k}) asignada (N o S)`, field: `cond_${k}` });
+      }
+
+      if (cod && validacionesList.length > 0) {
+        const regla = validacionesList.find((v) => v.codigo.toUpperCase() === String(cod).toUpperCase());
+        if (regla) {
+          const nomDx = regla.patologia || `Dx ${cod}`;
+
+          if (fila.sexo && regla.sexo_permitido && regla.sexo_permitido !== 'ambos') {
+            const reglaSoloHombres = regla.sexo_permitido === 'H';
+            const reglaSoloMujeres = regla.sexo_permitido === 'M' || regla.sexo_permitido === 'F';
+            if (reglaSoloHombres && fila.sexo !== 'H') {
+              errores.push({ msg: `<b>${nomDx}</b> es exclusivo para PACIENTES HOMBRES`, field: `cod_${k}` });
+            }
+            if (reglaSoloMujeres && fila.sexo !== 'M') {
+              errores.push({ msg: `<b>${nomDx}</b> es exclusivo para PACIENTES MUJERES`, field: `cod_${k}` });
+            }
+          }
+
+          if (regla.requiere_embarazo && fila.pg_emb !== 'EMBARAZADA') {
+            errores.push({ msg: `<b>${nomDx}</b> requiere la condición de EMBARAZADA (PG_EMB)`, field: `cod_${k}` });
+          }
+
+          if (tieneEdad) {
+            const edadNum = parseFloat(String(fila.edad || '0'));
+            const tipoEdad = (fila.tipo || 'A').toUpperCase();
+            const edadAnios = tipoEdad === 'A' ? edadNum : (tipoEdad === 'M' ? edadNum / 12 : edadNum / 365);
+
+            const reglaTipo = (regla.tipo_edad || 'A').toUpperCase();
+            const toYears = (val: number) => (reglaTipo === 'M' ? val / 12 : reglaTipo === 'D' ? val / 365 : val);
+            const unidadLabel = reglaTipo === 'M' ? 'meses' : reglaTipo === 'D' ? 'días' : 'años';
+
+            if (regla.es_pediatrico && edadAnios >= 15) {
+              errores.push({ msg: `<b>${nomDx}</b> es exclusivo para PEDIÁTRICOS (menores de 15 años). Paciente tiene ${fila.edad} ${tipoEdad}`, field: `cod_${k}` });
+            }
+            if (regla.es_adulto && edadAnios < 15) {
+              errores.push({ msg: `<b>${nomDx}</b> es exclusivo para ADULTOS (15 años o más). Paciente tiene ${fila.edad} ${tipoEdad}`, field: `cod_${k}` });
+            }
+            if (regla.edad_minima && regla.edad_minima > 0 && edadAnios < toYears(regla.edad_minima)) {
+              errores.push({ msg: `<b>${nomDx}</b> requiere edad mínima de ${regla.edad_minima} ${unidadLabel}`, field: `cod_${k}` });
+            }
+            if (regla.edad_maxima && regla.edad_maxima < 150 && edadAnios > toYears(regla.edad_maxima)) {
+              errores.push({ msg: `<b>${nomDx}</b> excede la edad máxima de ${regla.edad_maxima} ${unidadLabel}`, field: `cod_${k}` });
+            }
+          }
+        }
+      }
+    }
+
+    if (errores.length > 0) {
+      observaciones.push({ fila: fila.numero || index + 1, index, errores });
+    }
+  });
+
+  return observaciones;
+}
+
+export function handleSpreadsheetCellFocus(e: { target: EventTarget | null }) {
+  const target = e.target as HTMLElement | null;
+  if (!target) return;
+  if (target instanceof HTMLInputElement && !target.readOnly && !target.disabled) {
+    target.dataset.justSelected = 'true';
+    try {
+      target.select();
+    } catch {}
+    requestAnimationFrame(() => {
+      if (document.activeElement === target) {
+        try {
+          target.select();
+        } catch {}
+      }
+    });
+  }
+}
+
+function findEditableControl(cell: Element | null): HTMLInputElement | HTMLSelectElement | null {
+  if (!cell) return null;
+  return cell.querySelector<HTMLInputElement | HTMLSelectElement>(
+    'input:not([disabled]):not([readonly]), select:not([disabled])'
+  );
+}
+
+function focusAndSelectControl(ctrl: HTMLInputElement | HTMLSelectElement) {
+  ctrl.focus();
+  ctrl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (ctrl instanceof HTMLInputElement) {
+    ctrl.dataset.justSelected = 'true';
+    try {
+      ctrl.select();
+      ctrl.setSelectionRange(0, ctrl.value.length);
+    } catch {}
+    requestAnimationFrame(() => {
+      if (document.activeElement === ctrl) {
+        try {
+          ctrl.select();
+          ctrl.setSelectionRange(0, ctrl.value.length);
+        } catch {}
+      }
+    });
+  }
+}
+
+export function handleSpreadsheetGridKeyDown(
+  e: {
+    target: EventTarget | null;
+    key: string;
+    ctrlKey: boolean;
+    metaKey: boolean;
+    altKey: boolean;
+    preventDefault: () => void;
+  },
+  onRowFocus?: (rowIndex: number) => void
+) {
+  const target = e.target as HTMLElement | null;
+  if (!target) return;
+  const isInput = target instanceof HTMLInputElement;
+  const isSelect = target instanceof HTMLSelectElement;
+  if (!isInput && !isSelect) return;
+
+  const key = e.key;
+  const td = target.closest('td');
+  const tr = target.closest('tr');
+  const tbody = target.closest('tbody');
+  if (!td || !tr || !tbody) return;
+
+  const allRows = Array.from(tbody.querySelectorAll('tr'));
+  const rowIndex = allRows.indexOf(tr);
+  const cellIndex = td.cellIndex;
+
+  if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'Enter') {
+    e.preventDefault();
+    if (isInput) target.dataset.justSelected = '';
+    const nextRowIdx = key === 'ArrowUp' ? rowIndex - 1 : rowIndex + 1;
+    if (nextRowIdx >= 0 && nextRowIdx < allRows.length) {
+      const targetRow = allRows[nextRowIdx];
+      const targetCell = targetRow.cells[cellIndex] || null;
+      const ctrl = findEditableControl(targetCell);
+      if (ctrl) {
+        focusAndSelectControl(ctrl);
+        onRowFocus?.(nextRowIdx);
+      }
+    }
+    return;
+  }
+
+  if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    let shouldMove = isSelect || e.ctrlKey;
+    if (isInput) {
+      const valLen = target.value.length;
+      const isJustSelected = target.dataset.justSelected === 'true';
+      const isAllSelected = target.selectionStart === 0 && target.selectionEnd === valLen;
+      const isAtStart = target.selectionStart === 0 && target.selectionEnd === 0;
+      const isAtEnd = target.selectionStart === valLen && target.selectionEnd === valLen;
+      if (
+        isJustSelected ||
+        isAllSelected ||
+        valLen === 0 ||
+        (key === 'ArrowLeft' && isAtStart) ||
+        (key === 'ArrowRight' && isAtEnd)
+      ) {
+        shouldMove = true;
+      }
+    }
+
+    if (!shouldMove) return;
+
+    e.preventDefault();
+    if (isInput) target.dataset.justSelected = '';
+    const dir = key === 'ArrowRight' ? 1 : -1;
+
+    let rIdx = rowIndex;
+    let cIdx = cellIndex + dir;
+    while (rIdx >= 0 && rIdx < allRows.length) {
+      const cells = allRows[rIdx].cells;
+      while (cIdx >= 0 && cIdx < cells.length) {
+        const ctrl = findEditableControl(cells[cIdx]);
+        if (ctrl) {
+          focusAndSelectControl(ctrl);
+          onRowFocus?.(rIdx);
+          return;
+        }
+        cIdx += dir;
+      }
+      rIdx += dir;
+      if (rIdx >= 0 && rIdx < allRows.length) {
+        cIdx = dir > 0 ? 0 : allRows[rIdx].cells.length - 1;
+      }
+    }
+    return;
+  }
+
+  if (isInput && key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    target.dataset.justSelected = '';
+  }
 }

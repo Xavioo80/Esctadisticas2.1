@@ -5,6 +5,7 @@ import {
   ensureAuthSecuritySchema,
   getAuthSession,
   setAuthSession,
+  verifyPassword,
 } from '@/lib/auth';
 
 export async function POST(request: Request) {
@@ -46,16 +47,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const existingRows = await queryDatabase<{ password_plain: string | null }>(
-      `SELECT password_plain FROM users WHERE id = ? LIMIT 1`,
+    const existingRows = await queryDatabase<{ password: string | null }>(
+      `SELECT password FROM users WHERE id = ? LIMIT 1`,
       [session.id]
     );
-    const previousPlain = existingRows[0]?.password_plain;
-    if (previousPlain && previousPlain === newPassword) {
+    const previousHash = existingRows[0]?.password;
+    if (previousHash && (await verifyPassword(newPassword, previousHash))) {
       return NextResponse.json(
         {
           success: false,
-          message: 'Debes ingresar una contraseña diferente a la temporal actual.',
+          message: 'Debes ingresar una contraseña diferente a la actual.',
         },
         { status: 400 }
       );
@@ -64,9 +65,9 @@ export async function POST(request: Request) {
     const hashed = (await bcrypt.hash(newPassword, 10)).replace(/^\$2a\$/, '$2y$');
     await queryDatabase(
       `UPDATE users
-       SET password = ?, password_plain = ?, must_change_password = 0, updated_at = NOW()
+       SET password = ?, password_plain = NULL, must_change_password = 0, updated_at = NOW()
        WHERE id = ?`,
-      [hashed, newPassword, session.id]
+      [hashed, session.id]
     );
 
     const updatedUser = {

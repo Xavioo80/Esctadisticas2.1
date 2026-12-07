@@ -1,4 +1,5 @@
 'use client';
+import { showAlert, showConfirm } from '@/lib/swal';
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
@@ -279,10 +280,18 @@ export default function RegistrosAT1Page() {
     const p = new URLSearchParams();
     p.set('action', 'filterValues');
     p.set('col', colKey);
+    if (selectedYears.length > 0) p.set('anos', selectedYears.join(','));
+    if (selectedMonths.length > 0) p.set('meses', selectedMonths.join(','));
+    if (search.trim()) p.set('search', search.trim());
+    const otherFilters = { ...columnFilters };
+    delete otherFilters[colKey];
+    if (Object.keys(otherFilters).length > 0) {
+      p.set('colFilters', JSON.stringify(otherFilters));
+    }
     const res = await fetch(`/api/registrosat1?${p.toString()}`);
     const json = await res.json();
     return json.success && Array.isArray(json.values) ? json.values : [];
-  }, []);
+  }, [selectedYears, selectedMonths, search, columnFilters]);
 
   const handleSelectAll = () => {
     if (selectedIds.length === registros.length) {
@@ -301,7 +310,7 @@ export default function RegistrosAT1Page() {
   };
 
   const handleDeleteSelected = async () => {
-    if (!confirm(`¿Eliminar los ${selectedIds.length} registros seleccionados?`)) return;
+    if (!(await showConfirm(`¿Eliminar los ${selectedIds.length} registros seleccionados?`))) return;
     try {
       await fetch('/api/registrosat1', {
         method: 'POST',
@@ -501,7 +510,7 @@ export default function RegistrosAT1Page() {
     setDatePickerState((prev) => ({ ...prev, isOpen: false }));
 
     try {
-      await fetch('/api/registrosat1', {
+      const res = await fetch('/api/registrosat1', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -511,8 +520,13 @@ export default function RegistrosAT1Page() {
           date: formattedDate,
         }),
       });
-    } catch (err) {
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        showAlert(json.message || 'No se pudo actualizar la fecha.', 'error');
+      }
+    } catch (err: any) {
       console.error('Error al actualizar fecha:', err);
+      showAlert(err?.message || 'Error de conexión al actualizar fecha.', 'error');
     }
   };
 
@@ -580,30 +594,29 @@ export default function RegistrosAT1Page() {
   const handleSaveEditModal = async () => {
     if (!editRecord) return;
     try {
-      await fetch('/api/registrosat1', {
+      const res = await fetch('/api/registrosat1', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'update-full',
-          id: editRecord.id,
-          nombre_paciente: editRecord.nombre_paciente,
-          edad: editRecord.edad,
-          sexo: editRecord.sexo,
-          exp: editRecord.exp,
-          identidad: editRecord.identidad,
-          tipo: editRecord.tipo,
-          colonia: editRecord.colonia,
-          cod_1: editRecord.cod_1,
-          diagnostico_1: editRecord.diagnostico_1,
-          cod_2: editRecord.cod_2,
-          diagnostico_2: editRecord.diagnostico_2,
-          referido_a: editRecord.referido_a,
+          ...editRecord,
         }),
       });
-      setRegistros(registros.map((item) => (item.id === editRecord.id ? editRecord : item)));
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        showAlert(json.message || 'No se pudieron guardar los cambios en la base de datos.', 'error');
+        return;
+      }
+      setRegistros((prev) =>
+        prev.map((item) =>
+          item.id === editRecord.id ? { ...item, ...editRecord, ...(json.record || {}) } : item
+        )
+      );
       setIsEditModalOpen(false);
-    } catch (err) {
+      showAlert('Registro actualizado correctamente.', 'success');
+    } catch (err: any) {
       console.error('Error saving record:', err);
+      showAlert(err?.message || 'Error de conexión al guardar registro.', 'error');
     }
   };
 
@@ -1367,7 +1380,7 @@ export default function RegistrosAT1Page() {
                           </button>
                           <button
                             onClick={async () => {
-                              if (confirm(`¿Eliminar registro #${r.id}?`)) {
+                              if ((await showConfirm(`¿Eliminar registro #${r.id}?`))) {
                                 try {
                                   await fetch(`/api/registrosat1?id=${r.id}`, { method: 'DELETE' });
                                   setRegistros(registros.filter((item) => item.id !== r.id));

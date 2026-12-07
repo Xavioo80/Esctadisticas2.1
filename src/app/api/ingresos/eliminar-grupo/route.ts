@@ -1,34 +1,32 @@
 import { NextResponse } from 'next/server';
-import { queryDatabase } from '@/lib/db';
+import { withTransaction } from '@/lib/db';
 import { requireSession } from '@/lib/auth';
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireSession();
+    const auth = await requireSession(['administrador']);
     if (!auth.ok) return auth.response;
 
     const body = await request.json();
     const { fecha, medico, ids } = body;
 
     if (ids && Array.isArray(ids) && ids.length > 0) {
-      const idList = ids.map((i: any) => Number(i)).filter((n: number) => !isNaN(n));
+      const idList = ids.map((i: any) => Number(i)).filter((n: number) => !isNaN(n) && n > 0);
       if (idList.length > 0) {
-        try {
-          await queryDatabase(
-            `DELETE FROM informes WHERE registro_id IN (${idList.map(() => '?').join(',')})`,
+        const deletedCount = await withTransaction(async (conn) => {
+          const placeholders = idList.map(() => '?').join(',');
+          await conn.query(`DELETE FROM informes WHERE registro_id IN (${placeholders})`, idList);
+          const [res]: any = await conn.query(
+            `DELETE FROM registros_globales WHERE id IN (${placeholders})`,
             idList
           );
-        } catch {}
-
-        const res: any = await queryDatabase(
-          `DELETE FROM registros_globales WHERE id IN (${idList.map(() => '?').join(',')})`,
-          idList
-        );
+          return Number(res?.affectedRows || idList.length);
+        });
 
         return NextResponse.json({
           success: true,
-          message: `Se eliminaron ${res?.affectedRows || idList.length} registros correctamente`,
-          deletedCount: res?.affectedRows || idList.length,
+          message: `Se eliminaron ${deletedCount} registros correctamente`,
+          deletedCount,
         });
       }
     }
@@ -40,27 +38,26 @@ export async function POST(request: Request) {
       );
     }
 
-    // Normalizar fecha YYYY-MM-DD
-    let fechaFormatted = fecha;
+    let fechaFormatted = String(fecha);
     if (fechaFormatted.includes(' ')) fechaFormatted = fechaFormatted.split(' ')[0];
     if (fechaFormatted.includes('/')) {
       const p = fechaFormatted.split('/');
       if (p.length === 3) fechaFormatted = `${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
     }
 
-    try {
-      await queryDatabase('DELETE FROM informes WHERE fecha = ? AND medico = ?', [fechaFormatted, medico]);
-    } catch {}
-
-    const res: any = await queryDatabase(
-      'DELETE FROM registros_globales WHERE fecha = ? AND medico = ?',
-      [fechaFormatted, medico]
-    );
+    const deletedCount = await withTransaction(async (conn) => {
+      await conn.query('DELETE FROM informes WHERE fecha = ? AND medico = ?', [fechaFormatted, medico]);
+      const [res]: any = await conn.query(
+        'DELETE FROM registros_globales WHERE fecha = ? AND medico = ?',
+        [fechaFormatted, medico]
+      );
+      return Number(res?.affectedRows || 0);
+    });
 
     return NextResponse.json({
       success: true,
-      message: `Se eliminaron ${res?.affectedRows || 0} registros correctamente`,
-      deletedCount: res?.affectedRows || 0,
+      message: `Se eliminaron ${deletedCount} registros correctamente`,
+      deletedCount,
     });
   } catch (error: any) {
     console.error('[Eliminar Grupo Error]:', error);

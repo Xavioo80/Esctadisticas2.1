@@ -28,6 +28,7 @@ import {
   Baby,
   HeartHandshake,
   Stethoscope,
+  MapPin,
   Palette,
   UserCheck,
   ClipboardList,
@@ -419,6 +420,13 @@ export function Sidebar({ collapsed, onToggle, onHoverChange }: SidebarProps) {
             badge: { text: 'AT1', color: 'emerald' },
           },
           {
+            id: 'sala-situacional',
+            name: 'Sala Situacional',
+            path: '/sala-situacional',
+            icon: <BarChart2 size={18} className={isSidebarDark ? 'text-cyan-400' : 'text-cyan-600'} />,
+            badge: { text: 'Gráf.', color: 'blue' },
+          },
+          {
             id: 'informes-at1',
             name: 'Informes AT1',
             path: '/informesat1',
@@ -457,6 +465,7 @@ export function Sidebar({ collapsed, onToggle, onHoverChange }: SidebarProps) {
               { name: 'SM2', path: '/informes/sm2', icon: <Building2 size={15} className={isSidebarDark ? 'text-orange-400' : 'text-orange-600'} /> },
               { name: 'SM3-07', path: '/informes/sm3-07', icon: <FileBadge size={15} className={isSidebarDark ? 'text-emerald-400' : 'text-emerald-600'} /> },
               { name: 'Hora Médico', path: '/informes/hora-medico', icon: <Clock size={15} className={isSidebarDark ? 'text-violet-400' : 'text-violet-600'} /> },
+              { name: 'Comparación Cruzada', path: '/informes/comparacion-cruzada', icon: <ListChecks size={15} className={isSidebarDark ? 'text-sky-400' : 'text-sky-600'} /> },
             ],
           },
         ],
@@ -493,6 +502,36 @@ export function Sidebar({ collapsed, onToggle, onHoverChange }: SidebarProps) {
             path: '/adulto-mayor',
             icon: <HeartHandshake size={18} className={isSidebarDark ? 'text-amber-400' : 'text-amber-600'} />,
           },
+          {
+            id: 'menores-5',
+            name: 'Menores de 5 Años',
+            path: '/menores-5',
+            icon: <Baby size={18} className={isSidebarDark ? 'text-emerald-400' : 'text-emerald-600'} />,
+          },
+          {
+            id: 'embarazadas',
+            name: 'Embarazadas',
+            path: '/embarazadas',
+            icon: <HeartPulse size={18} className={isSidebarDark ? 'text-rose-400' : 'text-rose-600'} />,
+          },
+          {
+            id: 'puerperas',
+            name: 'Puérperas',
+            path: '/puerperas',
+            icon: <ShieldPlus size={18} className={isSidebarDark ? 'text-fuchsia-400' : 'text-fuchsia-600'} />,
+          },
+          {
+            id: 'cronicos',
+            name: 'Pacientes Crónicos',
+            path: '/cronicos',
+            icon: <Activity size={18} className={isSidebarDark ? 'text-cyan-400' : 'text-cyan-600'} />,
+          },
+          {
+            id: 'uta',
+            name: 'UTA / Vigilancia',
+            path: '/uta',
+            icon: <Biohazard size={18} className={isSidebarDark ? 'text-orange-400' : 'text-orange-600'} />,
+          },
         ],
       },
       {
@@ -505,6 +544,12 @@ export function Sidebar({ collapsed, onToggle, onHoverChange }: SidebarProps) {
             icon: <Stethoscope size={18} className={isSidebarDark ? 'text-teal-400' : 'text-teal-600'} />,
           },
           {
+            id: 'colonias',
+            name: 'Colonias',
+            path: '/colonias',
+            icon: <MapPin size={18} className={isSidebarDark ? 'text-emerald-400' : 'text-emerald-600'} />,
+          },
+          {
             id: 'diagnosticos',
             name: 'Diagnósticos CIE-10',
             path: '/diagnosticos',
@@ -515,6 +560,24 @@ export function Sidebar({ collapsed, onToggle, onHoverChange }: SidebarProps) {
             name: 'Reglas CIE-10',
             path: '/diagnosticos/condicionamientos',
             icon: <Sliders size={18} className={isSidebarDark ? 'text-indigo-400' : 'text-indigo-600'} />,
+          },
+          {
+            id: 'referencias',
+            name: 'Referencias',
+            path: '/referencias',
+            icon: <Building2 size={18} className={isSidebarDark ? 'text-purple-400' : 'text-purple-600'} />,
+          },
+          {
+            id: 'prueba-consulta',
+            name: 'Consulta SNVS',
+            path: '/prueba-consulta',
+            icon: <ShieldCheck size={18} className={isSidebarDark ? 'text-emerald-400' : 'text-emerald-600'} />,
+          },
+          {
+            id: 'alerta-not',
+            name: 'Alerta Not (Enlaces)',
+            path: '/alerta-not',
+            icon: <AlertTriangle size={18} className={isSidebarDark ? 'text-sky-400' : 'text-sky-600'} />,
           },
         ],
       },
@@ -933,7 +996,7 @@ export function Sidebar({ collapsed, onToggle, onHoverChange }: SidebarProps) {
           setMobileOpen(false);
           setIsHovered(false);
         }}
-        className="fixed inset-0 bg-slate-950/35 z-[55] lg:hidden"
+        className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px] z-[55] lg:hidden"
         aria-hidden="true"
       />
     )}

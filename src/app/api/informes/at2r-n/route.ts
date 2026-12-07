@@ -81,8 +81,8 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
 
     // Filter params
-    const anosParam = searchParams.get('anos') || searchParams.get('ano') || '';
-    let mes = searchParams.get('mes') || '';
+    const anosParam = (searchParams.get('anos') || searchParams.get('ano') || '').trim();
+    let mes = (searchParams.get('mes') || '').trim().toUpperCase();
     const rango = searchParams.get('rango') || '';
     const fechaInicio = searchParams.get('fecha_inicio') || '';
     const fechaFin = searchParams.get('fecha_fin') || '';

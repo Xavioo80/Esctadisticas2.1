@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server';
 import { queryDatabase } from '@/lib/db';
 import { getFallbackDiagnosticosStore } from '@/lib/diagnosticos-seed';
+import { ensureCondicionDefectoColumn } from '@/lib/sync-informes';
 
 export async function GET() {
   try {
-    // 1. Médicos activos
-    const medicos = await queryDatabase<{
+    await ensureCondicionDefectoColumn();
+    // 1. Médicos activos (deduplicados por nombre normalizado)
+    const rawMedicos = await queryDatabase<{
       COD_MED: string;
       NOM_MED: string;
       ESPECIALIDAD: string;
@@ -14,8 +16,22 @@ export async function GET() {
       `SELECT COD_MED, NOM_MED, ESPECIALIDAD, JORNADA 
        FROM medicos 
        WHERE estado = 'activo' OR estado = 'ACTIVO' OR estado IS NULL OR estado = '1'
-       ORDER BY NOM_MED ASC`
+       ORDER BY NOM_MED ASC, id ASC`
     );
+    const seenMedKeys = new Set<string>();
+    const medicos = rawMedicos.filter((m) => {
+      const key = String(m.NOM_MED || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase()
+        .replace(/^(DR\.?|DRA\.?|LIC\.?|MSS\.?|GO\.?|G\.O\.?)\s+/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!key) return true;
+      if (seenMedKeys.has(key)) return false;
+      seenMedKeys.add(key);
+      return true;
+    });
 
     // 2. Colonias
     const colonias = await queryDatabase<{
@@ -32,8 +48,9 @@ export async function GET() {
       patologia: string;
       categoria: string | null;
       requiere_embarazo: number | boolean | null;
+      condicion_defecto?: string | null;
     }>(
-      `SELECT codigo, auxiliar, patologia, categoria, requiere_embarazo 
+      `SELECT codigo, auxiliar, patologia, categoria, requiere_embarazo, COALESCE(condicion_defecto, '') AS condicion_defecto
        FROM diagnosticos 
        ORDER BY codigo ASC`
     );
@@ -45,6 +62,7 @@ export async function GET() {
         patologia: d.patologia,
         categoria: d.categoria,
         requiere_embarazo: d.requiere_embarazo,
+        condicion_defecto: '',
       }));
     }
 
@@ -66,17 +84,20 @@ export async function GET() {
       requiere_embarazo: number | boolean | null;
       es_pediatrico: number | boolean | null;
       es_adulto: number | boolean | null;
+      condicion_defecto: string | null;
       notas_validacion: string | null;
     }>(
       `SELECT codigo, patologia, edad_minima, edad_maxima, tipo_edad,
-              sexo_permitido, requiere_embarazo, es_pediatrico, es_adulto, notas_validacion
+              sexo_permitido, requiere_embarazo, es_pediatrico, es_adulto,
+              COALESCE(condicion_defecto, '') AS condicion_defecto, notas_validacion
        FROM diagnosticos 
        WHERE edad_minima IS NOT NULL 
           OR edad_maxima IS NOT NULL 
           OR (sexo_permitido IS NOT NULL AND sexo_permitido != 'ambos' AND sexo_permitido != 'AMBOS')
           OR requiere_embarazo = 1
           OR es_pediatrico = 1
-          OR es_adulto = 1`
+          OR es_adulto = 1
+          OR (condicion_defecto IS NOT NULL AND condicion_defecto != '')`
     );
 
     return NextResponse.json({

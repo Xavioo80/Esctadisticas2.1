@@ -60,28 +60,32 @@ export async function GET(request: Request) {
       getCachedMedicos(),
     ]);
 
-    const { availableYears, latestYear, latestMonth } = periodos;
+    const { availableYears, latestYear, latestMonth, monthsByYear } = periodos;
 
     const ano = searchParams.get('ano') || latestYear;
-    const mes = searchParams.get('mes') || latestMonth;
+    const mesRaw = searchParams.get('mes') || latestMonth;
+    const mes = mesRaw && mesRaw !== 'Todos' ? mesRaw.trim().toUpperCase() : mesRaw;
 
-    // 2. Base where clause (usando índices compuestos registros_globales_ano_mes_index sin funciones UPPER que rompan el índice)
-    const whereConditions: string[] = ['rg.medico IS NOT NULL AND rg.medico != \'\''];
-    const params: any[] = [];
+    // 2. Base where clause (usando índices compuestos registros_globales_ano_mes_index)
+    const periodWhereConditions: string[] = ['rg.medico IS NOT NULL AND rg.medico != \'\''];
+    const periodParams: any[] = [];
 
     if (fecha) {
-      whereConditions.push('rg.fecha = ?');
-      params.push(fecha);
+      periodWhereConditions.push('rg.fecha = ?');
+      periodParams.push(fecha);
     } else {
       if (ano && ano !== 'Todos') {
-        whereConditions.push('rg.ano = ?');
-        params.push(ano);
+        periodWhereConditions.push('rg.ano = ?');
+        periodParams.push(ano);
       }
       if (mes && mes !== 'Todos') {
-        whereConditions.push('rg.mes = ?');
-        params.push(mes);
+        periodWhereConditions.push('rg.mes = ?');
+        periodParams.push(mes);
       }
     }
+
+    const whereConditions: string[] = [...periodWhereConditions];
+    const params: any[] = [...periodParams];
 
     if (medico && medico !== 'Todos los médicos') {
       whereConditions.push('rg.medico = ?');
@@ -89,49 +93,74 @@ export async function GET(request: Request) {
     }
 
     if (jornada && jornada !== 'Todas las jornadas' && jornada !== 'TODAS') {
-      whereConditions.push('rg.jornada = ?');
-      params.push(jornada);
+      if (jornada.toUpperCase() === 'MATUTINA') {
+        whereConditions.push('(rg.jornada = ? OR rg.jornada IS NULL OR rg.jornada = \'\')');
+        params.push('MATUTINA');
+      } else {
+        whereConditions.push('rg.jornada = ?');
+        params.push(jornada);
+      }
     }
 
     const whereSql = whereConditions.join(' AND ');
+    const periodWhereSql = periodWhereConditions.join(' AND ');
 
-    // 3. Consultar registros ordenados para detectar envíos múltiples por médico en el mismo día
-    const rows = await queryDatabase<{
-      id: number;
-      fecha: string | Date;
-      medico: string;
-      jornada: string;
-      user_id: number | null;
-      user_name: string | null;
-      numero: number | null;
-      edad: number | string | null;
-      created_at: string | Date | null;
-      row_diag: number;
-    }>(
-      `
-      SELECT 
-        rg.id,
-        rg.fecha,
-        rg.medico,
-        COALESCE(NULLIF(rg.jornada, ''), 'MATUTINA') AS jornada,
-        rg.user_id,
-        u.name AS user_name,
-        rg.numero,
-        rg.edad,
-        rg.created_at,
-        (
-          (CASE WHEN NULLIF(rg.cod_1, '') IS NOT NULL THEN 1 ELSE 0 END) +
-          (CASE WHEN NULLIF(rg.cod_2, '') IS NOT NULL THEN 1 ELSE 0 END) +
-          (CASE WHEN NULLIF(rg.cod_3, '') IS NOT NULL THEN 1 ELSE 0 END)
-        ) AS row_diag
-      FROM registros_globales rg
-      LEFT JOIN users u ON rg.user_id = u.id
-      WHERE ${whereSql}
-      ORDER BY rg.fecha DESC, rg.medico ASC, rg.id ASC
-      LIMIT 20000
-    `,
-      params
-    );
+    // 3. Consultar registros y opciones en cascada (médicos y jornadas disponibles en el período)
+    const [rows, periodMedicosRows, periodJornadasRows] = await Promise.all([
+      queryDatabase<{
+        id: number;
+        fecha: string | Date;
+        medico: string;
+        jornada: string;
+        user_id: number | null;
+        user_name: string | null;
+        numero: number | null;
+        edad: number | string | null;
+        tipo: string | null;
+        created_at: string | Date | null;
+        row_diag: number;
+      }>(
+        `
+        SELECT 
+          rg.id,
+          rg.fecha,
+          rg.medico,
+          COALESCE(NULLIF(rg.jornada, ''), 'MATUTINA') AS jornada,
+          rg.user_id,
+          u.name AS user_name,
+          rg.numero,
+          rg.edad,
+          rg.tipo,
+          rg.created_at,
+          (
+            (CASE WHEN NULLIF(rg.cod_1, '') IS NOT NULL THEN 1 ELSE 0 END) +
+            (CASE WHEN NULLIF(rg.cod_2, '') IS NOT NULL THEN 1 ELSE 0 END) +
+            (CASE WHEN NULLIF(rg.cod_3, '') IS NOT NULL THEN 1 ELSE 0 END) +
+            (CASE WHEN NULLIF(rg.cod_4, '') IS NOT NULL THEN 1 ELSE 0 END) +
+            (CASE WHEN NULLIF(rg.cod_5, '') IS NOT NULL THEN 1 ELSE 0 END) +
+            (CASE WHEN NULLIF(rg.cod_6, '') IS NOT NULL THEN 1 ELSE 0 END) +
+            (CASE WHEN NULLIF(rg.cod_7, '') IS NOT NULL THEN 1 ELSE 0 END)
+          ) AS row_diag
+        FROM registros_globales rg
+        LEFT JOIN users u ON rg.user_id = u.id
+        WHERE ${whereSql}
+        ORDER BY rg.fecha DESC, rg.medico ASC, rg.id ASC
+        LIMIT 20000
+      `,
+        params
+      ),
+      queryDatabase<{ medico: string }>(
+        `SELECT DISTINCT rg.medico FROM registros_globales rg WHERE ${periodWhereSql} ORDER BY rg.medico ASC`,
+        periodParams
+      ),
+      queryDatabase<{ jornada: string }>(
+        `SELECT DISTINCT COALESCE(NULLIF(rg.jornada, ''), 'MATUTINA') AS jornada FROM registros_globales rg WHERE ${periodWhereSql} ORDER BY jornada ASC`,
+        periodParams
+      ),
+    ]);
+
+    const medicosCascada = periodMedicosRows.map((r) => r.medico).filter(Boolean);
+    const jornadasCascada = periodJornadasRows.map((r) => r.jornada).filter(Boolean);
 
     const normalizeFechaIso = (raw: string | Date): string => {
       if (!raw) return '';
@@ -232,7 +261,11 @@ export async function GET(request: Request) {
           const rowNum = Number(row.numero) || 0;
           const rowTimeMs = parseBatchTimeMs(row.created_at);
           const rowEdad = Number(row.edad);
-          const isMenor5 = !isNaN(rowEdad) && rowEdad < 5 ? 1 : 0;
+          const rowTipo = String(row.tipo || 'A').trim().toUpperCase();
+          const isMenor5 =
+            !isNaN(rowEdad) && row.edad !== null && String(row.edad).trim() !== ''
+              ? (rowTipo === 'D' || rowTipo === 'M' || (rowTipo === 'A' && rowEdad < 5) ? 1 : 0)
+              : 0;
 
           const current = batches[batches.length - 1];
           const sameUser = current && current.userId === rowUserId;
@@ -316,6 +349,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       success: true,
       availableYears,
+      monthsByYear,
       latestYear,
       latestMonth,
       kpis: {
@@ -323,7 +357,8 @@ export async function GET(request: Request) {
         medicosActivos: distinctMedicos.size,
         registrosHoy,
       },
-      medicosList,
+      medicosList: medicosCascada.length > 0 ? medicosCascada : medicosList,
+      jornadasList: jornadasCascada,
       gruposPorFecha,
     });
   } catch (error) {

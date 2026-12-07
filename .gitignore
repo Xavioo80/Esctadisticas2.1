@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# runtime logs & uploads
+scripts/cis-launcher/logs/
+scripts/cis-launcher/*.log
+public/uploads/

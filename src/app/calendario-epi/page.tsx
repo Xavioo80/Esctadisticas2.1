@@ -1,4 +1,5 @@
 'use client';
+import { showAlert } from '@/lib/swal';
 
 import React, { useState, useEffect } from 'react';
 import { usePersistedState } from '@/hooks/usePersistedFilters';
@@ -87,7 +88,7 @@ export default function CalendarioEpiPage() {
           </select>
 
           <button
-            onClick={() => alert(`Descargando Calendario Epidemiológico ${selectedYear} en formato oficial...`)}
+            onClick={() => showAlert(`Descargando Calendario Epidemiológico ${selectedYear} en formato oficial...`)}
             className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-500/20 transition-all hover:scale-105"
           >
             <Download size={15} />

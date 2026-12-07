@@ -1,6 +1,9 @@
 export const SESSION_COOKIE = 'sing_session_user';
+export const IDLE_TIMEOUT_COOKIE = 'sing_idle_timeout_enabled';
 export const SESSION_IDLE_SECONDS = 600; // 10 minutos
 export const SESSION_IDLE_MS = SESSION_IDLE_SECONDS * 1000;
+export const SESSION_EXTENDED_SECONDS = 30 * 24 * 60 * 60; // 30 días cuando modo espera está desactivado
+export const SESSION_EXTENDED_MS = SESSION_EXTENDED_SECONDS * 1000;
 
 export interface SessionPayload {
   id: number;
@@ -117,7 +120,10 @@ export async function verifySessionToken(
   }
 }
 
-export async function refreshSessionToken(session: SessionPayload): Promise<string> {
+export async function refreshSessionToken(
+  session: SessionPayload,
+  idleMs: number = SESSION_IDLE_MS
+): Promise<string> {
   return signSessionToken(
     {
       id: session.id,
@@ -126,6 +132,6 @@ export async function refreshSessionToken(session: SessionPayload): Promise<stri
       role: session.role,
       mustChangePassword: Boolean(session.mustChangePassword),
     },
-    SESSION_IDLE_MS
+    idleMs
   );
 }
