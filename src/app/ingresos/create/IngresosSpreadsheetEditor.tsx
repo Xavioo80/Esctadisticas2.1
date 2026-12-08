@@ -111,6 +111,8 @@ export default function IngresosSpreadsheetEditor({
   } | null>(null);
 
   const identidadTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const dniOnFocusRef = useRef<Record<number, string>>({});
+  const lastQueriedDniRef = useRef<Record<number, string>>({});
 
   useEffect(() => {
     if (toastNotification) {
@@ -418,6 +420,8 @@ export default function IngresosSpreadsheetEditor({
       const clean = dniValue.replace(/\D/g, '');
       if (clean.length < 8) return;
 
+      lastQueriedDniRef.current[index] = clean;
+
       try {
         const res = await fetch(
           `/api/ingresos/buscar-identidad?identidad=${encodeURIComponent(dniValue.trim())}`
@@ -430,22 +434,28 @@ export default function IngresosSpreadsheetEditor({
             if (!next[index]) return prev;
             const row = {
               ...next[index],
-              exp: p.exp || next[index].exp || '',
-              nombre_paciente: (p.nombre_paciente || next[index].nombre_paciente || '').toUpperCase(),
-              telefono: p.telefono || next[index].telefono || '',
-              fecha_nacimiento: p.fecha_nacimiento || next[index].fecha_nacimiento || '',
+              exp: p.exp || '',
+              nombre_paciente: (p.nombre_paciente || '').toUpperCase(),
+              telefono: p.telefono || '',
+              fecha_nacimiento: p.fecha_nacimiento || '',
               sexo: p.sexo
                 ? p.sexo.toUpperCase().startsWith('H')
                   ? 'H'
                   : 'M'
-                : next[index].sexo || '',
+                : '',
               edad:
                 p.edad !== undefined && p.edad !== null && p.edad !== ''
                   ? String(p.edad)
-                  : next[index].edad || '',
-              tipo: (p.tipo || next[index].tipo || 'A').toUpperCase(),
-              etnia: (p.etnia || next[index].etnia || 'MESTIZO').toUpperCase(),
-              colonia: (p.colonia || next[index].colonia || '').toUpperCase(),
+                  : '',
+              tipo: (p.tipo || 'A').toUpperCase(),
+              etnia: (p.etnia || 'MESTIZO').toUpperCase(),
+              colonia: (p.colonia || '').toUpperCase(),
+              cod_col: '',
+              rango: '',
+              rango_2: '',
+              rango_3: '',
+              rango_4: '',
+              rango_5: '',
             };
             if (p.cod_col) {
               row.cod_col = String(p.cod_col).toUpperCase();
@@ -467,13 +477,40 @@ export default function IngresosSpreadsheetEditor({
             message: `✅ Paciente encontrado: ${p.nombre_paciente} (${json.origen || 'BD'})`,
             type: 'success',
           });
-        } else if (!autoTrigger || clean.length === 13) {
-          setToastNotification({
-            message: json.snvsOnline === false
-              ? `ℹ️ DNI ${dniValue.trim()} no está en BD local (servicio SNVS :9099 no activo)`
-              : `ℹ️ DNI ${dniValue.trim()} no encontrado en BD local ni SNVS`,
-            type: 'info',
+        } else {
+          setRows((prev) => {
+            const next = [...prev];
+            if (!next[index]) return prev;
+            next[index] = {
+              ...next[index],
+              exp: '',
+              nombre_paciente: 'SIN REGISTRO EN BASE DE DATOS',
+              telefono: '',
+              fecha_nacimiento: '',
+              etnia: 'MESTIZO',
+              sexo: '',
+              edad: '',
+              tipo: '',
+              rango: '',
+              rango_2: '',
+              rango_3: '',
+              rango_4: '',
+              rango_5: '',
+              colonia: '',
+              cod_col: '',
+            };
+            return next;
           });
+          setIsSaved(false);
+
+          if (!autoTrigger || clean.length === 13) {
+            setToastNotification({
+              message: json.snvsOnline === false
+                ? `ℹ️ DNI ${dniValue.trim()}: SIN REGISTRO EN BASE DE DATOS (SNVS :9099 no activo)`
+                : `ℹ️ DNI ${dniValue.trim()}: SIN REGISTRO EN BASE DE DATOS`,
+              type: 'info',
+            });
+          }
         }
       } catch (err) {
         console.warn('Error buscando identidad:', err);
@@ -729,34 +766,35 @@ export default function IngresosSpreadsheetEditor({
     [medicosList, coloniasList, diagnosticosList, validacionesDiagnosticos, handleBuscarIdentidad]
   );
 
-  // Búsqueda de Identidad por DNI en blur de la celda (nunca borra datos existentes al navegar)
+  // Búsqueda de Identidad por DNI en blur de la celda (si cambió el DNI, reemplaza datos; si solo navegó sin cambiar, no borra nada)
   const handleDniBlur = (index: number, dniValue: string) => {
     if (!dniValue || !dniValue.trim()) {
       return;
     }
     const clean = dniValue.replace(/\D/g, '');
-    if (clean.length >= 8) {
-      if (clean.length === 13) {
-        const formatted = `${clean.slice(0, 4)}-${clean.slice(4, 8)}-${clean.slice(8, 13)}`;
-        if (dniValue.trim() !== formatted) {
-          setRows((prev) => {
-            const next = [...prev];
-            if (next[index]) next[index] = { ...next[index], identidad: formatted };
-            return next;
-          });
-        }
-        // Solo consultar si aún no tiene nombre_paciente o si se cambió el DNI
-        const currentRow = rows[index];
-        if (!currentRow?.nombre_paciente?.trim()) {
-          if (identidadTimerRef.current) clearTimeout(identidadTimerRef.current);
-          handleBuscarIdentidad(index, formatted, false);
-        }
-      } else {
-        const currentRow = rows[index];
-        if (!currentRow?.nombre_paciente?.trim()) {
-          handleBuscarIdentidad(index, dniValue.trim(), false);
-        }
-      }
+    if (clean.length < 8) return;
+
+    const formatted =
+      clean.length === 13
+        ? `${clean.slice(0, 4)}-${clean.slice(4, 8)}-${clean.slice(8, 13)}`
+        : dniValue.trim();
+
+    if (clean.length === 13 && dniValue.trim() !== formatted) {
+      setRows((prev) => {
+        const next = [...prev];
+        if (next[index]) next[index] = { ...next[index], identidad: formatted };
+        return next;
+      });
+    }
+
+    const prevOnFocus = dniOnFocusRef.current[index] ?? '';
+    const prevQueried = lastQueriedDniRef.current[index] ?? '';
+    const changedSinceFocus = clean !== prevOnFocus;
+    const needsLookup = (changedSinceFocus && clean !== prevQueried) || (!rows[index]?.nombre_paciente?.trim() && clean !== prevQueried);
+
+    if (needsLookup) {
+      if (identidadTimerRef.current) clearTimeout(identidadTimerRef.current);
+      handleBuscarIdentidad(index, formatted, false);
     }
   };
 
@@ -1926,6 +1964,7 @@ export default function IngresosSpreadsheetEditor({
                       onBlur={(e) => handleDniBlur(index, e.target.value)}
                       onKeyDown={(e) => handleCellKeyDown(e, index, 9, 'identidad')}
                       onFocus={() => {
+                        dniOnFocusRef.current[index] = String(row.identidad || '').replace(/\D/g, '');
                         setSelectedRowIndex(index);
                         setActiveCell({ row: index, col: 9 });
                       }}
