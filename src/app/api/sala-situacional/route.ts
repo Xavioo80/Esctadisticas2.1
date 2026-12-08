@@ -32,6 +32,7 @@ export async function GET(request: NextRequest) {
     const sexo = (searchParams.get('sexo') || 'Todos').trim().toUpperCase();
     const jornada = (searchParams.get('jornada') || 'Todos').trim();
     const patologia = (searchParams.get('patologia') || '').trim();
+    const colonia = (searchParams.get('colonia') || '').trim();
 
     const where: string[] = [];
     const params: any[] = [];
@@ -64,6 +65,10 @@ export async function GET(request: NextRequest) {
         cod_7 LIKE ? OR diagnostico_7 LIKE ?
       )`);
       for (let i = 0; i < 14; i++) params.push(like);
+    }
+    if (colonia) {
+      where.push('UPPER(TRIM(COALESCE(colonia, ""))) = ?');
+      params.push(colonia.toUpperCase());
     }
 
     const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';

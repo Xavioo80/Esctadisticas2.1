@@ -1,16 +1,21 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import * as XLSX from 'xlsx';
+import { fetchJsonCached } from '@/lib/client-cache';
 import {
   Activity,
   BarChart3,
   Download,
+  ExternalLink,
   Filter,
+  Loader2,
   MapPin,
   Printer,
   RefreshCw,
   Search,
+  Table as TableIcon,
   Users,
   X,
   TrendingUp,
@@ -79,9 +84,21 @@ const PALETTE = [
   '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#ef4444',
 ];
 
+interface DrilldownState {
+  kind: 'diagnostico' | 'colonia';
+  title: string;
+  code?: string;
+  total: number;
+  mujeres: number;
+  hombres: number;
+  loading: boolean;
+  rangos: RangoItem[];
+}
+
 export default function SalaSituacionalPage() {
   const [data, setData] = useState<SalaData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [drilldown, setDrilldown] = useState<DrilldownState | null>(null);
 
   const [ano, setAno] = useState('');
   const [mes, setMes] = useState('Todos');
@@ -90,47 +107,141 @@ export default function SalaSituacionalPage() {
   const [patologia, setPatologia] = useState('');
   const [patologiaInput, setPatologiaInput] = useState('');
 
-  const fetchSala = useCallback(async (opts?: {
-    ano?: string;
-    mes?: string;
-    sexo?: string;
-    jornada?: string;
-    patologia?: string;
-  }) => {
-    setLoading(true);
-    try {
+  const buildSalaUrl = useCallback(
+    (opts?: {
+      ano?: string;
+      mes?: string;
+      sexo?: string;
+      jornada?: string;
+      patologia?: string;
+      colonia?: string;
+    }) => {
       const p = new URLSearchParams();
       const targetAno = opts?.ano ?? ano;
       const targetMes = opts?.mes ?? mes;
       const targetSexo = opts?.sexo ?? sexo;
       const targetJornada = opts?.jornada ?? jornada;
-      const targetPat = opts?.patologia ?? patologia;
-
+      const targetPat = opts?.patologia !== undefined ? opts.patologia : patologia;
       if (targetAno) p.set('ano', targetAno);
       if (targetMes) p.set('mes', targetMes);
       if (targetSexo) p.set('sexo', targetSexo);
       if (targetJornada) p.set('jornada', targetJornada);
       if (targetPat) p.set('patologia', targetPat);
+      if (opts?.colonia) p.set('colonia', opts.colonia);
+      return `/api/sala-situacional?${p.toString()}`;
+    },
+    [ano, mes, sexo, jornada, patologia]
+  );
 
-      const res = await fetch(`/api/sala-situacional?${p.toString()}`, { cache: 'no-store' });
-      const json = await res.json();
-      if (json.success) {
-        setData(json);
-        if (!targetAno && json.filters?.ano) {
-          setAno(json.filters.ano);
+  const buildTablesHref = useCallback(
+    (opts: { cod?: string; diagnostico?: string; colonia?: string }) => {
+      const p = new URLSearchParams();
+      if (ano) p.set('ano', ano);
+      if (mes) p.set('mes', mes);
+      if (sexo && sexo !== 'Todos') p.set('sexo', sexo);
+      if (jornada && jornada !== 'Todos') p.set('jornada', jornada);
+      if (opts.cod) p.set('cod', opts.cod);
+      else if (opts.diagnostico) p.set('diagnostico', opts.diagnostico);
+      if (opts.colonia) p.set('colonia', opts.colonia);
+      return `/tables?${p.toString()}`;
+    },
+    [ano, mes, sexo, jornada]
+  );
+
+  const fetchSala = useCallback(
+    async (
+      opts?: {
+        ano?: string;
+        mes?: string;
+        sexo?: string;
+        jornada?: string;
+        patologia?: string;
+      },
+      force: boolean = false
+    ) => {
+      setLoading(true);
+      try {
+        const url = buildSalaUrl(opts);
+        const json = await fetchJsonCached<SalaData & { success: boolean }>(url, {
+          ttlMs: 60_000,
+          force,
+        });
+        if (json.success) {
+          setData(json);
+          if (!(opts?.ano ?? ano) && json.filters?.ano) {
+            setAno(json.filters.ano);
+          }
         }
+      } catch (err) {
+        console.error('Error cargando Sala Situacional:', err);
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      console.error('Error cargando Sala Situacional:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [ano, mes, sexo, jornada, patologia]);
+    },
+    [ano, buildSalaUrl]
+  );
 
   useEffect(() => {
-    fetchSala();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let active = true;
+    fetchJsonCached<SalaData & { success: boolean }>('/api/sala-situacional?mes=Todos&sexo=Todos&jornada=Todos', {
+      ttlMs: 60_000,
+    })
+      .then((json) => {
+        if (!active) return;
+        if (json.success) {
+          setData(json);
+          if (json.filters?.ano) setAno(json.filters.ano);
+        }
+      })
+      .catch((err) => console.error('Error cargando Sala Situacional:', err))
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const openDrilldown = async (
+    kind: 'diagnostico' | 'colonia',
+    payload: { title: string; code?: string; total: number; mujeres: number; hombres: number }
+  ) => {
+    setDrilldown({
+      kind,
+      title: payload.title,
+      code: payload.code,
+      total: payload.total,
+      mujeres: payload.mujeres,
+      hombres: payload.hombres,
+      loading: true,
+      rangos: [],
+    });
+    try {
+      const url =
+        kind === 'diagnostico'
+          ? buildSalaUrl({ patologia: payload.code || payload.title })
+          : buildSalaUrl({ colonia: payload.title });
+      const json = await fetchJsonCached<SalaData & { success: boolean }>(url, { ttlMs: 60_000 });
+      if (json.success) {
+        setDrilldown((prev) =>
+          prev
+            ? {
+                ...prev,
+                total: json.summary?.totalAtenciones ?? prev.total,
+                mujeres: json.summary?.mujeres ?? prev.mujeres,
+                hombres: json.summary?.hombres ?? prev.hombres,
+                rangos: json.porRangoYSexo || [],
+                loading: false,
+              }
+            : null
+        );
+      } else {
+        setDrilldown((prev) => (prev ? { ...prev, loading: false } : null));
+      }
+    } catch {
+      setDrilldown((prev) => (prev ? { ...prev, loading: false } : null));
+    }
+  };
 
   const applyFilters = (next: Partial<{ ano: string; mes: string; sexo: string; jornada: string; patologia: string }>) => {
     const updated = {
@@ -172,26 +283,30 @@ export default function SalaSituacionalPage() {
   const pctMujeres = totalAtenciones > 0 ? ((data!.summary.mujeres / totalAtenciones) * 100).toFixed(1) : '0.0';
   const pctHombres = totalAtenciones > 0 ? ((data!.summary.hombres / totalAtenciones) * 100).toFixed(1) : '0.0';
 
-  // Segmentos SVG para gráfica de Dona por Rango de Edad
+  // Segmentos SVG para gráfica de Dona por Rango de Edad (sin mutación en render)
   const donutSegments = useMemo(() => {
     const items = (data?.porRangoYSexo || []).filter((r) => r.total > 0);
     const sum = items.reduce((acc, i) => acc + i.total, 0) || 1;
-    let cumulative = 0;
     const radius = 64;
     const circumference = 2 * Math.PI * radius;
-    return items.map((item, idx) => {
-      const fraction = item.total / sum;
-      const dash = fraction * circumference;
-      const offset = -cumulative * circumference;
-      cumulative += fraction;
-      return {
-        ...item,
-        color: PALETTE[idx % PALETTE.length],
-        dash,
-        gap: circumference - dash,
-        offset,
-      };
-    });
+    return items.reduce<Array<RangoItem & { color: string; dash: number; gap: number; offset: number; _cum: number }>>(
+      (acc, item, idx) => {
+        const prevCum = acc.length > 0 ? acc[acc.length - 1]._cum : 0;
+        const fraction = item.total / sum;
+        const dash = fraction * circumference;
+        const offset = -prevCum * circumference;
+        acc.push({
+          ...item,
+          color: PALETTE[idx % PALETTE.length],
+          dash,
+          gap: circumference - dash,
+          offset,
+          _cum: prevCum + fraction,
+        });
+        return acc;
+      },
+      []
+    );
   }, [data]);
 
   return (
@@ -459,7 +574,7 @@ export default function SalaSituacionalPage() {
                 Primeras 10 Causas de Morbilidad
               </h2>
               <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                Haz clic en cualquier barra para filtrar toda la Sala Situacional por esa patología
+                Haz clic en cualquier diagnóstico para ver su desglose por sexo y grupo etario o abrir sus registros en AT1
               </p>
             </div>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400">
@@ -480,9 +595,17 @@ export default function SalaSituacionalPage() {
                   <button
                     key={`${item.codigo}-${idx}`}
                     type="button"
-                    onClick={() => applyFilters({ patologia: item.codigo || item.diagnostico })}
-                    className="w-full text-left group cursor-pointer"
-                    title={`Filtrar por ${item.diagnostico}`}
+                    onClick={() =>
+                      openDrilldown('diagnostico', {
+                        title: item.diagnostico,
+                        code: item.codigo,
+                        total: item.total,
+                        mujeres: item.mujeres,
+                        hombres: item.hombres,
+                      })
+                    }
+                    className="w-full text-left group cursor-pointer rounded-lg p-1 -mx-1 hover:bg-slate-500/5 transition-colors"
+                    title={`Ver desglose por sexo y edad de ${item.diagnostico}`}
                   >
                     <div className="flex items-center justify-between text-xs mb-1 gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
@@ -592,7 +715,7 @@ export default function SalaSituacionalPage() {
                 Distribución por Colonias (Top 15)
               </h2>
               <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                Zonas con mayor volumen de atenciones en el periodo seleccionado
+                Haz clic en una colonia para ver el desglose por sexo y edad o ir directo a sus registros en Tabla AT1
               </p>
             </div>
           </div>
@@ -604,9 +727,22 @@ export default function SalaSituacionalPage() {
               data!.porColonia.map((c, idx) => {
                 const w = Math.max(4, (c.total / maxColonia) * 100);
                 return (
-                  <div key={`${c.colonia}-${idx}`} className="space-y-1">
+                  <button
+                    key={`${c.colonia}-${idx}`}
+                    type="button"
+                    onClick={() =>
+                      openDrilldown('colonia', {
+                        title: c.colonia,
+                        total: c.total,
+                        mujeres: c.mujeres,
+                        hombres: c.hombres,
+                      })
+                    }
+                    className="w-full text-left space-y-1 group cursor-pointer rounded-lg p-1 -mx-1 hover:bg-slate-500/5 transition-colors"
+                    title={`Ver desglose por sexo y grupo etario de ${c.colonia}`}
+                  >
                     <div className="flex items-center justify-between text-[11px] gap-2">
-                      <span className="font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                      <span className="font-semibold truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" style={{ color: 'var(--text-primary)' }}>
                         {idx + 1}. {c.colonia}
                       </span>
                       <span className="font-mono shrink-0 text-[10px]" style={{ color: 'var(--text-muted)' }}>
@@ -615,11 +751,11 @@ export default function SalaSituacionalPage() {
                     </div>
                     <div className="h-2 rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500 group-hover:opacity-85"
                         style={{ width: `${w}%` }}
                       />
                     </div>
-                  </div>
+                  </button>
                 );
               })
             )}
@@ -735,6 +871,189 @@ export default function SalaSituacionalPage() {
           })}
         </div>
       </div>
+
+      {/* Modal de Desglose Interactivo por Sexo y Grupo Etario (CIE-10 o Colonia) */}
+      {drilldown && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-[2px]"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setDrilldown(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Desglose de ${drilldown.title}`}
+            className="w-full max-w-xl rounded-2xl border shadow-2xl overflow-hidden"
+            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-color)' }}
+          >
+            <div
+              className="px-5 py-3.5 border-b flex items-start justify-between gap-3"
+              style={{ borderColor: 'var(--border-color)' }}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                      drilldown.kind === 'diagnostico'
+                        ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
+                        : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                    }`}
+                  >
+                    {drilldown.kind === 'diagnostico' ? 'Diagnóstico CIE-10' : 'Colonia'}
+                  </span>
+                  {drilldown.code && (
+                    <span className="px-1.5 py-0.5 rounded bg-slate-500/10 font-mono text-[11px] font-bold" style={{ color: 'var(--text-secondary)' }}>
+                      {drilldown.code}
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-base font-extrabold mt-1 truncate" style={{ color: 'var(--text-primary)' }}>
+                  {drilldown.title}
+                </h3>
+                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  Desglose por sexo y grupo etario • {mes === 'Todos' ? `Año ${ano || 'Todos'}` : `${mes} ${ano}`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrilldown(null)}
+                aria-label="Cerrar desglose"
+                className="p-1.5 rounded-lg hover:bg-slate-500/10 cursor-pointer"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 max-h-[68vh] overflow-y-auto">
+              {/* Resumen por Sexo */}
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="rounded-xl p-3 border" style={{ borderColor: 'var(--border-color)' }}>
+                  <div className="text-[10px] font-bold uppercase" style={{ color: 'var(--text-muted)' }}>Total</div>
+                  <div className="text-xl font-extrabold font-mono mt-0.5" style={{ color: 'var(--text-primary)' }}>
+                    {drilldown.total.toLocaleString()}
+                  </div>
+                </div>
+                <div className="rounded-xl p-3 border border-pink-500/25 bg-pink-500/5">
+                  <div className="text-[10px] font-bold uppercase text-pink-600 dark:text-pink-400">Mujeres</div>
+                  <div className="text-xl font-extrabold font-mono text-pink-600 dark:text-pink-400 mt-0.5">
+                    {drilldown.mujeres.toLocaleString()}
+                  </div>
+                  <div className="text-[10px] font-semibold text-pink-600/80 dark:text-pink-300">
+                    {drilldown.total > 0 ? ((drilldown.mujeres / drilldown.total) * 100).toFixed(1) : '0.0'}%
+                  </div>
+                </div>
+                <div className="rounded-xl p-3 border border-sky-500/25 bg-sky-500/5">
+                  <div className="text-[10px] font-bold uppercase text-sky-600 dark:text-sky-400">Hombres</div>
+                  <div className="text-xl font-extrabold font-mono text-sky-600 dark:text-sky-400 mt-0.5">
+                    {drilldown.hombres.toLocaleString()}
+                  </div>
+                  <div className="text-[10px] font-semibold text-sky-600/80 dark:text-sky-300">
+                    {drilldown.total > 0 ? ((drilldown.hombres / drilldown.total) * 100).toFixed(1) : '0.0'}%
+                  </div>
+                </div>
+              </div>
+
+              {/* Desglose por Grupo Etario */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                    Distribución por Grupo Etario y Sexo
+                  </span>
+                  <div className="flex items-center gap-2 text-[10px] font-bold">
+                    <span className="text-pink-600 dark:text-pink-400">■ Mujeres</span>
+                    <span className="text-sky-600 dark:text-sky-400">■ Hombres</span>
+                  </div>
+                </div>
+                {drilldown.loading ? (
+                  <div className="py-8 flex items-center justify-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
+                    <Loader2 size={16} className="animate-spin text-blue-500" />
+                    Cargando desglose demográfico...
+                  </div>
+                ) : drilldown.rangos.length === 0 ? (
+                  <div className="py-6 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+                    Sin registros detallados por rango etario.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {(() => {
+                      const maxVal = Math.max(1, ...drilldown.rangos.flatMap((r) => [r.mujeres, r.hombres]));
+                      return drilldown.rangos.map((r) => (
+                        <div key={r.rango} className="space-y-1">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                              {r.rango}
+                            </span>
+                            <span className="font-mono text-[10px] shrink-0" style={{ color: 'var(--text-muted)' }}>
+                              M: <strong className="text-pink-600 dark:text-pink-400">{r.mujeres}</strong> • H:{' '}
+                              <strong className="text-sky-600 dark:text-sky-400">{r.hombres}</strong> ({r.total})
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5 items-center">
+                            <div className="h-2 rounded-full bg-slate-200/80 dark:bg-slate-800 flex justify-end overflow-hidden">
+                              <div className="h-full bg-pink-500 rounded-full" style={{ width: `${(r.mujeres / maxVal) * 100}%` }} />
+                            </div>
+                            <div className="h-2 rounded-full bg-slate-200/80 dark:bg-slate-800 flex justify-start overflow-hidden">
+                              <div className="h-full bg-sky-500 rounded-full" style={{ width: `${(r.hombres / maxVal) * 100}%` }} />
+                            </div>
+                          </div>
+                        </div>
+                      ));
+                    })()}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div
+              className="px-5 py-3 border-t flex flex-wrap items-center justify-between gap-2 bg-slate-50/60 dark:bg-slate-900/40"
+              style={{ borderColor: 'var(--border-color)' }}
+            >
+              {drilldown.kind === 'diagnostico' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = drilldown.code || drilldown.title;
+                    setDrilldown(null);
+                    applyFilters({ patologia: target });
+                  }}
+                  className="px-3 py-1.5 rounded-lg border text-xs font-semibold hover:bg-slate-500/10 cursor-pointer flex items-center gap-1.5"
+                  style={{ borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}
+                >
+                  <Filter size={13} />
+                  Filtrar toda la Sala
+                </button>
+              ) : (
+                <span />
+              )}
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDrilldown(null)}
+                  className="px-3 py-1.5 rounded-lg border text-xs font-semibold hover:bg-slate-500/10 cursor-pointer"
+                  style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}
+                >
+                  Cerrar
+                </button>
+                <Link
+                  href={
+                    drilldown.kind === 'diagnostico'
+                      ? buildTablesHref({ cod: drilldown.code, diagnostico: drilldown.title })
+                      : buildTablesHref({ colonia: drilldown.title })
+                  }
+                  className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
+                >
+                  <TableIcon size={13} />
+                  Ver registros en Tabla AT1
+                  <ExternalLink size={12} />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

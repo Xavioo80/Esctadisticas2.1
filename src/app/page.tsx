@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
+import { fetchJsonCached } from '@/lib/client-cache';
 import {
   Home,
   Table,
@@ -101,18 +102,29 @@ export default function DashboardPage() {
   const [loadingDashboard, setLoadingDashboard] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchDashboard = useCallback(async (ano?: string, mes?: string, isManualRefresh = false) => {
-    if (isManualRefresh) setRefreshing(true);
-    else setLoadingDashboard(true);
-
-    try {
-      const qs = new URLSearchParams();
-      if (ano) qs.set('ano', ano);
-      if (mes) qs.set('mes', mes);
-      const url = qs.toString() ? `/api/dashboard?${qs.toString()}` : '/api/dashboard';
-      const r = await fetch(url, { cache: 'no-store' });
-      const data = await r.json();
-
+  const applyDashboardPayload = useCallback(
+    (
+      data: {
+        success?: boolean;
+        kpis?: {
+          se?: string;
+          anio?: string;
+          mesTexto?: string;
+          totalAnio?: number;
+          totalMes?: number;
+          totalSemana?: number;
+          nuevos?: number;
+          subsec?: number;
+          medicosActivos?: number;
+          totalLotes?: number;
+        };
+        periodos?: { availableYears?: string[]; monthsByYear?: Record<string, string[]> };
+        medicosRecientes?: MedicoReciente[];
+        series?: Partial<DashboardSeries>;
+      },
+      ano?: string,
+      mes?: string
+    ) => {
       if (data.success && data.kpis) {
         setKpis({
           se: data.kpis.se || '1',
@@ -144,17 +156,49 @@ export default function DashboardPage() {
           anios: Array.isArray(data.series.anios) ? data.series.anios : [],
         });
       }
-    } catch (e) {
-      console.error('Error fetching dashboard data:', e);
-    } finally {
-      setLoadingDashboard(false);
-      setRefreshing(false);
-    }
-  }, []);
+    },
+    []
+  );
+
+  const fetchDashboard = useCallback(
+    async (ano?: string, mes?: string, isManualRefresh = false) => {
+      if (isManualRefresh) setRefreshing(true);
+      else setLoadingDashboard(true);
+
+      try {
+        const qs = new URLSearchParams();
+        if (ano) qs.set('ano', ano);
+        if (mes) qs.set('mes', mes);
+        const url = qs.toString() ? `/api/dashboard?${qs.toString()}` : '/api/dashboard';
+        const data = await fetchJsonCached<Parameters<typeof applyDashboardPayload>[0]>(url, {
+          ttlMs: 60_000,
+          force: isManualRefresh,
+        });
+        applyDashboardPayload(data, ano, mes);
+      } catch (e) {
+        console.error('Error fetching dashboard data:', e);
+      } finally {
+        setLoadingDashboard(false);
+        setRefreshing(false);
+      }
+    },
+    [applyDashboardPayload]
+  );
 
   useEffect(() => {
-    fetchDashboard();
-  }, [fetchDashboard]);
+    let active = true;
+    fetchJsonCached<Parameters<typeof applyDashboardPayload>[0]>('/api/dashboard', { ttlMs: 60_000 })
+      .then((data) => {
+        if (active) applyDashboardPayload(data);
+      })
+      .catch((e) => console.error('Error fetching dashboard data:', e))
+      .finally(() => {
+        if (active) setLoadingDashboard(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [applyDashboardPayload]);
 
   const handleYearChange = (newYear: string) => {
     const yearMonths = monthsByYear[newYear] || [];

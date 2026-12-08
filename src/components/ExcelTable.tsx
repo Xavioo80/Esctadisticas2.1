@@ -1,5 +1,6 @@
 'use client';
-import { showAlert, showConfirm } from '@/lib/swal';
+import { showAlert, showConfirm, showToast } from '@/lib/swal';
+import { invalidateClientCache } from '@/lib/client-cache';
 
 import React, { useState, useEffect, useMemo } from 'react';
 import * as XLSX from 'xlsx';
@@ -154,6 +155,8 @@ export function ExcelTable() {
       const data = await res.json();
       if (data.success) {
         setEditingItem(null);
+        invalidateClientCache();
+        showToast('Registro actualizado correctamente', 'success');
         fetchRegistros();
       } else {
         showAlert(data.message || 'Error al actualizar');

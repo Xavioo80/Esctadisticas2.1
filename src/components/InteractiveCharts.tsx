@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { BarChart2, Activity, Download } from 'lucide-react';
+import { fetchJsonCached } from '@/lib/client-cache';
 
 interface SeriesPoint {
   label: string;
@@ -28,42 +29,51 @@ export function InteractiveCharts({
   morbilidadOverride?: MorbilidadItem[];
 }) {
   const [period, setPeriod] = useState<'daily' | 'weekly' | 'monthly'>('monthly');
-  const [series, setSeries] = useState<{
+  const [fetchedSeries, setFetchedSeries] = useState<{
     dias: SeriesPoint[];
     semanas: SeriesPoint[];
     meses: SeriesPoint[];
   }>({ dias: [], semanas: [], meses: [] });
-  const [topDiagnosticos, setTopDiagnosticos] = useState<MorbilidadItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [fetchedTopDiagnosticos, setFetchedTopDiagnosticos] = useState<MorbilidadItem[]>([]);
+  const [fetchedLoading, setFetchedLoading] = useState(!(seriesOverride && morbilidadOverride));
+
+  const series = seriesOverride ?? fetchedSeries;
+  const topDiagnosticos = useMemo(
+    () => (morbilidadOverride ? morbilidadOverride.slice(0, 5) : fetchedTopDiagnosticos),
+    [morbilidadOverride, fetchedTopDiagnosticos]
+  );
+  const loading = seriesOverride && morbilidadOverride ? false : fetchedLoading;
 
   useEffect(() => {
     if (seriesOverride && morbilidadOverride) {
-      setSeries(seriesOverride);
-      setTopDiagnosticos(morbilidadOverride.slice(0, 5));
-      setLoading(false);
       return;
     }
 
     let active = true;
     Promise.all([
-      fetch('/api/dashboard', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
-      fetch('/api/sala-situacional', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
+      fetchJsonCached<{ series?: { dias?: SeriesPoint[]; semanas?: SeriesPoint[]; meses?: SeriesPoint[] } }>(
+        '/api/dashboard',
+        { ttlMs: 60_000 }
+      ).catch(() => null),
+      fetchJsonCached<{ top10Morbilidad?: MorbilidadItem[] }>('/api/sala-situacional', { ttlMs: 60_000 }).catch(
+        () => null
+      ),
     ])
       .then(([dash, sala]) => {
         if (!active) return;
         if (dash?.series) {
-          setSeries({
+          setFetchedSeries({
             dias: dash.series.dias || [],
             semanas: dash.series.semanas || [],
             meses: dash.series.meses || [],
           });
         }
         if (Array.isArray(sala?.top10Morbilidad)) {
-          setTopDiagnosticos(sala.top10Morbilidad.slice(0, 5));
+          setFetchedTopDiagnosticos(sala.top10Morbilidad.slice(0, 5));
         }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setFetchedLoading(false);
       });
 
     return () => {

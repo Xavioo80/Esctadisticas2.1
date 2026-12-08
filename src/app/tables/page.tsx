@@ -1,5 +1,6 @@
 'use client';
-import { showAlert, showConfirm } from '@/lib/swal';
+import { showAlert, showConfirm, showToast } from '@/lib/swal';
+import { invalidateClientCache } from '@/lib/client-cache';
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
@@ -21,7 +22,14 @@ import {
   FileSpreadsheet,
   X,
   Loader2,
-  SlidersHorizontal
+  SlidersHorizontal,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  LayoutGrid,
+  AlignJustify,
+  Rows3,
 } from 'lucide-react';
 import EditRegistroModal, { RegistroCompletoData } from '@/components/EditRegistroModal';
 import RightFilterSidebar, { RightSidebarField } from '@/components/RightFilterSidebar';
@@ -41,10 +49,38 @@ const REGISTROS_SIDEBAR_FILTER_FIELDS: RightSidebarField[] = [
   { key: 'pg_emb', label: 'Población General o Emb.' },
 ];
 
-export interface RegistroAT1 extends RegistroCompletoData {}
+const FILTER_LABELS: Record<string, string> = {
+  numero: 'N°',
+  cm: 'CM',
+  medico: 'Médico',
+  prof: 'Profesión',
+  fecha: 'Fecha',
+  se: 'SE',
+  exp: 'Expediente',
+  nombre_paciente: 'Paciente',
+  identidad: 'Identidad',
+  telefono: 'Teléfono',
+  fecha_nacimiento: 'F. Nacimiento',
+  etnia: 'Etnia',
+  sexo: 'Sexo',
+  edad: 'Edad',
+  tipo: 'Tipo',
+  rango: 'Rango',
+  colonia: 'Colonia',
+  any_cod: 'CIE-10',
+  any_diagnostico: 'Diagnóstico',
+  any_cond: 'Condición Dx',
+  cond: 'Condición',
+  pg_emb: 'Población',
+  jornada: 'Jornada',
+  ano: 'Año',
+  mes: 'Mes',
+};
+
+export type RegistroAT1 = RegistroCompletoData;
 
 const TABLE_COLUMNS = [
-  'numero', 'cm', 'medico', 'prof', 'fecha', 'se', 'exp', 'identidad', 'nombre_paciente',
+  'numero', 'fecha', 'nombre_paciente', 'cm', 'medico', 'prof', 'se', 'exp', 'identidad',
   'telefono', 'fecha_nacimiento', 'etnia', 'sexo', 'edad', 'tipo', 'rango', 'colonia',
   // Dx 1
   'cod_1', 'diagnostico_1', 'cond_1',
@@ -63,6 +99,8 @@ const TABLE_COLUMNS = [
   'sg', 'referido_a', 'referido_de', 'pg_emb', 'jornada', 'ano', 'mes'
 ];
 
+const PAGE_SIZE = 200;
+
 export default function RegistrosAT1Page() {
   const [availableYears, setAvailableYears] = useState<string[]>(['2027', '2026', '2025', '2024']);
   const [selectedYears, setSelectedYears] = useState<string[]>([]);
@@ -79,58 +117,113 @@ export default function RegistrosAT1Page() {
   const [loading, setLoading] = useState<boolean>(true);
   const [filtersReady, setFiltersReady] = useState(false);
 
-  // Inicialización dinámica de períodos y restauración de filtros guardados
+  // Vista compacta o expandida (1 clic) y vista móvil (tarjetas vs tabla)
+  const [tableDensity, setTableDensity] = useState<'compact' | 'expanded'>('compact');
+  const [mobileViewMode, setMobileViewMode] = useState<'cards' | 'table'>('cards');
+  const [pageJumpInput, setPageJumpInput] = useState('1');
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+
+  // Filtros de columna estilo Excel y ordenamiento
+  const [columnFilters, setColumnFilters] = useState<Record<string, string[]>>({});
+  const [isRightFilterOpen, setIsRightFilterOpen] = useState(false);
+  const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const fetchSeqRef = useRef(0);
+  const fetchAbortRef = useRef<AbortController | null>(null);
+
+  // Inicialización dinámica de períodos, filtros guardados y query params (ej. desde Sala Situacional)
   useEffect(() => {
     let isMounted = true;
-    const saved = readSavedFilters<{ selectedYears?: string[]; selectedMonths?: string[]; search?: string }>('cis_filters_tables');
-    const urlSearch = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('search') : null;
-    const hasSavedYears = Array.isArray(saved?.selectedYears) && saved.selectedYears.length > 0;
-    const hasSavedMonths = Array.isArray(saved?.selectedMonths) && saved.selectedMonths.length > 0;
-
-    if (hasSavedYears) setSelectedYears(saved!.selectedYears!);
-    if (hasSavedMonths) setSelectedMonths(saved!.selectedMonths!);
-    if (urlSearch !== null) {
-      setSearch(urlSearch);
-    } else if (typeof saved?.search === 'string') {
-      setSearch(saved.search);
-    }
 
     async function initPeriodos() {
+      let savedDensity: 'compact' | 'expanded' | null = null;
+      try {
+        const rawDensity = localStorage.getItem('cis_tables_density');
+        if (rawDensity === 'expanded' || rawDensity === 'compact') {
+          savedDensity = rawDensity;
+        }
+      } catch {
+        // ignore
+      }
+
+      const saved = readSavedFilters<{ selectedYears?: string[]; selectedMonths?: string[]; search?: string }>('cis_filters_tables');
+      const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+      const urlSearch = urlParams?.get('search');
+      const urlAno = urlParams?.get('ano');
+      const urlMes = urlParams?.get('mes');
+      const urlDiag = urlParams?.get('diagnostico');
+      const urlCod = urlParams?.get('cod');
+      const urlColonia = urlParams?.get('colonia');
+      const urlSexo = urlParams?.get('sexo');
+      const urlJornada = urlParams?.get('jornada');
+
+      const hasUrlFilters = Boolean(urlAno || urlMes || urlDiag || urlCod || urlColonia || urlSexo || urlJornada);
+      const hasSavedYears = !urlAno && Array.isArray(saved?.selectedYears) && saved.selectedYears.length > 0;
+      const hasSavedMonths = !urlMes && Array.isArray(saved?.selectedMonths) && saved.selectedMonths.length > 0;
+
+      const initialColFilters: Record<string, string[]> = {};
+      if (urlCod) initialColFilters.any_cod = [urlCod];
+      if (urlDiag) initialColFilters.any_diagnostico = [urlDiag];
+      if (urlColonia) initialColFilters.colonia = [urlColonia];
+      if (urlSexo && urlSexo !== 'Todos') initialColFilters.sexo = [urlSexo];
+      if (urlJornada && urlJornada !== 'Todos') initialColFilters.jornada = [urlJornada];
+
       try {
         const res = await fetch('/api/registrosat1?action=periodos');
         const data = await res.json();
-        if (isMounted && data.success) {
+        if (!isMounted) return;
+
+        if (savedDensity) setTableDensity(savedDensity);
+        if (urlSearch !== null && urlSearch !== undefined) {
+          setSearch(urlSearch);
+        } else if (!hasUrlFilters && typeof saved?.search === 'string') {
+          setSearch(saved.search);
+        }
+        if (Object.keys(initialColFilters).length > 0) {
+          setColumnFilters(initialColFilters);
+        }
+
+        if (data.success) {
           if (data.availableYears && data.availableYears.length > 0) {
             setAvailableYears(data.availableYears);
           }
-          if (!hasSavedYears) {
-            if (data.latestYear) {
-              setSelectedYears([data.latestYear]);
-            } else if (data.availableYears && data.availableYears.length > 0) {
-              setSelectedYears([data.availableYears[0]]);
-            } else {
-              setSelectedYears(['2027']);
-            }
+          if (urlAno) {
+            setSelectedYears([urlAno]);
+          } else if (hasSavedYears) {
+            setSelectedYears(saved!.selectedYears!);
+          } else if (data.latestYear) {
+            setSelectedYears([data.latestYear]);
+          } else if (data.availableYears && data.availableYears.length > 0) {
+            setSelectedYears([data.availableYears[0]]);
+          } else {
+            setSelectedYears(['2027']);
           }
-          if (!hasSavedMonths) {
-            if (data.latestMonth) {
-              setSelectedMonths([data.latestMonth]);
-            } else {
-              setSelectedMonths(['ENERO']);
-            }
+
+          if (urlMes) {
+            setSelectedMonths([urlMes === 'Todos' ? 'Todos' : urlMes.toUpperCase()]);
+          } else if (hasSavedMonths) {
+            setSelectedMonths(saved!.selectedMonths!);
+          } else if (data.latestMonth) {
+            setSelectedMonths([data.latestMonth]);
+          } else {
+            setSelectedMonths(['ENERO']);
           }
         }
       } catch (err) {
         console.error('Error cargando periodos dinámicos:', err);
         if (isMounted) {
-          if (!hasSavedYears) setSelectedYears(['2027']);
-          if (!hasSavedMonths) setSelectedMonths(['ENERO']);
+          if (savedDensity) setTableDensity(savedDensity);
+          if (Object.keys(initialColFilters).length > 0) setColumnFilters(initialColFilters);
+          setSelectedYears(urlAno ? [urlAno] : hasSavedYears ? saved!.selectedYears! : ['2027']);
+          setSelectedMonths(urlMes ? [urlMes === 'Todos' ? 'Todos' : urlMes.toUpperCase()] : hasSavedMonths ? saved!.selectedMonths! : ['ENERO']);
         }
       } finally {
         if (isMounted) setFiltersReady(true);
       }
     }
-    initPeriodos();
+    void initPeriodos();
     return () => { isMounted = false; };
   }, []);
 
@@ -156,16 +249,6 @@ export default function RegistrosAT1Page() {
     recordId: 0,
     field: 'fecha',
   });
-
-  // Filtros de columna estilo Excel y ordenamiento
-  const [columnFilters, setColumnFilters] = useState<Record<string, string[]>>({});
-  const [isRightFilterOpen, setIsRightFilterOpen] = useState(false);
-  const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const fetchSeqRef = useRef(0);
-  const fetchAbortRef = useRef<AbortController | null>(null);
 
   const fetchRegistros = useCallback(async (targetPage = 1, append = false) => {
     if (selectedYears.length === 0) return;
@@ -209,6 +292,7 @@ export default function RegistrosAT1Page() {
           setRegistros(incoming);
         }
         setCurrentPage(targetPage);
+        setPageJumpInput(String(targetPage));
         const resolvedTotal =
           typeof json.total === 'number'
             ? json.total
@@ -227,8 +311,8 @@ export default function RegistrosAT1Page() {
           setAvailableYears(json.availableYears);
         }
       }
-    } catch (err: any) {
-      if (err?.name === 'AbortError') return;
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') return;
       console.error('Error fetching registros:', err);
     } finally {
       if (seq === fetchSeqRef.current) {
@@ -242,9 +326,11 @@ export default function RegistrosAT1Page() {
   }, [selectedYears, selectedMonths, search, columnFilters]);
 
   useEffect(() => {
-    if (selectedYears.length > 0) {
-      fetchRegistros(1, false);
-    }
+    if (selectedYears.length === 0) return;
+    const timer = setTimeout(() => {
+      void fetchRegistros(1, false);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchRegistros, selectedYears]);
 
   const handleLoadMore = useCallback(() => {
@@ -319,8 +405,11 @@ export default function RegistrosAT1Page() {
       });
       setRegistros(registros.filter((r) => !selectedIds.includes(r.id)));
       setSelectedIds([]);
+      invalidateClientCache();
+      showToast(`Se eliminaron ${selectedIds.length} registros`, 'success');
     } catch (err) {
       console.error('Error al eliminar registros:', err);
+      showToast('Error al eliminar los registros seleccionados', 'error');
     }
   };
 
@@ -390,7 +479,7 @@ export default function RegistrosAT1Page() {
   };
 
   // Función auxiliar para parsear fechas de forma segura (DD/MM/YYYY o YYYY-MM-DD)
-  const parseDateToTime = (d: any): number => {
+  const parseDateToTime = (d: unknown): number => {
     if (!d) return 0;
     if (d instanceof Date) return d.getTime();
     const s = String(d).trim();
@@ -409,26 +498,27 @@ export default function RegistrosAT1Page() {
     // Aplicar filtros por columna
     const activeKeys = Object.keys(columnFilters);
     if (activeKeys.length > 0) {
-      result = result.filter((row: any) => {
+      result = result.filter((row: RegistroAT1) => {
+        const rec = row as unknown as Record<string, unknown>;
         return activeKeys.every((colKey) => {
           const allowed = columnFilters[colKey];
           if (!allowed || allowed.length === 0) return true;
           if (colKey === 'any_cod') {
             return [1, 2, 3, 4, 5, 6, 7].some((i) =>
-              matchesClientColumnFilter(colKey, row[`cod_${i}`], allowed)
+              matchesClientColumnFilter(colKey, rec[`cod_${i}`], allowed)
             );
           }
           if (colKey === 'any_diagnostico') {
             return [1, 2, 3, 4, 5, 6, 7].some((i) =>
-              matchesClientColumnFilter(colKey, row[`diagnostico_${i}`], allowed)
+              matchesClientColumnFilter(colKey, rec[`diagnostico_${i}`], allowed)
             );
           }
           if (colKey === 'any_cond') {
             return [1, 2, 3, 4, 5, 6, 7].some((i) =>
-              matchesClientColumnFilter(colKey, row[`cond_${i}`], allowed)
+              matchesClientColumnFilter(colKey, rec[`cond_${i}`], allowed)
             );
           }
-          return matchesClientColumnFilter(colKey, row[colKey], allowed);
+          return matchesClientColumnFilter(colKey, rec[colKey], allowed);
         });
       });
     }
@@ -436,9 +526,11 @@ export default function RegistrosAT1Page() {
     // Aplicar ordenamiento
     if (sortConfig) {
       const { key, direction } = sortConfig;
-      result.sort((a: any, b: any) => {
-        const valA = a[key] !== undefined && a[key] !== null ? String(a[key]) : '';
-        const valB = b[key] !== undefined && b[key] !== null ? String(b[key]) : '';
+      result.sort((a: RegistroAT1, b: RegistroAT1) => {
+        const recA = a as unknown as Record<string, unknown>;
+        const recB = b as unknown as Record<string, unknown>;
+        const valA = recA[key] !== undefined && recA[key] !== null ? String(recA[key]) : '';
+        const valB = recB[key] !== undefined && recB[key] !== null ? String(recB[key]) : '';
         const cmp = valA.localeCompare(valB, undefined, { numeric: true, sensitivity: 'base' });
         return direction === 'asc' ? cmp : -cmp;
       });
@@ -447,7 +539,7 @@ export default function RegistrosAT1Page() {
       // 1. Fecha: de la última a la primera (DESC)
       // 2. Médico: alfabético (ASC)
       // 3. N° de registro: de menor a mayor numérico (ASC)
-      result.sort((a: any, b: any) => {
+      result.sort((a: RegistroAT1, b: RegistroAT1) => {
         const timeA = parseDateToTime(a.fecha);
         const timeB = parseDateToTime(b.fecha);
         if (timeA !== timeB) {
@@ -506,10 +598,14 @@ export default function RegistrosAT1Page() {
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) {
         showAlert(json.message || 'No se pudo actualizar la fecha.', 'error');
+      } else {
+        invalidateClientCache();
+        showToast('Fecha actualizada correctamente', 'success');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error al actualizar fecha:', err);
-      showAlert(err?.message || 'Error de conexión al actualizar fecha.', 'error');
+      const message = err instanceof Error ? err.message : 'Error de conexión al actualizar fecha.';
+      showAlert(message, 'error');
     }
   };
 
@@ -573,35 +669,38 @@ export default function RegistrosAT1Page() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [focusedCell, filteredRegistros, isEditModalOpen]);
 
-  // Guardar cambios del modal CRUD
-  const handleSaveEditModal = async () => {
-    if (!editRecord) return;
-    try {
-      const res = await fetch('/api/registrosat1', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'update-full',
-          ...editRecord,
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) {
-        showAlert(json.message || 'No se pudieron guardar los cambios en la base de datos.', 'error');
-        return;
+  const toggleTableDensity = () => {
+    setTableDensity((prev) => {
+      const next = prev === 'compact' ? 'expanded' : 'compact';
+      try {
+        localStorage.setItem('cis_tables_density', next);
+      } catch {
+        // ignore
       }
-      setRegistros((prev) =>
-        prev.map((item) =>
-          item.id === editRecord.id ? { ...item, ...editRecord, ...(json.record || {}) } : item
-        )
-      );
-      setIsEditModalOpen(false);
-      showAlert('Registro actualizado correctamente.', 'success');
-    } catch (err: any) {
-      console.error('Error saving record:', err);
-      showAlert(err?.message || 'Error de conexión al guardar registro.', 'error');
+      return next;
+    });
+  };
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+
+  const handleGoToPage = (target: number) => {
+    const clamped = Math.max(1, Math.min(totalPages, Math.floor(target)));
+    setPageJumpInput(String(clamped));
+    fetchRegistros(clamped, false);
+    if (tableScrollRef.current) {
+      tableScrollRef.current.scrollTop = 0;
     }
   };
+
+  const handleRemoveColumnFilter = (colKey: string) => {
+    setColumnFilters((prev) => {
+      const next = { ...prev };
+      delete next[colKey];
+      return next;
+    });
+  };
+
+  const cellPadY = tableDensity === 'expanded' ? 'py-2.5' : 'py-1.5';
 
   const activeYearText =
     selectedYears.length === 0 || selectedYears.includes('Todos')
@@ -750,6 +849,32 @@ export default function RegistrosAT1Page() {
           {/* Separador vertical */}
           <div className="h-5 w-[1px] bg-slate-200 dark:bg-slate-800 mx-0.5" />
 
+          {/* Toggle Vista Compacta / Expandida en un clic */}
+          <button
+            type="button"
+            onClick={toggleTableDensity}
+            className={`h-8 px-2.5 rounded-md border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs ${
+              tableDensity === 'expanded'
+                ? 'bg-indigo-600 border-indigo-500 text-white'
+                : 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+            }`}
+            title={tableDensity === 'compact' ? 'Cambiar a vista expandida' : 'Cambiar a vista compacta'}
+          >
+            {tableDensity === 'compact' ? <Rows3 size={13} /> : <AlignJustify size={13} />}
+            <span className="hidden sm:inline">{tableDensity === 'compact' ? 'Compacta' : 'Expandida'}</span>
+          </button>
+
+          {/* Toggle Tarjetas / Tabla en móvil (< md) */}
+          <button
+            type="button"
+            onClick={() => setMobileViewMode((prev) => (prev === 'cards' ? 'table' : 'cards'))}
+            className="md:hidden h-8 px-2.5 rounded-md border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-2xs"
+            title="Alternar entre tarjetas resumidas y tabla horizontal"
+          >
+            {mobileViewMode === 'cards' ? <TableIcon size={13} /> : <LayoutGrid size={13} />}
+            <span>{mobileViewMode === 'cards' ? 'Ver Tabla' : 'Ver Tarjetas'}</span>
+          </button>
+
           {/* Botón Selección Múltiple */}
           <button
             type="button"
@@ -828,6 +953,63 @@ export default function RegistrosAT1Page() {
       </div>
 
       {/* ========================================================================= */}
+      {/* INDICADORES VISIBLES DE FILTROS ACTIVOS (LIMPIAR POR SEPARADO)            */}
+      {/* ========================================================================= */}
+      {(search.trim().length > 0 || Object.keys(columnFilters).length > 0) && (
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl px-3 py-1.5 flex items-center gap-1.5 flex-wrap flex-shrink-0 shadow-2xs">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">
+            Filtros activos:
+          </span>
+          {search.trim().length > 0 && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/12 text-blue-700 dark:text-blue-300 border border-blue-500/25">
+              <span>Búsqueda: &ldquo;{search.trim()}&rdquo;</span>
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Quitar filtro de búsqueda"
+                className="hover:text-rose-500 cursor-pointer"
+              >
+                <X size={11} />
+              </button>
+            </span>
+          )}
+          {Object.entries(columnFilters).map(([colKey, values]) => {
+            const label = FILTER_LABELS[colKey] || colKey.toUpperCase();
+            const preview = values.length <= 2 ? values.join(', ') : `${values.slice(0, 2).join(', ')} +${values.length - 2}`;
+            return (
+              <span
+                key={colKey}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25"
+                title={`${label}: ${values.join(', ')}`}
+              >
+                <span className="max-w-[200px] truncate">
+                  {label}: {preview}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveColumnFilter(colKey)}
+                  aria-label={`Quitar filtro de ${label}`}
+                  className="hover:text-rose-500 cursor-pointer"
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              handleClearAllColumnFilters();
+            }}
+            className="ml-auto text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+          >
+            Limpiar todos
+          </button>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
       {/* TABLA PRINCIPAL REGISTROS AT1 (CON DESPLAZAMIENTO POR DIRECCIONALES)       */}
       {/* ========================================================================= */}
       <div className="relative flex-1 min-h-0 bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl overflow-hidden shadow-xl flex flex-col table-responsive-container">
@@ -847,8 +1029,125 @@ export default function RegistrosAT1Page() {
             </div>
           </div>
         )}
-        <div onScroll={handleTableScroll} className="overflow-x-auto overflow-y-auto flex-1 custom-scrollbar">
-          <table className="w-full text-left text-xs border-collapse font-sans table-crosshair table-custom-font bg-white dark:bg-slate-900">
+
+        {/* Guía de desplazamiento horizontal en móvil cuando está en modo tabla */}
+        {mobileViewMode === 'table' && (
+          <div className="md:hidden px-3 py-1.5 bg-blue-50/90 dark:bg-blue-950/40 border-b border-blue-200/70 dark:border-blue-900/50 flex items-center justify-between text-[11px] text-blue-700 dark:text-blue-300 shrink-0">
+            <span className="font-medium">Columnas clave fijas • Desliza para ver más</span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => tableScrollRef.current?.scrollBy({ left: -240, behavior: 'smooth' })}
+                aria-label="Desplazar tabla a la izquierda"
+                className="p-1 rounded bg-white/80 dark:bg-slate-800 border border-blue-200 dark:border-slate-700 cursor-pointer"
+              >
+                <ChevronLeft size={13} />
+              </button>
+              <button
+                type="button"
+                onClick={() => tableScrollRef.current?.scrollBy({ left: 240, behavior: 'smooth' })}
+                aria-label="Desplazar tabla a la derecha"
+                className="p-1 rounded bg-white/80 dark:bg-slate-800 border border-blue-200 dark:border-slate-700 cursor-pointer"
+              >
+                <ChevronRight size={13} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Vista de Tarjetas Resumidas por Paciente en pantallas pequeñas (< md) */}
+        {mobileViewMode === 'cards' && (
+          <div className="md:hidden flex-1 overflow-y-auto p-2.5 space-y-2.5 custom-scrollbar">
+            {filteredRegistros.map((r, idx) => {
+              const extraDxCount = [r.cod_2, r.cod_3, r.cod_4, r.cod_5, r.cod_6, r.cod_7].filter(Boolean).length;
+              return (
+                <div
+                  key={r.id || idx}
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-2xs space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                        <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-bold text-slate-700 dark:text-slate-200">
+                          #{r.numero || idx + 1}
+                        </span>
+                        <span>{r.fecha}</span>
+                        {r.se && <span className="text-cyan-600 dark:text-cyan-400 font-bold">SE {r.se}</span>}
+                      </div>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate mt-1">
+                        {r.nombre_paciente || 'Sin nombre'}
+                      </h3>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => { setEditRecord({ ...r }); setIsEditModalOpen(true); }}
+                        className="btn-crud-edit p-1.5 rounded-lg inline-flex items-center justify-center cursor-pointer"
+                        aria-label="Editar registro"
+                      >
+                        <Pencil size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if ((await showConfirm(`¿Eliminar registro #${r.id}?`))) {
+                            try {
+                              await fetch(`/api/registrosat1?id=${r.id}`, { method: 'DELETE' });
+                              setRegistros((prev) => prev.filter((item) => item.id !== r.id));
+                              invalidateClientCache();
+                              showToast('Registro eliminado', 'success');
+                            } catch (err) {
+                              console.error('Error al eliminar:', err);
+                              showToast('Error al eliminar el registro', 'error');
+                            }
+                          }
+                        }}
+                        className="btn-crud-delete p-1.5 rounded-lg inline-flex items-center justify-center cursor-pointer"
+                        aria-label="Eliminar registro"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                    <div className="truncate"><span className="text-slate-400">DNI:</span> <span className="font-mono font-semibold">{r.identidad || '-'}</span></div>
+                    <div className="truncate"><span className="text-slate-400">Sexo/Edad:</span> <strong>{r.sexo || '-'}</strong> • {r.edad ?? '-'} {r.tipo || ''}</div>
+                    <div className="truncate col-span-2"><span className="text-slate-400">Médico:</span> <strong>{r.medico || '-'}</strong></div>
+                    <div className="truncate col-span-2"><span className="text-slate-400">Colonia:</span> {r.colonia || '-'}</div>
+                  </div>
+
+                  {(r.cod_1 || r.diagnostico_1) && (
+                    <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+                      <div className="min-w-0 flex items-center gap-1.5">
+                        {r.cod_1 && (
+                          <span className="px-1.5 py-0.5 rounded bg-blue-500/12 text-blue-700 dark:text-blue-300 font-mono font-bold shrink-0">
+                            {r.cod_1}
+                          </span>
+                        )}
+                        <span className="truncate text-slate-800 dark:text-slate-200 font-medium">
+                          {r.diagnostico_1 || '-'}
+                        </span>
+                      </div>
+                      {extraDxCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold shrink-0">
+                          +{extraDxCount} Dx
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div
+          ref={tableScrollRef}
+          onScroll={handleTableScroll}
+          className={`${mobileViewMode === 'cards' ? 'hidden md:block' : 'block'} overflow-x-auto overflow-y-auto flex-1 custom-scrollbar`}
+        >
+          <table className={`w-full text-left border-collapse font-sans table-crosshair table-custom-font bg-white dark:bg-slate-900 ${tableDensity === 'expanded' ? 'text-[13px]' : 'text-xs'}`}>
             <thead className="bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300 font-bold uppercase text-[9px] tracking-wider sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 select-none">
               <tr>
                 {multiSelectActive && (
@@ -869,13 +1168,25 @@ export default function RegistrosAT1Page() {
                     <ExcelColumnFilter columnKey="numero" columnTitle="N°" records={registros} activeValues={columnFilters['numero']} onApplyFilter={handleApplyColumnFilter} onSort={handleSort} fetchDistinctValues={fetchColumnFilterValues} />
                   </div>
                 </th>
+                <th data-col-label="FECHA" style={{ left: `${checkboxOffsetPx + 98}px` }} className="sticky-frozen-left py-2 px-2.5 w-[96px] min-w-[96px] max-w-[96px] whitespace-nowrap">
+                  <div className="flex items-center justify-between gap-1">
+                    <span>FECHA</span>
+                    <ExcelColumnFilter columnKey="fecha" columnTitle="Fecha" records={registros} activeValues={columnFilters['fecha']} onApplyFilter={handleApplyColumnFilter} onSort={handleSort} fetchDistinctValues={fetchColumnFilterValues} />
+                  </div>
+                </th>
+                <th data-col-label="PACIENTE" style={{ left: `${checkboxOffsetPx + 194}px` }} className="sticky-frozen-left sticky-frozen-divider py-2 px-3 w-[200px] min-w-[200px] max-w-[200px] whitespace-nowrap">
+                  <div className="flex items-center justify-between gap-1">
+                    <span>PACIENTE</span>
+                    <ExcelColumnFilter columnKey="nombre_paciente" columnTitle="Paciente" records={registros} activeValues={columnFilters['nombre_paciente']} onApplyFilter={handleApplyColumnFilter} onSort={handleSort} fetchDistinctValues={fetchColumnFilterValues} />
+                  </div>
+                </th>
                 <th className="hidden py-2 px-2.5 whitespace-nowrap">
                   <div className="flex items-center justify-between gap-1">
                     <span>CM</span>
                     <ExcelColumnFilter columnKey="cm" columnTitle="CM" records={registros} activeValues={columnFilters['cm']} onApplyFilter={handleApplyColumnFilter} onSort={handleSort} fetchDistinctValues={fetchColumnFilterValues} />
                   </div>
                 </th>
-                <th data-col-label="MÉDICO" style={{ left: `${checkboxOffsetPx + 98}px` }} className="sticky-frozen-left sticky-frozen-divider py-2 px-3 w-[190px] min-w-[190px] max-w-[190px] whitespace-nowrap">
+                <th className="py-2 px-3 whitespace-nowrap">
                   <div className="flex items-center justify-between gap-1">
                     <span>MÉDICO</span>
                     <ExcelColumnFilter columnKey="medico" columnTitle="Médico" records={registros} activeValues={columnFilters['medico']} onApplyFilter={handleApplyColumnFilter} onSort={handleSort} fetchDistinctValues={fetchColumnFilterValues} />
@@ -885,12 +1196,6 @@ export default function RegistrosAT1Page() {
                   <div className="flex items-center justify-between gap-1">
                     <span>PROF</span>
                     <ExcelColumnFilter columnKey="prof" columnTitle="Profesión" records={registros} activeValues={columnFilters['prof']} onApplyFilter={handleApplyColumnFilter} onSort={handleSort} fetchDistinctValues={fetchColumnFilterValues} />
-                  </div>
-                </th>
-                <th className="py-2 px-2.5 whitespace-nowrap">
-                  <div className="flex items-center justify-between gap-1">
-                    <span>FECHA</span>
-                    <ExcelColumnFilter columnKey="fecha" columnTitle="Fecha" records={registros} activeValues={columnFilters['fecha']} onApplyFilter={handleApplyColumnFilter} onSort={handleSort} fetchDistinctValues={fetchColumnFilterValues} />
                   </div>
                 </th>
                 <th className="py-2 px-2 text-center whitespace-nowrap">
@@ -903,12 +1208,6 @@ export default function RegistrosAT1Page() {
                   <div className="flex items-center justify-between gap-1">
                     <span>EXP</span>
                     <ExcelColumnFilter columnKey="exp" columnTitle="Expediente" records={registros} activeValues={columnFilters['exp']} onApplyFilter={handleApplyColumnFilter} onSort={handleSort} fetchDistinctValues={fetchColumnFilterValues} />
-                  </div>
-                </th>
-                <th className="py-2 px-3 whitespace-nowrap">
-                  <div className="flex items-center justify-between gap-1">
-                    <span>PACIENTE</span>
-                    <ExcelColumnFilter columnKey="nombre_paciente" columnTitle="Paciente" records={registros} activeValues={columnFilters['nombre_paciente']} onApplyFilter={handleApplyColumnFilter} onSort={handleSort} fetchDistinctValues={fetchColumnFilterValues} />
                   </div>
                 </th>
                 <th className="py-2 px-3 whitespace-nowrap">
@@ -1169,7 +1468,7 @@ export default function RegistrosAT1Page() {
                   return (
                     <tr key={r.id || idx} className="hover:bg-blue-50/40 dark:hover:bg-slate-800/40 transition-colors bg-white dark:bg-slate-900">
                       {multiSelectActive && (
-                        <td style={{ left: '0px' }} className="sticky-frozen-left py-1.5 px-2 text-center whitespace-nowrap w-[36px] min-w-[36px] max-w-[36px]">
+                        <td style={{ left: '0px' }} className={`sticky-frozen-left ${cellPadY} px-2 text-center whitespace-nowrap w-[36px] min-w-[36px] max-w-[36px]`}>
                           <button onClick={() => handleToggleSelect(r.id)} className="text-slate-400 hover:text-blue-500 cursor-pointer">
                             {selectedIds.includes(r.id) ? (
                               <CheckSquare size={14} className="text-blue-500" />
@@ -1179,40 +1478,44 @@ export default function RegistrosAT1Page() {
                           </button>
                         </td>
                       )}
-                      <td style={{ left: `${checkboxOffsetPx}px` }} className="sticky-frozen-left py-1.5 px-2 text-center text-[10px] text-slate-500 dark:text-slate-400 font-mono whitespace-nowrap w-[42px] min-w-[42px] max-w-[42px]">{idx + 1}</td>
-                      
-                      {/* Celdas legibles y navegables con direccionales, con alto contraste en modo oscuro */}
-                      <td {...getCellProps(0)} style={{ left: `${checkboxOffsetPx + 42}px` }} className={`sticky-frozen-left py-1.5 px-2.5 text-slate-800 dark:text-white font-mono font-bold text-[11px] whitespace-nowrap w-[56px] min-w-[56px] max-w-[56px] ${getCellProps(0).className}`}>
+                      <td style={{ left: `${checkboxOffsetPx}px` }} className={`sticky-frozen-left ${cellPadY} px-2 text-center text-[10px] text-slate-500 dark:text-slate-400 font-mono whitespace-nowrap w-[42px] min-w-[42px] max-w-[42px]`}>{(currentPage - 1) * PAGE_SIZE + idx + 1}</td>
+
+                      {/* Columnas clave fijadas horizontalmente: N°, Fecha y Paciente */}
+                      <td {...getCellProps(0)} style={{ left: `${checkboxOffsetPx + 42}px` }} className={`sticky-frozen-left ${cellPadY} px-2.5 text-slate-800 dark:text-white font-mono font-bold text-[11px] whitespace-nowrap w-[56px] min-w-[56px] max-w-[56px] ${getCellProps(0).className}`}>
                         {r.numero}
                       </td>
-                      <td {...getCellProps(1)} className={`hidden py-1.5 px-2.5 text-slate-600 dark:text-slate-200 font-mono text-[10px] whitespace-nowrap ${getCellProps(1).className}`}>
-                        {r.cm}
-                      </td>
-                      <td {...getCellProps(2)} style={{ left: `${checkboxOffsetPx + 98}px` }} data-full-text={r.medico || ''} title={r.medico || ''} className={`sticky-frozen-left sticky-frozen-divider py-1.5 px-3 font-bold text-slate-900 dark:text-white whitespace-nowrap truncate w-[190px] min-w-[190px] max-w-[190px] ${getCellProps(2).className}`}>
-                        {r.medico}
-                      </td>
-                      <td {...getCellProps(3)} className={`py-1.5 px-2.5 text-[10px] text-slate-600 dark:text-slate-200 whitespace-nowrap ${getCellProps(3).className}`}>
-                        {r.prof}
-                      </td>
-
-                      {/* Fecha: Doble click para Date Picker */}
                       <td
-                        {...getCellProps(4)}
+                        {...getCellProps(1)}
+                        style={{ left: `${checkboxOffsetPx + 98}px` }}
                         onDoubleClick={(e) => handleCellDoubleClick(e, r, 'fecha')}
-                        className={`py-1.5 px-2.5 font-mono text-slate-900 dark:text-white font-bold text-[11px] whitespace-nowrap hover:text-blue-600 dark:hover:text-blue-400 ${getCellProps(4).className}`}
+                        className={`sticky-frozen-left ${cellPadY} px-2.5 font-mono text-slate-900 dark:text-white font-bold text-[11px] whitespace-nowrap w-[96px] min-w-[96px] max-w-[96px] hover:text-blue-600 dark:hover:text-blue-400 ${getCellProps(1).className}`}
                         title="Doble clic para ver / seleccionar fecha en Date Picker"
                       >
                         {r.fecha}
                       </td>
-
-                      <td {...getCellProps(5)} className={`py-1.5 px-2 text-center text-cyan-600 dark:text-cyan-300 font-bold font-mono text-[10px] whitespace-nowrap ${getCellProps(5).className}`}>
+                      <td
+                        {...getCellProps(2)}
+                        style={{ left: `${checkboxOffsetPx + 194}px` }}
+                        data-full-text={r.nombre_paciente || ''}
+                        title={r.nombre_paciente || ''}
+                        className={`sticky-frozen-left sticky-frozen-divider ${cellPadY} px-3 font-bold text-slate-900 dark:text-white whitespace-nowrap truncate w-[200px] min-w-[200px] max-w-[200px] ${getCellProps(2).className}`}
+                      >
+                        {r.nombre_paciente}
+                      </td>
+                      <td {...getCellProps(3)} className={`hidden ${cellPadY} px-2.5 text-slate-600 dark:text-slate-200 font-mono text-[10px] whitespace-nowrap ${getCellProps(3).className}`}>
+                        {r.cm}
+                      </td>
+                      <td {...getCellProps(4)} data-full-text={r.medico || ''} title={r.medico || ''} className={`${cellPadY} px-3 font-semibold text-slate-900 dark:text-white whitespace-nowrap truncate max-w-[190px] ${getCellProps(4).className}`}>
+                        {r.medico}
+                      </td>
+                      <td {...getCellProps(5)} className={`${cellPadY} px-2.5 text-[10px] text-slate-600 dark:text-slate-200 whitespace-nowrap ${getCellProps(5).className}`}>
+                        {r.prof}
+                      </td>
+                      <td {...getCellProps(6)} className={`${cellPadY} px-2 text-center text-cyan-600 dark:text-cyan-300 font-bold font-mono text-[10px] whitespace-nowrap ${getCellProps(6).className}`}>
                         {r.se}
                       </td>
-                      <td {...getCellProps(6)} className={`py-1.5 px-2.5 font-mono text-blue-600 dark:text-sky-300 font-semibold whitespace-nowrap ${getCellProps(6).className}`}>
+                      <td {...getCellProps(7)} className={`${cellPadY} px-2.5 font-mono text-blue-600 dark:text-sky-300 font-semibold whitespace-nowrap ${getCellProps(7).className}`}>
                         {r.exp}
-                      </td>
-                      <td {...getCellProps(7)} data-full-text={r.nombre_paciente || ''} title={r.nombre_paciente || ''} className={`py-1.5 px-3 font-bold text-slate-900 dark:text-white whitespace-nowrap truncate max-w-[200px] ${getCellProps(7).className}`}>
-                        {r.nombre_paciente}
                       </td>
                       <td {...getCellProps(8)} className={`py-1.5 px-3 font-mono text-emerald-600 dark:text-emerald-300 font-bold text-[11px] whitespace-nowrap ${getCellProps(8).className}`}>
                         {r.identidad}
@@ -1366,9 +1669,12 @@ export default function RegistrosAT1Page() {
                               if ((await showConfirm(`¿Eliminar registro #${r.id}?`))) {
                                 try {
                                   await fetch(`/api/registrosat1?id=${r.id}`, { method: 'DELETE' });
-                                  setRegistros(registros.filter((item) => item.id !== r.id));
+                                  setRegistros((prev) => prev.filter((item) => item.id !== r.id));
+                                  invalidateClientCache();
+                                  showToast('Registro eliminado correctamente', 'success');
                                 } catch (err) {
                                   console.error('Error al eliminar:', err);
+                                  showToast('Error al eliminar el registro', 'error');
                                 }
                               }
                             }}
@@ -1387,56 +1693,115 @@ export default function RegistrosAT1Page() {
           </table>
         </div>
 
-        {/* Footer con conteo tipo Excel y total dinámico del período */}
+        {/* Footer con conteo y paginación clara con salto directo de página */}
         <div className="px-4 py-2 bg-slate-100 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400 flex-shrink-0">
           <div className="flex items-center gap-3 flex-wrap">
             <span>
-              Se encontraron{' '}
-              <strong className="text-slate-900 dark:text-white font-bold">
-                {totalCount.toLocaleString()}
+              Mostrando{' '}
+              <strong className="text-slate-900 dark:text-white font-bold tabular-nums">
+                {filteredRegistros.length.toLocaleString()}
               </strong>{' '}
               de{' '}
-              <strong className="text-slate-900 dark:text-white font-bold">
-                {effectivePeriodTotal.toLocaleString()}
+              <strong className="text-slate-900 dark:text-white font-bold tabular-nums">
+                {totalCount.toLocaleString()}
               </strong>{' '}
               registros
-              {filteredRegistros.length < totalCount && (
-                <span className="ml-1.5 text-slate-500 dark:text-slate-400">
-                  (En vista: {filteredRegistros.length.toLocaleString()})
-                </span>
-              )}
             </span>
             {selectedIds.length > 0 && (
-              <span className="text-blue-600 dark:text-blue-400 font-semibold">• {selectedIds.length} filas seleccionadas</span>
+              <span className="text-blue-600 dark:text-blue-400 font-semibold">• {selectedIds.length} seleccionados</span>
             )}
-            {Object.keys(columnFilters).length > 0 && (
-              <span className="px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-[10px] font-bold">
-                {Object.keys(columnFilters).length} filtro(s) de columna
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold border border-slate-300/70 dark:border-slate-700">
+            <span className="hidden lg:inline-flex px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold border border-slate-300/70 dark:border-slate-700">
               {periodSummaryLabel}:{' '}
-              <strong className="text-slate-900 dark:text-white font-bold">
+              <strong className="ml-1 text-slate-900 dark:text-white font-bold tabular-nums">
                 {effectivePeriodTotal.toLocaleString()}
               </strong>
             </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
             {loadingMore && (
-              <span className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400 font-semibold">
-                <Loader2 size={12} className="animate-spin" /> Cargando siguientes 200...
+              <span className="flex items-center gap-1 text-blue-600 dark:text-blue-400 font-semibold mr-1">
+                <Loader2 size={12} className="animate-spin" /> Cargando...
               </span>
             )}
-            {!loading && registros.length < totalCount && (
+            <button
+              type="button"
+              onClick={() => handleGoToPage(1)}
+              disabled={loading || currentPage <= 1}
+              aria-label="Primera página"
+              title="Primera página"
+              className="h-7 w-7 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronsLeft size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleGoToPage(currentPage - 1)}
+              disabled={loading || currentPage <= 1}
+              aria-label="Página anterior"
+              title="Página anterior"
+              className="h-7 px-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1 font-semibold disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronLeft size={13} />
+              <span className="hidden sm:inline">Anterior</span>
+            </button>
+
+            <span className="px-2 font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+              Pág. <strong className="text-slate-900 dark:text-white">{currentPage}</strong> de{' '}
+              <strong className="text-slate-900 dark:text-white">{totalPages}</strong>
+            </span>
+
+            <button
+              type="button"
+              onClick={() => handleGoToPage(currentPage + 1)}
+              disabled={loading || currentPage >= totalPages}
+              aria-label="Página siguiente"
+              title="Página siguiente"
+              className="h-7 px-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1 font-semibold disabled:opacity-40 cursor-pointer"
+            >
+              <span className="hidden sm:inline">Siguiente</span>
+              <ChevronRight size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleGoToPage(totalPages)}
+              disabled={loading || currentPage >= totalPages}
+              aria-label="Última página"
+              title="Última página"
+              className="h-7 w-7 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronsRight size={13} />
+            </button>
+
+            {/* Salto directo de página */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const parsed = parseInt(pageJumpInput, 10);
+                if (!Number.isNaN(parsed)) handleGoToPage(parsed);
+              }}
+              className="flex items-center gap-1 ml-1 pl-2 border-l border-slate-300 dark:border-slate-700"
+            >
+              <label htmlFor="tables-page-jump" className="text-[11px] font-medium hidden sm:inline">
+                Ir a:
+              </label>
+              <input
+                id="tables-page-jump"
+                type="number"
+                min={1}
+                max={totalPages}
+                value={pageJumpInput}
+                onChange={(e) => setPageJumpInput(e.target.value)}
+                className="w-14 h-7 px-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-center font-mono text-[11px] focus:outline-none focus:border-blue-500"
+              />
               <button
-                type="button"
-                onClick={handleLoadMore}
-                disabled={loadingMore}
-                className="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                type="submit"
+                disabled={loading}
+                className="h-7 px-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[11px] cursor-pointer disabled:opacity-50"
               >
-                Cargar 200 más ({Math.min(200, totalCount - registros.length)} restantes de {(totalCount - registros.length).toLocaleString()})
+                Ir
               </button>
-            )}
+            </form>
           </div>
         </div>
 
@@ -1457,7 +1822,11 @@ export default function RegistrosAT1Page() {
         isOpen={isEditModalOpen}
         record={editRecord}
         onClose={() => setIsEditModalOpen(false)}
-        onSaveSuccess={() => fetchRegistros(1, false)}
+        onSaveSuccess={() => {
+          invalidateClientCache();
+          showToast('Registro actualizado correctamente', 'success');
+          fetchRegistros(currentPage, false);
+        }}
       />
 
       {/* Panel Lateral Derecho de Filtros Múltiples */}

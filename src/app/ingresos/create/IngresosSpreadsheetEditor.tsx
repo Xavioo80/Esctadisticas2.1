@@ -1,5 +1,6 @@
 'use client';
-import { showAlert, showConfirm } from '@/lib/swal';
+import { showAlert, showConfirm, showToast } from '@/lib/swal';
+import { invalidateClientCache } from '@/lib/client-cache';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
@@ -1385,10 +1386,11 @@ export default function IngresosSpreadsheetEditor({
 
         setIsSaved(true);
         setIsModalObsOpen(false);
+        invalidateClientCache();
         const parts: string[] = [];
         if (updatedCount > 0) parts.push(`${updatedCount} actualizados`);
         if (insertedCount > 0) parts.push(`${insertedCount} nuevos agregados`);
-        showAlert(`¡Cambios guardados exitosamente! (${parts.join(', ')})`);
+        showToast(`Cambios guardados (${parts.join(', ')})`, 'success');
         // Solo recargar si se insertaron filas nuevas (para obtener sus IDs); nunca limpiar la vista actual
         if (insertedCount > 0) {
           await loadEditRows();
@@ -1432,7 +1434,8 @@ export default function IngresosSpreadsheetEditor({
           }
           setIsSaved(true);
           setIsModalObsOpen(false);
-          showAlert(`¡Guardado exitoso! Se registraron ${json.count || filasValidas.length} atenciones en el sistema.`);
+          invalidateClientCache();
+          showToast(`Se registraron ${json.count || filasValidas.length} atenciones correctamente`, 'success');
         } else {
           showAlert('Error al guardar: ' + (json.message || 'Verifique los datos'));
         }

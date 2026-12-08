@@ -100,14 +100,28 @@ export function Navbar() {
   const [informesMenuOpen, setInformesMenuOpen] = useState(false);
   const [iconSearchOpen, setIconSearchOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [activeCmdIndex, setActiveCmdIndex] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
+  const [prevPathname, setPrevPathname] = useState(pathname);
   const [currentUser, setCurrentUser] = useState<SessionUser>({
     name: 'Usuario',
     email: '',
     role: '',
   });
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const paletteInputRef = useRef<HTMLInputElement | null>(null);
   const searchContainerRef = useRef<HTMLDivElement | null>(null);
+
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
+    setInformesMenuOpen(false);
+    setAlertsOpen(false);
+    setUserMenuOpen(false);
+    setSearchFocused(false);
+    setCommandPaletteOpen(false);
+    setIconSearchOpen(false);
+  }
 
   useEffect(() => {
     let active = true;
@@ -147,13 +161,6 @@ export function Navbar() {
   };
 
   useEffect(() => {
-    setInformesMenuOpen(false);
-    setAlertsOpen(false);
-    setUserMenuOpen(false);
-    setSearchFocused(false);
-  }, [pathname]);
-
-  useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
         setSearchFocused(false);
@@ -170,36 +177,92 @@ export function Navbar() {
         setAlertsOpen(false);
         setUserMenuOpen(false);
         setSearchFocused(false);
+        setCommandPaletteOpen(false);
+        setIconSearchOpen(false);
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        if (config.searchMode === 'icon') {
-          setIconSearchOpen(true);
+        setActiveCmdIndex(0);
+        if (config.showHeaderSearch === false) {
+          setCommandPaletteOpen((prev) => {
+            const next = !prev;
+            if (next) {
+              requestAnimationFrame(() => {
+                paletteInputRef.current?.focus();
+                paletteInputRef.current?.select();
+              });
+            }
+            return next;
+          });
+        } else {
+          if (config.searchMode === 'icon') {
+            setIconSearchOpen(true);
+          }
+          setSearchFocused(true);
+          requestAnimationFrame(() => {
+            searchInputRef.current?.focus();
+            searchInputRef.current?.select();
+          });
         }
-        setSearchFocused(true);
-        requestAnimationFrame(() => {
-          searchInputRef.current?.focus();
-          searchInputRef.current?.select();
-        });
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [config.searchMode]);
+  }, [config.searchMode, config.showHeaderSearch]);
 
   const handleSearchSubmit = () => {
     const trimmed = searchQuery.trim();
     if (!trimmed) return;
     setSearchFocused(false);
     setIconSearchOpen(false);
+    setCommandPaletteOpen(false);
     router.push(`/tables?search=${encodeURIComponent(trimmed)}`);
   };
 
   const handleQuickRoute = (path: string) => {
     setSearchFocused(false);
     setIconSearchOpen(false);
+    setCommandPaletteOpen(false);
     setSearchQuery('');
+    setActiveCmdIndex(0);
     router.push(path);
+  };
+
+  const hasSearchOption = searchQuery.trim().length > 0;
+  const totalNavItems = (hasSearchOption ? 1 : 0) + filteredCommands.length;
+  const safeActiveIndex = totalNavItems > 0 ? Math.min(activeCmdIndex, totalNavItems - 1) : 0;
+
+  const handleCommandKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (totalNavItems > 0) {
+        setActiveCmdIndex((prev) => (prev + 1) % totalNavItems);
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (totalNavItems > 0) {
+        setActiveCmdIndex((prev) => (prev - 1 + totalNavItems) % totalNavItems);
+      }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (hasSearchOption && safeActiveIndex === 0) {
+        handleSearchSubmit();
+      } else {
+        const cmdIdx = hasSearchOption ? safeActiveIndex - 1 : safeActiveIndex;
+        const target = filteredCommands[cmdIdx];
+        if (target) {
+          handleQuickRoute(target.path);
+        } else if (hasSearchOption) {
+          handleSearchSubmit();
+        }
+      }
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setIconSearchOpen(false);
+      setSearchFocused(false);
+      setCommandPaletteOpen(false);
+      searchInputRef.current?.blur();
+    }
   };
 
   return (
@@ -279,23 +342,22 @@ export function Navbar() {
                   ref={searchInputRef}
                   type="text"
                   value={searchQuery}
-                  onFocus={() => setSearchFocused(true)}
+                  onFocus={() => {
+                    setSearchFocused(true);
+                    setActiveCmdIndex(0);
+                  }}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
                     setSearchFocused(true);
+                    setActiveCmdIndex(0);
                   }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleSearchSubmit();
-                    } else if (e.key === 'Escape') {
-                      setIconSearchOpen(false);
-                      setSearchFocused(false);
-                      searchInputRef.current?.blur();
-                    }
-                  }}
+                  onKeyDown={handleCommandKeyDown}
                   placeholder="Ir a vista o buscar AT1..."
                   aria-label="Buscar paciente, CIE-10, médico o módulo"
+                  aria-expanded={searchFocused}
+                  aria-controls="navbar-quick-command-list"
+                  role="combobox"
+                  aria-autocomplete="list"
                   style={{
                     backgroundColor: 'var(--input-bg)',
                     color: 'var(--input-text)',
@@ -329,12 +391,23 @@ export function Navbar() {
               </div>
 
               {searchFocused && (
-                <div className="absolute left-0 right-0 sm:w-80 mt-2 rounded-xl bg-white dark:bg-[#111c34] border border-slate-200 dark:border-slate-700/80 shadow-2xl z-50 p-1.5">
-                  {searchQuery.trim() && (
+                <div
+                  id="navbar-quick-command-list"
+                  role="listbox"
+                  className="absolute left-0 right-0 sm:w-80 mt-2 rounded-xl bg-white dark:bg-[#111c34] border border-slate-200 dark:border-slate-700/80 shadow-2xl z-50 p-1.5"
+                >
+                  {hasSearchOption && (
                     <button
                       type="button"
+                      role="option"
+                      aria-selected={safeActiveIndex === 0}
+                      onMouseEnter={() => setActiveCmdIndex(0)}
                       onClick={handleSearchSubmit}
-                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-blue-600/10 hover:bg-blue-600/15 text-blue-700 dark:text-blue-300 text-xs font-semibold transition-colors cursor-pointer mb-1"
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer mb-1 ${
+                        safeActiveIndex === 0
+                          ? 'bg-blue-600 text-white shadow-xs'
+                          : 'bg-blue-600/10 hover:bg-blue-600/15 text-blue-700 dark:text-blue-300'
+                      }`}
                     >
                       <span className="truncate">
                         Buscar &ldquo;{searchQuery.trim()}&rdquo; en Registros AT1
@@ -342,34 +415,169 @@ export function Navbar() {
                       <ArrowRight size={13} className="shrink-0" />
                     </button>
                   )}
-                  <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Navegación Rápida
+                  <div className="px-2.5 py-1 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <span>Navegación Rápida</span>
+                    <span className="font-normal normal-case text-[10px]">↑↓ • Enter</span>
                   </div>
                   <div className="space-y-0.5 max-h-64 overflow-y-auto">
-                    {filteredCommands.map((cmd) => {
+                    {filteredCommands.map((cmd, idx) => {
                       const CmdIcon = cmd.icon;
+                      const itemIndex = hasSearchOption ? idx + 1 : idx;
+                      const isActive = safeActiveIndex === itemIndex;
                       return (
                         <button
                           key={cmd.path}
                           type="button"
+                          role="option"
+                          aria-selected={isActive}
+                          onMouseEnter={() => setActiveCmdIndex(itemIndex)}
                           onClick={() => handleQuickRoute(cmd.path)}
-                          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors cursor-pointer"
+                          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-blue-600/12 dark:bg-blue-500/20 ring-1 ring-blue-500/30'
+                              : 'hover:bg-slate-100 dark:hover:bg-slate-800/80'
+                          }`}
                         >
-                          <CmdIcon size={14} className="text-slate-500 dark:text-slate-400 shrink-0" />
+                          <CmdIcon
+                            size={14}
+                            className={
+                              isActive
+                                ? 'text-blue-600 dark:text-blue-400 shrink-0'
+                                : 'text-slate-500 dark:text-slate-400 shrink-0'
+                            }
+                          />
                           <div className="min-w-0 flex-1">
-                            <div className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+                            <div
+                              className={`text-xs font-semibold truncate ${
+                                isActive
+                                  ? 'text-blue-700 dark:text-blue-200'
+                                  : 'text-slate-800 dark:text-slate-100'
+                              }`}
+                            >
                               {cmd.label}
                             </div>
                             <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                               {cmd.hint}
                             </div>
                           </div>
+                          {isActive && <ArrowRight size={12} className="text-blue-500 shrink-0" />}
                         </button>
                       );
                     })}
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* Paleta de comandos flotante (Ctrl + K) cuando el buscador del header está oculto */}
+        {commandPaletteOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-slate-950/45 backdrop-blur-[2px]"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setCommandPaletteOpen(false);
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Menú rápido de navegación"
+              className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#111c34] border border-slate-200 dark:border-slate-700/80 shadow-2xl overflow-hidden"
+            >
+              <div className="relative flex items-center border-b border-slate-200 dark:border-slate-800 px-3.5 py-2.5">
+                <Search size={16} className="text-slate-400 shrink-0 mr-2.5" />
+                <input
+                  ref={paletteInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setActiveCmdIndex(0);
+                  }}
+                  onKeyDown={handleCommandKeyDown}
+                  placeholder="Ir a módulo o buscar en Registros AT1..."
+                  aria-label="Buscar módulo o paciente"
+                  className="w-full bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setCommandPaletteOpen(false)}
+                  aria-label="Cerrar menú rápido"
+                  className="ml-2 p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <div role="listbox" className="p-2 max-h-80 overflow-y-auto space-y-0.5">
+                {hasSearchOption && (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={safeActiveIndex === 0}
+                    onMouseEnter={() => setActiveCmdIndex(0)}
+                    onClick={handleSearchSubmit}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer mb-1 ${
+                      safeActiveIndex === 0
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'bg-blue-600/10 hover:bg-blue-600/15 text-blue-700 dark:text-blue-300'
+                    }`}
+                  >
+                    <span className="truncate">
+                      Buscar &ldquo;{searchQuery.trim()}&rdquo; en Registros AT1
+                    </span>
+                    <ArrowRight size={14} className="shrink-0" />
+                  </button>
+                )}
+                {filteredCommands.map((cmd, idx) => {
+                  const CmdIcon = cmd.icon;
+                  const itemIndex = hasSearchOption ? idx + 1 : idx;
+                  const isActive = safeActiveIndex === itemIndex;
+                  return (
+                    <button
+                      key={cmd.path}
+                      type="button"
+                      role="option"
+                      aria-selected={isActive}
+                      onMouseEnter={() => setActiveCmdIndex(itemIndex)}
+                      onClick={() => handleQuickRoute(cmd.path)}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-blue-600/12 dark:bg-blue-500/20 ring-1 ring-blue-500/30'
+                          : 'hover:bg-slate-100 dark:hover:bg-slate-800/80'
+                      }`}
+                    >
+                      <CmdIcon
+                        size={15}
+                        className={
+                          isActive
+                            ? 'text-blue-600 dark:text-blue-400 shrink-0'
+                            : 'text-slate-500 dark:text-slate-400 shrink-0'
+                        }
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div
+                          className={`text-xs font-semibold truncate ${
+                            isActive
+                              ? 'text-blue-700 dark:text-blue-200'
+                              : 'text-slate-800 dark:text-slate-100'
+                          }`}
+                        >
+                          {cmd.label}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {cmd.hint}
+                        </div>
+                      </div>
+                      {isActive && <ArrowRight size={13} className="text-blue-500 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="px-3.5 py-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-slate-900/60">
+                <span>↑ ↓ para navegar • Enter para abrir</span>
+                <span>Esc para cerrar</span>
+              </div>
             </div>
           </div>
         )}

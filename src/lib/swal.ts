@@ -68,3 +68,29 @@ export async function showConfirm(
   });
   return Boolean(res.isConfirmed);
 }
+
+export function showToast(
+  message: string,
+  icon?: 'info' | 'success' | 'warning' | 'error',
+  durationMs: number = 3200
+) {
+  const text = String(message ?? '');
+  const resolvedIcon = icon || inferIcon(text);
+  const Toast = Swal.mixin({
+    toast: true,
+    position: 'top-end',
+    showConfirmButton: false,
+    timer: durationMs,
+    timerProgressBar: true,
+    didOpen: (toast) => {
+      toast.onmouseenter = Swal.stopTimer;
+      toast.onmouseleave = Swal.resumeTimer;
+    },
+    ...getThemeColors(),
+  });
+
+  return Toast.fire({
+    icon: resolvedIcon,
+    title: text,
+  });
+}

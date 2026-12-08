@@ -714,7 +714,7 @@ export const DEFAULT_UI_CONFIG: GlobalUIConfig = {
   headerCustomBg: '',
   footerTheme: 'default',
   footerCustomBg: '',
-  showHeaderSearch: true,
+  showHeaderSearch: false,
   searchMode: 'expanded',
   showHeaderNotifications: true,
 };

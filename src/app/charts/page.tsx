@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { InteractiveCharts } from '@/components/InteractiveCharts';
+import { fetchJsonCached } from '@/lib/client-cache';
 import { BarChart3, ArrowRight } from 'lucide-react';
 
 interface RangoItem {
@@ -33,8 +34,12 @@ export default function ChartsPage() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/sala-situacional', { cache: 'no-store' })
-      .then((r) => r.json())
+    fetchJsonCached<{
+      success?: boolean;
+      porRangoYSexo?: RangoItem[];
+      porColonia?: ColoniaItem[];
+      summary?: typeof summary;
+    }>('/api/sala-situacional', { ttlMs: 60_000 })
       .then((data) => {
         if (!active || !data?.success) return;
         if (Array.isArray(data.porRangoYSexo)) setRangos(data.porRangoYSexo);
