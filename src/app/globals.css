@@ -197,8 +197,8 @@ body {
   padding: 0;
   background-color: var(--bg-body);
   color: var(--text-primary);
-  font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
-  font-size: 16px;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 15px;
   font-weight: 400;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -210,10 +210,16 @@ body {
 
 /* Solo para títulos negrita/seminegrita y nitidez HD */
 h1, h2, h3, h4, h5, h6 {
+  font-family: "Outfit", "Plus Jakarta Sans", sans-serif;
   font-weight: 700;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
   text-rendering: geometricPrecision;
   -webkit-font-smoothing: antialiased;
+}
+
+.font-mono,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Diseños cuadrados con esquinas redondas */
@@ -263,7 +269,7 @@ h1, h2, h3, h4, h5, h6 {
    GLOBAL RULES: NON-TRANSPARENT TABLE HEADERS & CROSSHAIR HIGHLIGHTER
    ========================================================================== */
 body {
-  font-family: var(--font-family-global, Arial, "Helvetica Neue", Helvetica, sans-serif);
+  font-family: var(--font-family-global, "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   font-size: var(--font-base-size, 15px);
 }
 

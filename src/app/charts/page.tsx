@@ -1,102 +1,166 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { InteractiveCharts } from '@/components/InteractiveCharts';
-import { BarChart3, TrendingUp, PieChart, Activity } from 'lucide-react';
+import { BarChart3, ArrowRight } from 'lucide-react';
+
+interface RangoItem {
+  rango: string;
+  total: number;
+  mujeres: number;
+  hombres: number;
+  porcentaje: number;
+}
+
+interface ColoniaItem {
+  colonia: string;
+  total: number;
+  porcentaje: number;
+}
 
 export default function ChartsPage() {
+  const [rangos, setRangos] = useState<RangoItem[]>([]);
+  const [colonias, setColonias] = useState<ColoniaItem[]>([]);
+  const [summary, setSummary] = useState({
+    totalAtenciones: 0,
+    mujeres: 0,
+    hombres: 0,
+    coloniasUnicas: 0,
+    patologiasUnicas: 0,
+  });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/sala-situacional', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((data) => {
+        if (!active || !data?.success) return;
+        if (Array.isArray(data.porRangoYSexo)) setRangos(data.porRangoYSexo);
+        if (Array.isArray(data.porColonia)) setColonias(data.porColonia.slice(0, 5));
+        if (data.summary) setSummary(data.summary);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const pctMujeres = summary.totalAtenciones > 0 ? ((summary.mujeres / summary.totalAtenciones) * 100).toFixed(1) : '0.0';
+  const pctHombres = summary.totalAtenciones > 0 ? ((summary.hombres / summary.totalAtenciones) * 100).toFixed(1) : '0.0';
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="h-full overflow-y-auto custom-scrollbar p-2.5 sm:p-4 space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1
-            className="text-2xl font-extrabold tracking-tight flex items-center gap-2.5"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            <BarChart3 className="text-blue-500" />
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
+            <BarChart3 className="text-blue-600 dark:text-blue-400" size={22} />
             Análisis Gráfico & Métricas Dinámicas
           </h1>
-          <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-            Visualización estadística en tiempo real con soporte responsivo y Modo Oscuro nativo
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Distribución epidemiológica, grupos de edad y procedencia territorial
           </p>
         </div>
+
+        <Link
+          href="/sala-situacional"
+          className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto"
+        >
+          <span>Abrir Sala Situacional</span>
+          <ArrowRight size={13} />
+        </Link>
       </div>
 
       <InteractiveCharts />
 
-      {/* Additional Analytics Breakdown */}
+      {/* Desglose adicional conectado a datos reales */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div
-          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-color)' }}
-          className="p-5 rounded-2xl border shadow-sm"
-        >
-          <h3 className="font-bold text-sm mb-2" style={{ color: 'var(--text-primary)' }}>
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 rounded-xl">
+          <h3 className="font-bold text-sm text-slate-900 dark:text-white mb-3">
             Distribución por Grupo de Edad
           </h3>
-          <div className="space-y-3 pt-2 text-xs">
+          {loading ? (
+            <div className="space-y-2.5 animate-pulse">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-4 bg-slate-100 dark:bg-slate-800 rounded" />
+              ))}
+            </div>
+          ) : rangos.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400">Sin datos por rango etario.</p>
+          ) : (
+            <div className="space-y-2.5 text-xs">
+              {rangos.slice(0, 5).map((r) => (
+                <div key={r.rango} className="flex justify-between items-center gap-2">
+                  <span className="text-slate-600 dark:text-slate-300 truncate">{r.rango}</span>
+                  <span className="font-mono tabular-nums font-semibold text-blue-600 dark:text-blue-400 shrink-0">
+                    {r.total.toLocaleString('es-HN')} ({r.porcentaje}%)
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 rounded-xl">
+          <h3 className="font-bold text-sm text-slate-900 dark:text-white mb-3">
+            Resumen Demográfico & Cobertura
+          </h3>
+          <div className="space-y-2.5 text-xs">
             <div className="flex justify-between items-center">
-              <span className="text-slate-400">0 - 5 años (Primera Infancia)</span>
-              <span className="font-mono font-bold text-blue-400">22%</span>
+              <span className="text-slate-600 dark:text-slate-300">Total atenciones registradas</span>
+              <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
+                {summary.totalAtenciones.toLocaleString('es-HN')}
+              </span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-400">6 - 17 años (Escolares/Adolescentes)</span>
-              <span className="font-mono font-bold text-emerald-400">18%</span>
+              <span className="text-slate-600 dark:text-slate-300">Población femenina</span>
+              <span className="font-mono tabular-nums font-semibold text-pink-600 dark:text-pink-400">
+                {summary.mujeres.toLocaleString('es-HN')} ({pctMujeres}%)
+              </span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-400">18 - 59 años (Adultos)</span>
-              <span className="font-mono font-bold text-amber-400">38%</span>
+              <span className="text-slate-600 dark:text-slate-300">Población masculina</span>
+              <span className="font-mono tabular-nums font-semibold text-blue-600 dark:text-blue-400">
+                {summary.hombres.toLocaleString('es-HN')} ({pctHombres}%)
+              </span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-400">60+ años (Adulto Mayor)</span>
-              <span className="font-mono font-bold text-purple-400">22%</span>
+              <span className="text-slate-600 dark:text-slate-300">Colonias / Patologías únicas</span>
+              <span className="font-mono tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
+                {summary.coloniasUnicas} · {summary.patologiasUnicas}
+              </span>
             </div>
           </div>
         </div>
 
-        <div
-          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-color)' }}
-          className="p-5 rounded-2xl border shadow-sm"
-        >
-          <h3 className="font-bold text-sm mb-2" style={{ color: 'var(--text-primary)' }}>
-            Indicadores de Calidad & Tiempos
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 rounded-xl">
+          <h3 className="font-bold text-sm text-slate-900 dark:text-white mb-3">
+            Principales Colonias / Comunidades
           </h3>
-          <div className="space-y-3 pt-2 text-xs">
-            <div className="flex justify-between items-center">
-              <span className="text-slate-400">Tiempo promedio de espera</span>
-              <span className="font-mono font-bold text-slate-200">18 min</span>
+          {loading ? (
+            <div className="space-y-2.5 animate-pulse">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-4 bg-slate-100 dark:bg-slate-800 rounded" />
+              ))}
             </div>
-            <div className="flex justify-between items-center">
-              <span className="text-slate-400">Duración de consulta médica</span>
-              <span className="font-mono font-bold text-slate-200">24 min</span>
+          ) : colonias.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400">Sin datos territoriales.</p>
+          ) : (
+            <div className="space-y-2.5 text-xs">
+              {colonias.map((c) => (
+                <div key={c.colonia} className="flex justify-between items-center gap-2">
+                  <span className="text-slate-600 dark:text-slate-300 truncate">{c.colonia}</span>
+                  <span className="font-mono tabular-nums font-semibold text-amber-600 dark:text-amber-400 shrink-0">
+                    {c.total.toLocaleString('es-HN')} ({c.porcentaje}%)
+                  </span>
+                </div>
+              ))}
             </div>
-            <div className="flex justify-between items-center">
-              <span className="text-slate-400">Satisfacción del usuario</span>
-              <span className="font-mono font-bold text-emerald-400">96.4%</span>
-            </div>
-          </div>
-        </div>
-
-        <div
-          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-color)' }}
-          className="p-5 rounded-2xl border shadow-sm"
-        >
-          <h3 className="font-bold text-sm mb-2" style={{ color: 'var(--text-primary)' }}>
-            Canalizaciones & Referencias
-          </h3>
-          <div className="space-y-3 pt-2 text-xs">
-            <div className="flex justify-between items-center">
-              <span className="text-slate-400">Hospital General del Estado</span>
-              <span className="font-mono font-bold text-amber-400">65%</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-slate-400">Hospital Infantil (HIES)</span>
-              <span className="font-mono font-bold text-blue-400">25%</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-slate-400">Clínicas de Especialidad</span>
-              <span className="font-mono font-bold text-indigo-400">10%</span>
-            </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

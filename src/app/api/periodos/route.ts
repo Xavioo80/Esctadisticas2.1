@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getCachedPeriodos } from '@/lib/db';
 
+export const dynamic = 'force-dynamic';
+
 const ORDEN_MESES = [
   'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO',
   'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE',

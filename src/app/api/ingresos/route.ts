@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { queryDatabase, getCachedPeriodos, getCachedMedicos, getLocalIsoDate, getLocalSqlTimestamp } from '@/lib/db';
 import { requireSession } from '@/lib/auth';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * Calcula la semana epidemiológica según el estándar sanitario
  */

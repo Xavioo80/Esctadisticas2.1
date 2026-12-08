@@ -37,6 +37,9 @@ import {
   Building2,
   FileBadge,
   Clock,
+  ArrowRight,
+  Stethoscope,
+  BookOpen,
 } from 'lucide-react';
 
 const HEADER_INFORMES_ITEMS = [
@@ -53,6 +56,19 @@ const HEADER_INFORMES_ITEMS = [
   { name: 'SM2', path: '/informes/sm2', icon: Building2, color: 'text-orange-500' },
   { name: 'SM3-07', path: '/informes/sm3-07', icon: FileBadge, color: 'text-emerald-500' },
   { name: 'Hora Médico', path: '/informes/hora-medico', icon: Clock, color: 'text-violet-500' },
+];
+
+const QUICK_COMMAND_ROUTES = [
+  { label: 'Panel Principal', hint: 'Resumen estadístico y serie temporal', path: '/', icon: Activity },
+  { label: 'Registros AT1', hint: 'Tabla completa con filtros por columna', path: '/tables', icon: TableIcon },
+  { label: 'Ingresos Diarios', hint: 'Consolidado diario de atenciones', path: '/ingresos', icon: FilePenLine },
+  { label: 'Nuevo Registro AT1', hint: 'Capturar nueva consulta clínica', path: '/ingresos/create', icon: Plus },
+  { label: 'Sala Situacional', hint: 'Top patologías CIE-10 y demografía', path: '/sala-situacional', icon: ShieldAlert },
+  { label: 'Análisis Gráfico', hint: 'Curvas interactivas y exportación CSV', path: '/charts', icon: BarChart2 },
+  { label: 'Catálogo CIE-10', hint: 'Diagnósticos y códigos epidemiológicos', path: '/diagnosticos', icon: BookOpen },
+  { label: 'Médicos', hint: 'Productividad y personal médico', path: '/medicos', icon: Stethoscope },
+  { label: 'Alerta Semanal', hint: 'Vigilancia epidemiológica por semana', path: '/informes/alerta-semanal', icon: AlertTriangle },
+  { label: 'Notificación SVS', hint: 'Eventos de notificación obligatoria', path: '/notificacion-svs', icon: FileWarning },
 ];
 
 interface SessionUser {
@@ -83,6 +99,7 @@ export function Navbar() {
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [informesMenuOpen, setInformesMenuOpen] = useState(false);
   const [iconSearchOpen, setIconSearchOpen] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentUser, setCurrentUser] = useState<SessionUser>({
     name: 'Usuario',
@@ -90,6 +107,7 @@ export function Navbar() {
     role: '',
   });
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -111,6 +129,12 @@ export function Navbar() {
 
   const isAdmin = currentUser.role.trim().toLowerCase() === 'administrador';
 
+  const filteredCommands = QUICK_COMMAND_ROUTES.filter((item) => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return item.label.toLowerCase().includes(q) || item.hint.toLowerCase().includes(q);
+  }).slice(0, 6);
+
   const handleLogout = async () => {
     setUserMenuOpen(false);
     try {
@@ -126,7 +150,18 @@ export function Navbar() {
     setInformesMenuOpen(false);
     setAlertsOpen(false);
     setUserMenuOpen(false);
+    setSearchFocused(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
+        setSearchFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -134,12 +169,14 @@ export function Navbar() {
         setInformesMenuOpen(false);
         setAlertsOpen(false);
         setUserMenuOpen(false);
+        setSearchFocused(false);
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         if (config.searchMode === 'icon') {
           setIconSearchOpen(true);
         }
+        setSearchFocused(true);
         requestAnimationFrame(() => {
           searchInputRef.current?.focus();
           searchInputRef.current?.select();
@@ -153,7 +190,16 @@ export function Navbar() {
   const handleSearchSubmit = () => {
     const trimmed = searchQuery.trim();
     if (!trimmed) return;
+    setSearchFocused(false);
+    setIconSearchOpen(false);
     router.push(`/tables?search=${encodeURIComponent(trimmed)}`);
+  };
+
+  const handleQuickRoute = (path: string) => {
+    setSearchFocused(false);
+    setIconSearchOpen(false);
+    setSearchQuery('');
+    router.push(path);
   };
 
   return (
@@ -177,7 +223,8 @@ export function Navbar() {
             }
           }}
           title="Expandir o ocultar menú lateral"
-          className="flex lg:hidden items-center justify-center w-9 h-9 rounded-lg border transition-all hover:bg-slate-500/10 shadow-xs cursor-pointer shrink-0"
+          aria-label="Expandir o ocultar menú lateral"
+          className="flex lg:hidden items-center justify-center w-9 h-9 rounded-lg border transition-all hover:bg-slate-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 shadow-xs cursor-pointer shrink-0"
           style={{
             borderColor: 'var(--border-color)',
             backgroundColor: 'var(--bg-surface-elevated)',
@@ -188,19 +235,21 @@ export function Navbar() {
         </button>
 
         {config.showHeaderSearch !== false && (
-          <div className="relative">
+          <div className="relative" ref={searchContainerRef}>
             {/* Icono acoplado en pantallas reducidas (< xl) o cuando searchMode === 'icon' */}
             {!iconSearchOpen && (
               <button
                 type="button"
                 onClick={() => {
                   setIconSearchOpen(true);
+                  setSearchFocused(true);
                   requestAnimationFrame(() => searchInputRef.current?.focus());
                 }}
                 title="Abrir buscador rápido (Ctrl + K)"
+                aria-label="Abrir buscador rápido"
                 className={`${
                   config.searchMode === 'icon' ? 'flex' : 'flex xl:hidden'
-                } items-center justify-center w-9 h-9 rounded-lg border transition-all hover:bg-slate-500/10 shadow-xs cursor-pointer shrink-0`}
+                } items-center justify-center w-9 h-9 rounded-lg border transition-all hover:bg-slate-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 shadow-xs cursor-pointer shrink-0`}
                 style={{
                   borderColor: 'var(--border-color)',
                   backgroundColor: 'var(--bg-surface-elevated)',
@@ -215,10 +264,10 @@ export function Navbar() {
             <div
               className={`${
                 iconSearchOpen
-                  ? 'fixed left-3 right-3 top-2 z-50 sm:static sm:w-56 md:w-64'
+                  ? 'fixed left-3 right-3 top-2 z-50 sm:static sm:w-64 md:w-72'
                   : config.searchMode === 'icon'
                   ? 'hidden'
-                  : 'hidden xl:block w-56 2xl:w-64'
+                  : 'hidden xl:block w-60 2xl:w-72'
               } transition-all duration-200`}
             >
               <div className="relative">
@@ -230,38 +279,97 @@ export function Navbar() {
                   ref={searchInputRef}
                   type="text"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onFocus={() => setSearchFocused(true)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setSearchFocused(true);
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
                       handleSearchSubmit();
                     } else if (e.key === 'Escape') {
                       setIconSearchOpen(false);
+                      setSearchFocused(false);
+                      searchInputRef.current?.blur();
                     }
                   }}
-                  placeholder="Buscar paciente, CIE-10, médico..."
+                  placeholder="Ir a vista o buscar AT1..."
+                  aria-label="Buscar paciente, CIE-10, médico o módulo"
                   style={{
                     backgroundColor: 'var(--input-bg)',
                     color: 'var(--input-text)',
                     borderColor: 'var(--input-border)',
                   }}
-                  className="w-full text-xs sm:text-sm pl-9 pr-12 py-2 rounded-lg border outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all placeholder:text-slate-400 shadow-sm"
+                  className="w-full text-xs sm:text-sm pl-9 pr-14 py-2 rounded-lg border outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all placeholder:text-slate-400 shadow-sm"
                 />
-                {iconSearchOpen || config.searchMode === 'icon' ? (
+                {iconSearchOpen || config.searchMode === 'icon' || searchQuery ? (
                   <button
                     type="button"
-                    onClick={() => setIconSearchOpen(false)}
+                    onClick={() => {
+                      if (searchQuery) {
+                        setSearchQuery('');
+                        searchInputRef.current?.focus();
+                      } else {
+                        setIconSearchOpen(false);
+                        setSearchFocused(false);
+                      }
+                    }}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                    title="Cerrar búsqueda"
+                    title="Limpiar o cerrar búsqueda"
+                    aria-label="Limpiar búsqueda"
                   >
                     <X size={15} />
                   </button>
                 ) : (
-                  <kbd className="hidden sm:inline-flex items-center gap-0.5 absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 bg-slate-500/10 rounded border border-slate-500/20">
+                  <kbd className="hidden sm:inline-flex items-center gap-0.5 absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-500/10 rounded border border-slate-500/20">
                     <Command size={11} /> K
                   </kbd>
                 )}
               </div>
+
+              {searchFocused && (
+                <div className="absolute left-0 right-0 sm:w-80 mt-2 rounded-xl bg-white dark:bg-[#111c34] border border-slate-200 dark:border-slate-700/80 shadow-2xl z-50 p-1.5">
+                  {searchQuery.trim() && (
+                    <button
+                      type="button"
+                      onClick={handleSearchSubmit}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-blue-600/10 hover:bg-blue-600/15 text-blue-700 dark:text-blue-300 text-xs font-semibold transition-colors cursor-pointer mb-1"
+                    >
+                      <span className="truncate">
+                        Buscar &ldquo;{searchQuery.trim()}&rdquo; en Registros AT1
+                      </span>
+                      <ArrowRight size={13} className="shrink-0" />
+                    </button>
+                  )}
+                  <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Navegación Rápida
+                  </div>
+                  <div className="space-y-0.5 max-h-64 overflow-y-auto">
+                    {filteredCommands.map((cmd) => {
+                      const CmdIcon = cmd.icon;
+                      return (
+                        <button
+                          key={cmd.path}
+                          type="button"
+                          onClick={() => handleQuickRoute(cmd.path)}
+                          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors cursor-pointer"
+                        >
+                          <CmdIcon size={14} className="text-slate-500 dark:text-slate-400 shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+                              {cmd.label}
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              {cmd.hint}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -272,7 +380,7 @@ export function Navbar() {
         <Link
           href="/tables"
           title="Registros AT1"
-          className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs ${
+          className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 ${
             pathname === '/tables' || pathname?.startsWith('/tables/')
               ? 'bg-emerald-600 text-white border-emerald-600'
               : 'border-[var(--border-color)] bg-[var(--bg-surface-elevated)] hover:bg-emerald-500/10 text-[var(--text-primary)] hover:border-emerald-500/40'
@@ -285,7 +393,7 @@ export function Navbar() {
         <Link
           href="/informesat1"
           title="Informes AT1"
-          className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs ${
+          className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 ${
             pathname === '/informesat1' || pathname?.startsWith('/informesat1/')
               ? 'bg-sky-600 text-white border-sky-600'
               : 'border-[var(--border-color)] bg-[var(--bg-surface-elevated)] hover:bg-sky-500/10 text-[var(--text-primary)] hover:border-sky-500/40'
@@ -298,7 +406,7 @@ export function Navbar() {
         <Link
           href="/ingresos"
           title="Ingresos AT1"
-          className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs ${
+          className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 ${
             pathname === '/ingresos'
               ? 'bg-cyan-600 text-white border-cyan-600'
               : 'border-[var(--border-color)] bg-[var(--bg-surface-elevated)] hover:bg-cyan-500/10 text-[var(--text-primary)] hover:border-cyan-500/40'
@@ -311,7 +419,7 @@ export function Navbar() {
         <Link
           href="/ingresos/create"
           title="Nuevo Registro AT1"
-          className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs ${
+          className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 ${
             pathname === '/ingresos/create'
               ? 'bg-emerald-600 text-white border-emerald-600'
               : 'border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
@@ -331,7 +439,7 @@ export function Navbar() {
               setUserMenuOpen(false);
             }}
             title="Lista de Informes"
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs cursor-pointer ${
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all shadow-xs cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/40 ${
               pathname?.startsWith('/informes/')
                 ? 'bg-purple-600 text-white border-purple-600'
                 : 'border-[var(--border-color)] bg-[var(--bg-surface-elevated)] hover:bg-purple-500/10 text-[var(--text-primary)] hover:border-purple-500/40'
@@ -357,7 +465,7 @@ export function Navbar() {
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     Informes del Sistema
                   </span>
-                  <span className="text-[10px] font-semibold text-purple-600 dark:text-purple-400">
+                  <span className="text-[10px] font-semibold text-purple-600 dark:text-purple-400 tabular-nums">
                     {HEADER_INFORMES_ITEMS.length} reportes
                   </span>
                 </div>
@@ -395,7 +503,7 @@ export function Navbar() {
           <Link
             href="/customization"
             title="Vista de Personalización General del Sistema"
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 font-semibold text-xs transition-all shadow-xs"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 font-semibold text-xs transition-all shadow-xs whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
           >
             <Palette size={15} className="text-indigo-500" />
             <span className="hidden lg:inline">Personalización</span>
@@ -404,13 +512,15 @@ export function Navbar() {
 
         {/* Dark/Light Mode Switcher (Solo Icono) */}
         <button
+          type="button"
           onClick={toggleTheme}
+          aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
           title={
             theme === 'dark'
               ? 'Modo Oscuro activo — Clic para cambiar a Modo Claro (Alt + Shift + D)'
               : 'Modo Claro activo — Clic para cambiar a Modo Oscuro (Alt + Shift + D)'
           }
-          className="relative flex items-center justify-center w-9 h-9 rounded-lg border transition-all hover:scale-105 active:scale-95 shadow-xs cursor-pointer shrink-0"
+          className="relative flex items-center justify-center w-9 h-9 rounded-lg border transition-all hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 shadow-xs cursor-pointer shrink-0"
           style={{
             borderColor: 'var(--border-color)',
             backgroundColor: 'var(--bg-surface-elevated)',
@@ -427,16 +537,17 @@ export function Navbar() {
         {/* Right Sidebar - Ajustes de Tablas (solo Administrador) */}
         {isAdmin && (
           <button
+            type="button"
             onClick={() => setIsTableSettingsOpen(true)}
             title="Diseño y Ajustes de Tablas (Right Sidebar) - Alt + T"
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-blue-500/40 bg-blue-600/10 hover:bg-blue-600/20 text-blue-600 dark:text-blue-400 font-semibold text-xs transition-all shadow-xs cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-blue-500/40 bg-blue-600/10 hover:bg-blue-600/20 text-blue-600 dark:text-blue-400 font-semibold text-xs transition-all shadow-xs cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
           >
             <Sliders size={15} className="text-blue-500" />
             <span className="hidden xl:inline font-medium">Diseño Tablas</span>
           </button>
         )}
 
-        {/* Notifications Icon with Badge (Controlled by showHeaderNotifications) */}
+        {/* Notifications Icon */}
         {config.showHeaderNotifications !== false && (
           <div className="relative">
             <button
@@ -445,7 +556,8 @@ export function Navbar() {
                 setAlertsOpen((prev) => !prev);
                 setUserMenuOpen(false);
               }}
-              className="flex items-center justify-center w-9 h-9 rounded-lg border transition-all hover:bg-slate-500/10 shadow-xs cursor-pointer"
+              aria-label="Alertas Epidemiológicas"
+              className="relative flex items-center justify-center w-9 h-9 rounded-lg border transition-all hover:bg-slate-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 shadow-xs cursor-pointer shrink-0"
               style={{
                 borderColor: 'var(--border-color)',
                 backgroundColor: 'var(--bg-surface-elevated)',
@@ -454,7 +566,7 @@ export function Navbar() {
               title="Alertas Epidemiológicas"
             >
               <Bell size={17} />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-blue-500/20 animate-pulse" />
+              <span className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-amber-500" />
             </button>
 
             {alertsOpen && (
@@ -469,7 +581,7 @@ export function Navbar() {
                 >
                   <div className="px-4 py-2 flex items-center justify-between">
                     <span className="font-bold text-slate-800 dark:text-slate-100">Vigilancia Epidemiológica</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-500 font-semibold">Activo</span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">SESAL</span>
                   </div>
                   <div className="py-1">
                     <Link
@@ -480,7 +592,7 @@ export function Navbar() {
                       <ShieldAlert size={16} className="text-amber-500 shrink-0" />
                       <div>
                         <div className="font-semibold">Alerta Semanal</div>
-                        <div className="text-[11px] text-slate-400">Monitoreo semanal de eventos</div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">Monitoreo semanal de eventos</div>
                       </div>
                     </Link>
                     <Link
@@ -491,7 +603,7 @@ export function Navbar() {
                       <FileWarning size={16} className="text-rose-500 shrink-0" />
                       <div>
                         <div className="font-semibold">Notificación SVS</div>
-                        <div className="text-[11px] text-slate-400">Notificación obligatoria de casos</div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">Notificación obligatoria de casos</div>
                       </div>
                     </Link>
                   </div>
@@ -509,9 +621,9 @@ export function Navbar() {
               setUserMenuOpen(!userMenuOpen);
               setAlertsOpen(false);
             }}
-            className="flex items-center gap-2.5 p-1 rounded-lg hover:bg-slate-500/10 transition-colors cursor-pointer text-left focus:outline-hidden"
+            className="flex items-center gap-2.5 p-1 rounded-lg hover:bg-slate-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 transition-colors cursor-pointer text-left"
           >
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center font-bold text-xs text-white shadow-sm ring-2 ring-blue-500/20">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center font-bold text-xs text-white shadow-sm ring-2 ring-blue-500/20 shrink-0">
               {getUserInitials(currentUser.name)}
             </div>
             <div className="hidden sm:flex flex-col">
@@ -521,7 +633,7 @@ export function Navbar() {
               >
                 {currentUser.name}
               </span>
-              <span className="text-xs text-blue-500 font-medium">{currentUser.role}</span>
+              <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">{currentUser.role}</span>
             </div>
           </button>
 

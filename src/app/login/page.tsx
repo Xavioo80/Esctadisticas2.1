@@ -327,9 +327,9 @@ export default function LoginPage() {
               </div>
               <div className="leading-tight">
                 <div className="text-base sm:text-lg font-black text-[#172554] tracking-tight">
-                  Estadísticas 1.7
+                  CIS Estadísticas 2.0
                 </div>
-                <div className="text-xs font-bold text-slate-500">
+                <div className="text-xs font-bold text-slate-600">
                   Salud Pública CIS
                 </div>
               </div>
@@ -511,7 +511,7 @@ export default function LoginPage() {
                   disabled={loading}
                   className="w-full rounded-full bg-[#1e2f75] hover:bg-[#273e99] active:scale-[0.99] text-white font-black text-sm tracking-[0.2em] uppercase py-3.5 shadow-md shadow-[#1e2f75]/25 transition-all cursor-pointer disabled:opacity-60"
                 >
-                  {loading ? 'VALIDANDO...' : 'LOGIN'}
+                  {loading ? 'VALIDANDO...' : 'INGRESAR'}
                 </button>
 
                 {/* Opciones debajo del botón */}

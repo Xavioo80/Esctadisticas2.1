@@ -146,7 +146,7 @@ export default function IngresosIndexPage() {
         params.append('jornada', targetJornada);
       }
 
-      const res = await fetch(`/api/ingresos?${params.toString()}`);
+      const res = await fetch(`/api/ingresos?${params.toString()}`, { cache: 'no-store' });
       const data = await res.json();
 
       if (data.success) {
@@ -221,7 +221,7 @@ export default function IngresosIndexPage() {
       }
     }
 
-    fetch('/api/periodos')
+    fetch('/api/periodos', { cache: 'no-store' })
       .then((r) => r.json())
       .then((data) => {
         if (data.success && data.availableYears && data.availableYears.length > 0) {

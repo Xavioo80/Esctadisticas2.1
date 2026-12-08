@@ -3,6 +3,7 @@ import { showAlert, showConfirm } from '@/lib/swal';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
+import { saveFilters } from '@/hooks/usePersistedFilters';
 import {
   ArrowLeft,
   UserCheck,
@@ -1401,6 +1402,34 @@ export default function IngresosSpreadsheetEditor({
 
         const json = await res.json();
         if (json.success) {
+          // Sincronizar filtros de /ingresos al período recién guardado para que aparezca inmediatamente al volver
+          if (json.savedPeriod?.ano && json.savedPeriod?.mes) {
+            const mesTitle =
+              json.savedPeriod.mes.charAt(0).toUpperCase() +
+              json.savedPeriod.mes.slice(1).toLowerCase();
+            saveFilters('cis_filters_ingresos', {
+              ano: String(json.savedPeriod.ano),
+              mes: mesTitle,
+              fechaEspecifica: '',
+              medico: 'Todos los médicos',
+              jornada: 'Todas las jornadas',
+              busquedaMedico: '',
+            });
+            if (json.savedPeriod.fecha) {
+              try {
+                const rawExpanded = localStorage.getItem('ingresos_expanded_dates');
+                const parsedExpanded: string[] = rawExpanded ? JSON.parse(rawExpanded) : [];
+                if (!parsedExpanded.includes(json.savedPeriod.fecha)) {
+                  localStorage.setItem(
+                    'ingresos_expanded_dates',
+                    JSON.stringify([json.savedPeriod.fecha, ...parsedExpanded])
+                  );
+                }
+              } catch {
+                // ignore localStorage errors
+              }
+            }
+          }
           setIsSaved(true);
           setIsModalObsOpen(false);
           showAlert(`¡Guardado exitoso! Se registraron ${json.count || filasValidas.length} atenciones en el sistema.`);

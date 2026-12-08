@@ -678,11 +678,11 @@ export interface GlobalUIConfig {
 }
 
 export const DEFAULT_UI_CONFIG: GlobalUIConfig = {
-  fontFamily: 'Arial',
+  fontFamily: 'Plus Jakarta Sans',
   fontSizeTitle: 22,
   fontSizeSubtitle: 13,
-  fontSizeBase: 16,
-  fontSizeScale: '16px',
+  fontSizeBase: 15,
+  fontSizeScale: '15px',
   globalFontWeight: 'normal',
 
   palette: 'default',

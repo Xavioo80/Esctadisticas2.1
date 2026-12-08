@@ -41,7 +41,32 @@ export async function POST(request: Request) {
 
     const batchCreatedAt = getLocalSqlTimestamp();
 
+    let lastSavedPeriod: { ano: string; mes: string; fecha: string } | null = null;
+
     const savedCount = await withTransaction(async (conn) => {
+      // Cache de códigos de médico para resolver `cm` -> `NOM_MED` si `medico` viene vacío
+      const medicoByCode = new Map<string, string>();
+      const missingMedCodes = Array.from(
+        new Set(
+          rows
+            .filter((r: any) => (!r?.medico || !String(r.medico).trim()) && r?.cm && String(r.cm).trim())
+            .map((r: any) => String(r.cm).trim().toUpperCase())
+        )
+      );
+      if (missingMedCodes.length > 0) {
+        try {
+          const [medRows]: any = await conn.query(
+            `SELECT UPPER(TRIM(COD_MED)) AS cod, TRIM(NOM_MED) AS nom FROM medicos WHERE UPPER(TRIM(COD_MED)) IN (?)`,
+            [missingMedCodes]
+          );
+          for (const mr of medRows || []) {
+            if (mr.cod && mr.nom) medicoByCode.set(mr.cod, mr.nom);
+          }
+        } catch {
+          // ignore lookup failure
+        }
+      }
+
       let count = 0;
       for (let index = 0; index < rows.length; index++) {
         const row = rows[index];
@@ -70,6 +95,18 @@ export async function POST(request: Request) {
         const ano = !isNaN(d.getFullYear()) ? d.getFullYear() : (row.ano || 2026);
         const mes = !isNaN(d.getMonth()) ? mesesNombres[d.getMonth()] : (row.mes || 'OCTUBRE');
         const se = row.se || getEpidemWeek(fechaFormatted);
+
+        const rawMedico = String(row.medico || '').trim();
+        const rawCm = String(row.cm || '').trim();
+        const resolvedMedico = rawMedico || (rawCm ? medicoByCode.get(rawCm.toUpperCase()) || '' : '') || 'SIN MÉDICO';
+
+        if (!lastSavedPeriod || fechaFormatted >= lastSavedPeriod.fecha) {
+          lastSavedPeriod = {
+            ano: String(ano),
+            mes: String(mes).toUpperCase(),
+            fecha: fechaFormatted,
+          };
+        }
 
         const sql = `
           INSERT INTO registros_globales (
@@ -100,7 +137,7 @@ export async function POST(request: Request) {
         `;
 
         const params = [
-          ano, mes, row.numero || (index + 1), row.cm || '', row.medico || '',
+          ano, mes, row.numero || (index + 1), rawCm, resolvedMedico,
           row.prof || 'MÉDICO GENERAL', fechaFormatted, se, row.exp || '', row.identidad || '',
           row.nombre_paciente || '', row.telefono || '', fechaNacFormatted, row.etnia || 'MESTIZO',
           row.sexo || 'M', Number(row.edad) || 0, row.tipo || 'A',
@@ -126,7 +163,7 @@ export async function POST(request: Request) {
           await syncRegistroToInformes(
             insertId,
             {
-              ano, mes, numero: row.numero || (index + 1), cm: row.cm || '', medico: row.medico || '',
+              ano, mes, numero: row.numero || (index + 1), cm: rawCm, medico: resolvedMedico,
               prof: row.prof || 'MÉDICO GENERAL', fecha: fechaFormatted, se, exp: row.exp || '',
               identidad: row.identidad || '', nombre_paciente: row.nombre_paciente || '',
               telefono: row.telefono || '', fecha_nacimiento: fechaNacFormatted,
@@ -179,7 +216,8 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       message: `Se guardaron ${savedCount} registros correctamente`,
-      count: savedCount
+      count: savedCount,
+      savedPeriod: lastSavedPeriod,
     });
   } catch (error: any) {
     console.error('[StoreMassive Error]:', error);

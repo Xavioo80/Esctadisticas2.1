@@ -4,7 +4,7 @@ import './globals.css';
 import { ClientProviders } from '@/components/ClientProviders';
 
 export const metadata: Metadata = {
-  title: 'Estadísticas 1.7 - Salud Pública CIS',
+  title: 'CIS Estadísticas 2.0 - Salud Pública',
   description:
     'Sistema Estadístico y Epidemiológico de Salud Pública en Next.js, React 19 y TypeScript',
 };
@@ -163,13 +163,13 @@ export default function RootLayout({
                   var titleFw = weightMap[cfg.sidebarGroupTitleFontWeight] || '600';
                   var itemFs = cfg.sidebarItemFontSize || '14px';
 
-                  var rawFont = (cfg.fontFamily || 'Arial').replace(/['"]/g, '').split(',')[0].trim();
+                  var rawFont = (cfg.fontFamily || 'Plus Jakarta Sans').replace(/['"]/g, '').split(',')[0].trim();
                   var fontStack = (rawFont.indexOf('sans-serif') !== -1 || rawFont.indexOf('monospace') !== -1)
-                    ? (cfg.fontFamily || 'Arial')
-                    : ("'" + rawFont + "', Arial, Helvetica, sans-serif");
+                    ? (cfg.fontFamily || 'Plus Jakarta Sans')
+                    : ("'" + rawFont + "', 'Plus Jakarta Sans', system-ui, sans-serif");
                   root.style.setProperty('--font-family-global', fontStack);
 
-                  var scalePx = parseInt(cfg.fontSizeScale || '16px', 10) || cfg.fontSizeBase || 16;
+                  var scalePx = parseInt(cfg.fontSizeScale || '15px', 10) || cfg.fontSizeBase || 15;
                   var scaleRatio = 1;
                   if (cfg.resolutionScale && cfg.resolutionScale !== 'auto') {
                     var pct = parseFloat(cfg.resolutionScale);
