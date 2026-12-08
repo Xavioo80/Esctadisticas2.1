@@ -100,31 +100,37 @@ export async function POST(request: NextRequest) {
       ? `${dniClean.slice(0, 4)}-${dniClean.slice(4, 8)}-${dniClean.slice(8, 13)}`
       : dniClean;
 
+    const rawSexo = String(d.sexo || d.genero || '').trim().toUpperCase();
+    const normSexo = rawSexo.startsWith('H') || rawSexo.startsWith('MASC') ? 'H' : (rawSexo.startsWith('M') || rawSexo.startsWith('F') ? 'M' : null);
+
     if (id) {
       await queryDatabase(
         `UPDATE pacientes SET
           nombre_completo = ?,
+          expediente = COALESCE(NULLIF(?, ''), expediente),
           fecha_nacimiento = COALESCE(?, fecha_nacimiento),
           edad = COALESCE(?, edad),
           sexo = COALESCE(?, sexo),
-          colonia = COALESCE(?, colonia),
-          telefono = COALESCE(?, telefono),
+          colonia = COALESCE(NULLIF(?, ''), colonia),
+          telefono = COALESCE(NULLIF(?, ''), telefono),
           updated_at = NOW()
          WHERE id = ?`,
-        [nombre, isoNac, age, d.sexo || null, d.colonia || d.direccion || null, d.telefono && d.telefono !== '-' ? d.telefono : null, id]
+        [nombre, d.expediente || null, isoNac, age, normSexo, d.colonia || d.direccion || null, d.telefono && d.telefono !== '-' ? d.telefono : null, id]
       );
     } else {
       await queryDatabase(
-        `INSERT INTO pacientes (nombre_completo, dni, dni_limpio, fecha_nacimiento, edad, sexo, colonia, telefono, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+        `INSERT INTO pacientes (nombre_completo, dni, dni_limpio, expediente, fecha_nacimiento, edad, sexo, colonia, telefono, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
          ON DUPLICATE KEY UPDATE
-           nombre_completo = VALUES(nombre_completo),
+           nombre_completo = COALESCE(NULLIF(VALUES(nombre_completo), ''), nombre_completo),
+           expediente = COALESCE(NULLIF(VALUES(expediente), ''), expediente),
            fecha_nacimiento = COALESCE(VALUES(fecha_nacimiento), fecha_nacimiento),
            edad = COALESCE(VALUES(edad), edad),
-           colonia = COALESCE(VALUES(colonia), colonia),
-           telefono = COALESCE(VALUES(telefono), telefono),
+           sexo = COALESCE(NULLIF(VALUES(sexo), ''), sexo),
+           colonia = COALESCE(NULLIF(VALUES(colonia), ''), colonia),
+           telefono = COALESCE(NULLIF(VALUES(telefono), ''), telefono),
            updated_at = NOW()`,
-        [nombre, formattedDni, dniClean, isoNac, age, d.sexo || null, d.colonia || d.direccion || null, d.telefono && d.telefono !== '-' ? d.telefono : null]
+        [nombre, formattedDni, dniClean, d.expediente || null, isoNac, age, normSexo, d.colonia || d.direccion || null, d.telefono && d.telefono !== '-' ? d.telefono : null]
       );
     }
 

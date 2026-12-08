@@ -318,7 +318,7 @@ export async function GET(request: Request) {
             etnia: dataObj.etnia ? String(dataObj.etnia).toUpperCase().trim() : 'MESTIZO',
             edad: calc.edad || (dataObj.edad !== null && dataObj.edad !== undefined && dataObj.edad !== '-' ? String(dataObj.edad) : ''),
             tipo: calc.tipo || 'A',
-            sexo: normalizarSexo(dataObj.sexo),
+            sexo: normalizarSexo(dataObj.sexo || dataObj.genero),
             colonia: (dataObj.colonia || dataObj.direccion || '').toString().toUpperCase().trim(),
             cod_col: '',
           };
@@ -330,13 +330,18 @@ export async function GET(request: Request) {
                 ? payload.fecha_nacimiento.split('/').reverse().join('-')
                 : null;
             await queryDatabase(
-              `INSERT INTO pacientes (nombre_completo, dni, dni_limpio, expediente, fecha_nacimiento, colonia, telefono, edad, sexo)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+              `INSERT INTO pacientes (nombre_completo, dni, dni_limpio, expediente, fecha_nacimiento, colonia, telefono, edad, sexo, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
                ON DUPLICATE KEY UPDATE
-                 nombre_completo = VALUES(nombre_completo),
+                 nombre_completo = COALESCE(NULLIF(VALUES(nombre_completo), ''), nombre_completo),
+                 dni = COALESCE(NULLIF(VALUES(dni), ''), dni),
+                 expediente = COALESCE(NULLIF(VALUES(expediente), ''), expediente),
                  fecha_nacimiento = COALESCE(VALUES(fecha_nacimiento), fecha_nacimiento),
-                 colonia = COALESCE(VALUES(colonia), colonia),
-                 telefono = COALESCE(VALUES(telefono), telefono)`,
+                 colonia = COALESCE(NULLIF(VALUES(colonia), ''), colonia),
+                 telefono = COALESCE(NULLIF(VALUES(telefono), ''), telefono),
+                 edad = COALESCE(VALUES(edad), edad),
+                 sexo = COALESCE(NULLIF(VALUES(sexo), ''), sexo),
+                 updated_at = NOW()`,
               [
                 payload.nombre_paciente,
                 formattedDni,
@@ -345,7 +350,7 @@ export async function GET(request: Request) {
                 isoNac,
                 payload.colonia || null,
                 payload.telefono || null,
-                Number(payload.edad) || null,
+                Number(payload.edad) > 0 ? Number(payload.edad) : null,
                 payload.sexo || null,
               ]
             );
