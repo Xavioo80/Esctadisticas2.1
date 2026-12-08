@@ -484,7 +484,7 @@ export default function IngresosSpreadsheetEditor({
             next[index] = {
               ...next[index],
               exp: '',
-              nombre_paciente: 'SIN REGISTRO EN BASE DE DATOS',
+              nombre_paciente: 'PACIENTE NO ENCONTRADO',
               telefono: '',
               fecha_nacimiento: '',
               etnia: 'MESTIZO',
@@ -506,8 +506,8 @@ export default function IngresosSpreadsheetEditor({
           if (!autoTrigger || clean.length === 13) {
             setToastNotification({
               message: json.snvsOnline === false
-                ? `ℹ️ DNI ${dniValue.trim()}: SIN REGISTRO EN BASE DE DATOS (SNVS :9099 no activo)`
-                : `ℹ️ DNI ${dniValue.trim()}: SIN REGISTRO EN BASE DE DATOS`,
+                ? `ℹ️ DNI ${dniValue.trim()}: PACIENTE NO ENCONTRADO (SNVS :9099 no activo)`
+                : `ℹ️ DNI ${dniValue.trim()}: PACIENTE NO ENCONTRADO`,
               type: 'info',
             });
           }
@@ -613,11 +613,29 @@ export default function IngresosSpreadsheetEditor({
           }
         }
 
-        // DNI: Auto-formatear y consultar al alcanzar 13 dígitos (sin borrar datos existentes del paciente)
+        // DNI: Si se borra un DNI existente, limpia todos los datos del paciente de esa fila; al completar 13 dígitos consulta BD local -> SNVS
         if (field === 'identidad') {
           const clean = value.replace(/\D/g, '');
           if (!value.trim()) {
             row.identidad = '';
+            if (prevFieldVal.trim() !== '') {
+              lastQueriedDniRef.current[index] = '';
+              row.exp = '';
+              row.nombre_paciente = '';
+              row.fecha_nacimiento = '';
+              row.telefono = '';
+              row.etnia = 'MESTIZO';
+              row.sexo = '';
+              row.edad = '';
+              row.tipo = '';
+              row.rango = '';
+              row.rango_2 = '';
+              row.rango_3 = '';
+              row.rango_4 = '';
+              row.rango_5 = '';
+              row.colonia = '';
+              row.cod_col = '';
+            }
           } else if (clean.length === 13) {
             const formatted = `${clean.slice(0, 4)}-${clean.slice(4, 8)}-${clean.slice(8, 13)}`;
             row.identidad = formatted;
@@ -766,9 +784,18 @@ export default function IngresosSpreadsheetEditor({
     [medicosList, coloniasList, diagnosticosList, validacionesDiagnosticos, handleBuscarIdentidad]
   );
 
-  // Búsqueda de Identidad por DNI en blur de la celda (si cambió el DNI, reemplaza datos; si solo navegó sin cambiar, no borra nada)
+  // Búsqueda de Identidad por DNI en blur de la celda
   const handleDniBlur = (index: number, dniValue: string) => {
+    const prevOnFocus = dniOnFocusRef.current[index] ?? '';
+    const prevQueried = lastQueriedDniRef.current[index] ?? '';
+
     if (!dniValue || !dniValue.trim()) {
+      // Si el DNI quedó vacío tras haber tenido un DNI (o haber consultado uno), limpiar todos los datos del paciente de esta fila
+      if (prevOnFocus !== '' || prevQueried !== '') {
+        lastQueriedDniRef.current[index] = '';
+        dniOnFocusRef.current[index] = '';
+        handleLimpiarPacienteFila(index);
+      }
       return;
     }
     const clean = dniValue.replace(/\D/g, '');
@@ -787,8 +814,6 @@ export default function IngresosSpreadsheetEditor({
       });
     }
 
-    const prevOnFocus = dniOnFocusRef.current[index] ?? '';
-    const prevQueried = lastQueriedDniRef.current[index] ?? '';
     const changedSinceFocus = clean !== prevOnFocus;
     const needsLookup = (changedSinceFocus && clean !== prevQueried) || (!rows[index]?.nombre_paciente?.trim() && clean !== prevQueried);
 

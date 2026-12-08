@@ -130,7 +130,7 @@ export async function POST(request: Request) {
           if (row.identidad) {
             const cleanDni = String(row.identidad).replace(/\D/g, '');
             const upperNom = String(row.nombre_paciente || '').toUpperCase().trim();
-            if (cleanDni.length >= 5 && upperNom && !upperNom.startsWith('PACIENTE DE') && !upperNom.includes('SIN REGISTRO EN BASE DE DATOS')) {
+            if (cleanDni.length >= 5 && upperNom && !upperNom.startsWith('PACIENTE DE') && !upperNom.includes('SIN REGISTRO EN BASE DE DATOS') && !upperNom.includes('PACIENTE NO ENCONTRADO')) {
               const formattedDni = cleanDni.length === 13
                 ? `${cleanDni.substring(0, 4)}-${cleanDni.substring(4, 8)}-${cleanDni.substring(8)}`
                 : row.identidad;
