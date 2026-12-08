@@ -194,18 +194,28 @@ export async function POST(request: Request) {
               ? `${cleanDni.substring(0, 4)}-${cleanDni.substring(4, 8)}-${cleanDni.substring(8)}`
               : row.identidad;
             await conn.query(
-              `INSERT INTO pacientes (nombre_completo, dni, dni_limpio, expediente, fecha_nacimiento, colonia, telefono, edad, sexo)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+              `INSERT INTO pacientes (nombre_completo, dni, dni_limpio, expediente, fecha_nacimiento, colonia, telefono, edad, sexo, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
                ON DUPLICATE KEY UPDATE
-                 nombre_completo = VALUES(nombre_completo),
-                 expediente = COALESCE(VALUES(expediente), expediente),
+                 nombre_completo = COALESCE(NULLIF(VALUES(nombre_completo), ''), nombre_completo),
+                 dni = COALESCE(NULLIF(VALUES(dni), ''), dni),
+                 expediente = COALESCE(NULLIF(VALUES(expediente), ''), expediente),
                  fecha_nacimiento = COALESCE(VALUES(fecha_nacimiento), fecha_nacimiento),
-                 colonia = COALESCE(VALUES(colonia), colonia),
-                 telefono = COALESCE(VALUES(telefono), telefono)`,
+                 colonia = COALESCE(NULLIF(VALUES(colonia), ''), colonia),
+                 telefono = COALESCE(NULLIF(VALUES(telefono), ''), telefono),
+                 edad = COALESCE(VALUES(edad), edad),
+                 sexo = COALESCE(NULLIF(VALUES(sexo), ''), sexo),
+                 updated_at = NOW()`,
               [
-                row.nombre_paciente, formattedDni, cleanDni, row.exp || null,
-                fechaNacFormatted, row.colonia || null, row.telefono || null,
-                Number(row.edad) || null, row.sexo || null,
+                upperNom,
+                formattedDni,
+                cleanDni,
+                String(row.exp || '').trim().toUpperCase() || null,
+                fechaNacFormatted,
+                String(row.colonia || '').trim().toUpperCase() || null,
+                String(row.telefono || '').trim() || null,
+                Number(row.edad) > 0 ? Number(row.edad) : null,
+                String(row.sexo || '').trim().toUpperCase() || null,
               ]
             );
           }
