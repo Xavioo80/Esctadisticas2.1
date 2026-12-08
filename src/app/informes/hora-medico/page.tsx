@@ -181,6 +181,8 @@ export default function HoraMedicoPage() {
           if (json.success) {
             if (json.anos?.length) setAnos(json.anos);
             if (json.meses?.length) setMeses(json.meses);
+            if (json.ano && Number(json.ano) !== curAno) setAno(Number(json.ano));
+            if (json.mes && String(json.mes).toUpperCase() !== curMes.toUpperCase()) setMes(String(json.mes).toUpperCase());
             setTotalDias(json.totalDias || 31);
             setDiasLaborables(json.diasLaborables || 22);
             setDiasFinSemana(json.diasFinSemana || 9);

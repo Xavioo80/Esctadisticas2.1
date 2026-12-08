@@ -10,6 +10,7 @@ import {
   X,
   Save,
   Pencil,
+  Trash2,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 
@@ -142,6 +143,32 @@ export default function PacientesPage() {
       Swal.fire({ icon: 'error', title: 'Error de red', text: 'No se pudo conectar con el servidor.' });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDeletePaciente = async (paciente: Paciente) => {
+    const confirm = await Swal.fire({
+      icon: 'warning',
+      title: '¿Eliminar paciente?',
+      text: `Se eliminará permanentemente a ${paciente.nombre_completo || 'SIN NOMBRE'} (${paciente.dni || 'Sin DNI'}) de Pacientes BD.`,
+      showCancelButton: true,
+      confirmButtonColor: '#dc2626',
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar',
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+      const res = await fetch(`/api/pacientes?id=${paciente.id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (json.success) {
+        Swal.fire({ icon: 'success', title: 'Eliminado', text: 'El paciente fue eliminado.', timer: 1300, showConfirmButton: false });
+        fetchPacientes();
+      } else {
+        Swal.fire({ icon: 'error', title: 'Error', text: json.error || 'No se pudo eliminar.' });
+      }
+    } catch {
+      Swal.fire({ icon: 'error', title: 'Error de red', text: 'No se pudo conectar con el servidor.' });
     }
   };
 
@@ -334,14 +361,24 @@ export default function PacientesPage() {
                         </span>
                       </td>
                       <td className="sticky-col-actions px-2 text-center whitespace-nowrap sticky right-0 z-10 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEdit(paciente)}
-                          className="btn-crud-edit p-1.5 rounded inline-flex items-center justify-center transition-colors cursor-pointer leading-none shadow-xs"
-                          title="Editar Paciente"
-                        >
-                          <Pencil size={12} />
-                        </button>
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEdit(paciente)}
+                            className="btn-crud-edit p-1.5 rounded inline-flex items-center justify-center transition-colors cursor-pointer leading-none shadow-xs"
+                            title="Editar Paciente"
+                          >
+                            <Pencil size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePaciente(paciente)}
+                            className="p-1.5 rounded inline-flex items-center justify-center bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500/25 transition-colors cursor-pointer leading-none shadow-xs"
+                            title="Eliminar Paciente"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

@@ -108,13 +108,15 @@ export async function GET(request: NextRequest) {
     let anos = cachedPeriodos.anos.map(Number).filter(Boolean);
     if (!anos.length) anos = [new Date().getFullYear()];
 
-    const ano = parseInt(searchParams.get('ano') || '', 10) || anos[0];
+    const reqAno = parseInt(searchParams.get('ano') || '', 10);
+    const ano = (reqAno && anos.includes(reqAno)) ? reqAno : anos[0];
     const anoStr = String(ano);
 
     let meses = cachedPeriodos.mesesPorAno[anoStr] || Object.keys(MES_MAP);
     if (!meses.length) meses = Object.keys(MES_MAP);
 
-    const mes = (searchParams.get('mes') || '').toUpperCase() || meses[0] || 'ENERO';
+    const reqMes = (searchParams.get('mes') || '').trim().toUpperCase();
+    const mes = (reqMes && meses.includes(reqMes)) ? reqMes : (meses[meses.length - 1] || 'ENERO');
     const mesStr = mes;
     let jornada = (searchParams.get('jornada') || 'MATUTINA').toUpperCase();
     if (jornada === 'TODAS') jornada = 'TOTAL JORNADAS';
@@ -138,16 +140,21 @@ export async function GET(request: NextRequest) {
 
     // Fetch doctors with atenciones and their counts in a SINGLE indexed query (uses ano_mes index)
     const atencionesRows = (await queryDatabase(
-      'SELECT medico, COUNT(*) as total FROM registros_globales WHERE ano = ? AND mes = ? GROUP BY medico',
+      'SELECT medico, COUNT(*) as total FROM registros_globales WHERE ano = ? AND UPPER(TRIM(mes)) = ? GROUP BY medico',
       [anoStr, mesStr]
     )) as any[];
 
     const atencionesByMedico: Record<string, number> = {};
+    const atencionesByCleanName: Record<string, number> = {};
     const medicosConRegistros: string[] = [];
     atencionesRows.forEach(a => {
       if (a.medico) {
         const cleanM = (a.medico || '').toUpperCase().trim();
-        atencionesByMedico[cleanM] = (atencionesByMedico[cleanM] || 0) + a.total;
+        const strippedM = cleanDoctorName(cleanM).toUpperCase().trim();
+        atencionesByMedico[cleanM] = (atencionesByMedico[cleanM] || 0) + Number(a.total || 0);
+        if (strippedM) {
+          atencionesByCleanName[strippedM] = (atencionesByCleanName[strippedM] || 0) + Number(a.total || 0);
+        }
         medicosConRegistros.push(cleanM);
       }
     });
@@ -164,26 +171,26 @@ export async function GET(request: NextRequest) {
       hscByMedico[h.medico_id] = h;
     });
 
-    // All active doctors for modal pickers (with exclusion of non-doctors)
+    // All active doctors for modal pickers (with COALESCE so NULL NOMINA/ESPECIALIDAD are never excluded)
     const allDoctorsDb = await queryDatabase(
       `SELECT id, COD_MED, NOM_MED, ESPECIALIDAD, JORNADA, HORAS_CONTRATADAS, NOMINA, MODALIDAD, consultas_por_hora, observaciones, estado
        FROM medicos
-       WHERE estado = 'activo'
-         AND ESPECIALIDAD NOT LIKE '%NUTRI%'
-         AND ESPECIALIDAD NOT LIKE '%PSICOL%'
-         AND ESPECIALIDAD NOT LIKE '%ENFERM%'
-         AND ESPECIALIDAD NOT LIKE '%AUXILIAR%'
-         AND ESPECIALIDAD NOT LIKE '%CONSEJ%'
-         AND NOMINA NOT LIKE '%NUTRI%'
-         AND NOMINA NOT LIKE '%PSICOL%'
-         AND NOMINA NOT LIKE '%ENFERM%'
-         AND NOMINA NOT LIKE '%AUXILIAR%'
-         AND NOMINA NOT LIKE '%CONSEJ%'
-         AND NOM_MED NOT LIKE '%NUTRI%'
-         AND NOM_MED NOT LIKE '%PSICOL%'
-         AND NOM_MED NOT LIKE '%ENFERM%'
-         AND NOM_MED NOT LIKE '%AUXILIAR%'
-         AND NOM_MED NOT LIKE '%CONSEJ%'
+       WHERE (estado = 'activo' OR estado IS NULL OR estado = '')
+         AND COALESCE(ESPECIALIDAD, '') NOT LIKE '%NUTRI%'
+         AND COALESCE(ESPECIALIDAD, '') NOT LIKE '%PSICOL%'
+         AND COALESCE(ESPECIALIDAD, '') NOT LIKE '%ENFERM%'
+         AND COALESCE(ESPECIALIDAD, '') NOT LIKE '%AUXILIAR%'
+         AND COALESCE(ESPECIALIDAD, '') NOT LIKE '%CONSEJ%'
+         AND COALESCE(NOMINA, '') NOT LIKE '%NUTRI%'
+         AND COALESCE(NOMINA, '') NOT LIKE '%PSICOL%'
+         AND COALESCE(NOMINA, '') NOT LIKE '%ENFERM%'
+         AND COALESCE(NOMINA, '') NOT LIKE '%AUXILIAR%'
+         AND COALESCE(NOMINA, '') NOT LIKE '%CONSEJ%'
+         AND COALESCE(NOM_MED, '') NOT LIKE '%NUTRI%'
+         AND COALESCE(NOM_MED, '') NOT LIKE '%PSICOL%'
+         AND COALESCE(NOM_MED, '') NOT LIKE '%ENFERM%'
+         AND COALESCE(NOM_MED, '') NOT LIKE '%AUXILIAR%'
+         AND COALESCE(NOM_MED, '') NOT LIKE '%CONSEJ%'
        ORDER BY NOM_MED`
     );
 
@@ -213,9 +220,10 @@ export async function GET(request: NextRequest) {
         if (!onlySS && isSS) return false;
 
         // Must have consultations or HSC in this month
-        const hasConsultations = medicosConRegistros.some(
-          r => r.toUpperCase() === m.NOM_MED.toUpperCase().trim()
-        );
+        const strippedDoc = cleanDoctorName(m.NOM_MED || '').toUpperCase().trim();
+        const hasConsultations =
+          (atencionesByMedico[(m.NOM_MED || '').toUpperCase().trim()] || 0) > 0 ||
+          (strippedDoc !== '' && (atencionesByCleanName[strippedDoc] || 0) > 0);
         const hasHSC = medicosConHSC.includes(m.id);
 
         return hasConsultations || hasHSC;
@@ -225,7 +233,8 @@ export async function GET(request: NextRequest) {
       const rows = candidateDocs.map(m => {
         const hsc = hscByMedico[m.id] || null;
         const mName = (m.NOM_MED || '').toUpperCase().trim();
-        const atenciones = atencionesByMedico[mName] || 0;
+        const strippedDoc = cleanDoctorName(mName).toUpperCase().trim();
+        const atenciones = atencionesByMedico[mName] || (strippedDoc ? (atencionesByCleanName[strippedDoc] || 0) : 0);
 
         const nomina = (m.NOMINA || '').toUpperCase();
         const modalidad = (m.MODALIDAD || '').toUpperCase();

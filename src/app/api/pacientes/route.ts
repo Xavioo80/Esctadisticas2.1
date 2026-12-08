@@ -75,8 +75,11 @@ export async function GET(request: Request) {
 function parsePacientePayload(body: Record<string, unknown>) {
   const expediente = String(body.expediente || body.no_expediente || '').trim().toUpperCase();
   const nombre_completo = String(body.nombre_completo || body.nombre || '').trim().toUpperCase();
-  const dni = String(body.dni || body.identidad || '').trim();
-  const dni_limpio = dni.replace(/[^0-9A-Za-z]/g, '');
+  const rawDni = String(body.dni || body.identidad || '').trim();
+  const dni_limpio = rawDni.replace(/\D/g, '');
+  const dni = dni_limpio.length === 13
+    ? `${dni_limpio.slice(0, 4)}-${dni_limpio.slice(4, 8)}-${dni_limpio.slice(8, 13)}`
+    : rawDni;
   const edad = parseInt(String(body.edad ?? ''), 10) || 0;
   const sexo = String(body.sexo || 'M').trim().toUpperCase();
   const colonia = String(body.colonia || '').trim().toUpperCase();
@@ -120,6 +123,23 @@ export async function POST(request: Request) {
       );
     }
 
+    if (p.dni_limpio) {
+      const existing = await queryDatabase<{ id: number; nombre_completo: string }>(
+        'SELECT id, nombre_completo FROM pacientes WHERE dni_limpio = ? LIMIT 1',
+        [p.dni_limpio]
+      );
+      if (existing.length > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            duplicate: true,
+            error: `Ya existe un paciente registrado con la identidad ${p.dni} (${existing[0].nombre_completo}). No se permiten duplicados.`,
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     const result = await queryDatabase(
       `INSERT INTO pacientes
         (nombre_completo, dni, dni_limpio, expediente, fecha_nacimiento, colonia, telefono, edad, sexo, created_at, updated_at)
@@ -132,7 +152,13 @@ export async function POST(request: Request) {
       message: 'Paciente registrado exitosamente',
       data: result,
     });
-  } catch {
+  } catch (err: any) {
+    if (err?.code === 'ER_DUP_ENTRY') {
+      return NextResponse.json(
+        { success: false, duplicate: true, error: 'Ya existe un paciente registrado con ese número de identidad (DNI).' },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       {
         success: false,
@@ -165,6 +191,23 @@ export async function PUT(request: Request) {
       );
     }
 
+    if (p.dni_limpio) {
+      const existing = await queryDatabase<{ id: number; nombre_completo: string }>(
+        'SELECT id, nombre_completo FROM pacientes WHERE dni_limpio = ? AND id != ? LIMIT 1',
+        [p.dni_limpio, id]
+      );
+      if (existing.length > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            duplicate: true,
+            error: `La identidad ${p.dni} ya pertenece a otro paciente (${existing[0].nombre_completo}).`,
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     await queryDatabase(
       `UPDATE pacientes
        SET nombre_completo = ?, dni = ?, dni_limpio = ?, expediente = ?,
@@ -177,12 +220,52 @@ export async function PUT(request: Request) {
       success: true,
       message: 'Paciente actualizado exitosamente',
     });
-  } catch {
+  } catch (err: any) {
+    if (err?.code === 'ER_DUP_ENTRY') {
+      return NextResponse.json(
+        { success: false, duplicate: true, error: 'Esa identidad (DNI) ya pertenece a otro paciente registrado.' },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       {
         success: false,
         error: 'Error al actualizar paciente',
       },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const auth = await requireSession();
+    if (!auth.ok) return auth.response;
+
+    const { searchParams } = new URL(request.url);
+    const id = Number(searchParams.get('id'));
+    if (!Number.isInteger(id) || id <= 0) {
+      return NextResponse.json(
+        { success: false, error: 'ID de paciente inválido' },
+        { status: 400 }
+      );
+    }
+
+    const res: any = await queryDatabase('DELETE FROM pacientes WHERE id = ?', [id]);
+    if (!res || res.affectedRows === 0) {
+      return NextResponse.json(
+        { success: false, error: 'Paciente no encontrado' },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'Paciente eliminado correctamente',
+    });
+  } catch {
+    return NextResponse.json(
+      { success: false, error: 'Error al eliminar paciente' },
       { status: 500 }
     );
   }
