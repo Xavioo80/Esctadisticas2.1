@@ -44,3 +44,4 @@ next-env.d.ts
 scripts/cis-launcher/logs/
 scripts/cis-launcher/*.log
 public/uploads/
+lan-sync.config.json

@@ -1,0 +1,11 @@
+{
+  "nodeId": "PC-1",
+  "nodeName": "PC Principal (Recepción / Estadística 1)",
+  "autoIncrementOffset": 1,
+  "localIp": "192.168.0.241",
+  "peerUrl": "http://192.168.0.242:3000",
+  "secret": "CIS-LAN-SYNC-2026-CAMBIAR",
+  "autoSyncEnabled": true,
+  "autoSyncMinutes": 5,
+  "lastSyncAt": null
+}

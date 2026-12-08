@@ -45,7 +45,8 @@ export async function proxy(request: NextRequest) {
     (pathname === '/api/login-settings' && request.method === 'GET') ||
     (pathname === '/api/excel-transfer' &&
       Boolean(process.env.AUTH_SECRET?.trim()) &&
-      request.headers.get('x-desktop-secret')?.trim() === process.env.AUTH_SECRET?.trim());
+      request.headers.get('x-desktop-secret')?.trim() === process.env.AUTH_SECRET?.trim()) ||
+    (pathname === '/api/lan-sync' && Boolean(request.headers.get('x-lan-sync-secret')?.trim()));
 
   const rawCookie = request.cookies.get(SESSION_COOKIE)?.value;
   const session = await verifySessionToken(rawCookie);
